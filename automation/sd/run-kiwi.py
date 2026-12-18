@@ -6,9 +6,11 @@ import os
 from pathlib import Path
 import subprocess
 
+from sd_fixture import DEFAULT_CONFIG, ORIGIN, prepare
+
 PLAN_ID = 71
 IDLE, PASSED, FAILED = 1, 4, 5
-TARGET = "https://olcom2.dev.ezd"
+TARGET = ORIGIN
 RUNNER = Path(__file__).with_name("run-case-read.cjs")
 SYSTEM_CA = Path("/etc/ssl/certs/ca-certificates.crt")
 CASES = {
@@ -21,8 +23,8 @@ CASES = {
 }
 
 
-def execute(mode, case_id):
-    env = {**os.environ, "EZD_BASE_URL": TARGET}
+def execute(mode, case_id, fixture=None):
+    env = {**os.environ, **(fixture or {}), "EZD_BASE_URL": TARGET}
     if SYSTEM_CA.is_file():
         env.setdefault("NODE_EXTRA_CA_CERTS", str(SYSTEM_CA))
     try:
@@ -49,7 +51,7 @@ def execute(mode, case_id):
     return status, http, passed, total
 
 
-def run(rpc, run_id, publish):
+def run(rpc, run_id, publish, config=None):
     test_runs = rpc.TestRun.filter({"id": run_id})
     if len(test_runs) != 1 or test_runs[0]["plan"] != PLAN_ID:
         raise ValueError(f"TR-{run_id} musi należeć do planu API-EZD #{PLAN_ID}.")
@@ -63,6 +65,10 @@ def run(rpc, run_id, publish):
     if len(mapped) != len(set(mapped)):
         raise ValueError("Wybrany TR zawiera powtórzone wykonania tego samego przypadku API SD.")
 
+    fixture = None
+    if config is not None and mapped:
+        fixture = prepare(config, {CASES[tc][0] for tc in mapped})
+        print("Wylosowana sprawa kontrolna: " + fixture["SD_CASE_SYMBOL"])
     exit_code = 0 if mapped else 2
     for execution in selected:
         tc = execution["case"]
@@ -72,7 +78,7 @@ def run(rpc, run_id, publish):
             continue
         execution_id = execution["id"]
         mode, case_id = CASES[tc]
-        result = execute(mode, case_id)
+        result = execute(mode, case_id, fixture)
         if result is None:
             print(f"TC-{tc}: zablokowany — sprawdź konfigurację, połączenie i dostęp API.")
             exit_code = max(exit_code, 2)
@@ -104,11 +110,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_id", type=int)
     parser.add_argument("--publish", action="store_true", help="zapisuj wyniki wyłącznie do wykonań IDLE")
+    parser.add_argument("--config", type=Path, help="lokalna konfiguracja olcom2")
     args = parser.parse_args()
+    if args.run_id < 1:
+        parser.error("Numer TR musi być dodatni.")
+    config = args.config or (DEFAULT_CONFIG if DEFAULT_CONFIG.is_file() else None)
     try:
         from tcms_api import TCMS
 
-        return run(TCMS().exec, args.run_id, args.publish)
+        return run(TCMS().exec, args.run_id, args.publish, config)
     except ValueError as error:
         print(error)
     except Exception as error:

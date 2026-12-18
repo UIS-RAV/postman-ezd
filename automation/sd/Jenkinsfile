@@ -1,0 +1,25 @@
+pipeline {
+    agent { label 'postman' }
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+    }
+    parameters {
+        string(name: 'KIWI_TR', defaultValue: '', description: 'Numer Test Runu z planu API-EZD')
+    }
+    stages {
+        stage('API SD na Postmanie') {
+            steps {
+                sh '''
+                    set -eu
+                    case "${KIWI_TR:-}" in
+                        ''|*[!0-9]*) echo "Podaj dodatni numer TR w Kiwi."; exit 2 ;;
+                    esac
+                    exec "$HOME/.venvs/postman-kiwi/bin/python" \
+                        "$HOME/postman/api-tests/current/run-kiwi.py" "$KIWI_TR" \
+                        --config "$HOME/postman/api-tests/config/olcom2.json" --publish
+                '''
+            }
+        }
+    }
+}

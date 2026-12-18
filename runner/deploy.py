@@ -17,6 +17,8 @@ API_FILES = (
     "automation/sd/run-case-read.cjs",
     "automation/sd/check-assertions.cjs",
     "automation/sd/run-kiwi.py",
+    "automation/sd/sd_fixture.py",
+    "automation/sd/olcom2.example.json",
     "automation/sd/README.md",
     "automation/sd/regression-matrix.md",
     "automation/sd/package.json",

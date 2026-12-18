@@ -86,3 +86,60 @@ jeden niezaliczony przypadek, 2 oznacza brak mapowania, zablokowaną próbę
 lub problem z zapisem. Problem z konfiguracją lub dostępem pozostawia
 wykonanie bez zmiany statusu. Przed zapisem runner ponownie sprawdza TR,
 TC i stan IDLE. Jenkins może wykonać to samo polecenie na serwerze Postmana.
+
+## Konfiguracja jednorazowa i losowanie próbki przez API
+
+Pakiet lokalny działa bez klonu. Dane instalacji i token trzymaj w
+`~/postman/api-tests/config/`. Deploy używa osobnego katalogu wersji.
+
+```sh
+umask 077
+mkdir -p "$HOME/postman/api-tests/config"
+cp -n "$HOME/postman/api-tests/current/olcom2.example.json" "$HOME/postman/api-tests/config/olcom2.json"
+nano "$HOME/postman/api-tests/config/olcom2.json"
+nano "$HOME/postman/api-tests/config/olcom2.token"
+chmod 600 "$HOME/postman/api-tests/config/olcom2.token"
+```
+
+W pliku JSON wskaż stanowisko, JRWA i prefiks tytułu przeznaczony
+wyłącznie dla własnych spraw testowych. Identyfikator stanowiska i
+klasę można przenieść ze sprawdzonej konfiguracji kolekcji dla olcom2.
+Ustaw ścieżkę do zaufanego CA, np. `~/rootCA.crt`. Do pliku
+`olcom2.token` wpisz wyłącznie testowy token SD.
+
+Przy próbie załącznika umieść w katalogu config oryginalny plik testowy
+wskazany w `attachment_fixture`. W sprawach z danego prefiksu musi
+istnieć dokument z tym załącznikiem. Wpisz nazwę widoczną w EZD oraz MIME.
+Program sam obliczy oczekiwany SHA-256 z lokalnego pliku.
+
+Przed przypadkami TR program wywołuje listę spraw dla podanego stanowiska
+i JRWA. Losuje sprawę wyłącznie spośród spraw o dopasowanym prefiksie.
+W razie potrzeby pobiera szczegóły sprawy lub dokumentu, żeby pozyskać
+ID i wartości kontrolne dla odrębnych metod odczytu. Nie wymaga ręcznego
+wpisywania ich dla kolejnych TR. W logu pojawia się wybrany znak sprawy.
+Kolejność kandydatów jest losowa, a przygotowanie przegląda najwyżej
+dziesięć spraw i łącznie dziesięć dokumentów. Wszystkie te żądania są
+odczytowe.
+
+Ustaw jednorazowo klienta Kiwi dla konta wykonującego zadanie. Zainstaluj
+go w prywatnym środowisku Pythona i użyj istniejącego sposobu konfiguracji
+klienta TCMS, z prawem odczytu planu 71 i zapisu wyniku w jego wykonaniach.
+
+```sh
+python3 -m venv "$HOME/.venvs/postman-kiwi"
+"$HOME/.venvs/postman-kiwi/bin/pip" install tcms-api
+```
+
+Runner odczytuje domyślny plik config/olcom2.json, jeżeli istnieje. Po
+ustawieniu danych pierwszy przebieg odpal bez zapisu wyniku:
+
+```sh
+"$HOME/.venvs/postman-kiwi/bin/python" "$HOME/postman/api-tests/current/run-kiwi.py" NUMER_TR
+```
+
+Przykład zadania Jenkins jest w [Jenkinsfile](Jenkinsfile). Wstaw go jako
+skrypt Pipeline, przypisz agentowi na serwerze Postmana etykietę
+`postman` i wykonuj zadanie na koncie z dostępem do prywatnej
+konfiguracji. Zadanie przekazuje tylko parametr `KIWI_TR` i używa
+zainstalowanego pakietu. Polecenie w zadaniu zawiera `--publish`.
+Przed jego użyciem potwierdź próbę na olcom2 bez zapisu wyników.
