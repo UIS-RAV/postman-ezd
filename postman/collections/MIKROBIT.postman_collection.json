@@ -1,0 +1,58 @@
+{
+  "info": {
+    "_postman_id": "95e7ddcb-fdfa-4622-85f8-02d1ae3622fb",
+    "name": "MIKROBIT",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "createdAt": "2026-10-29T07:10:55.000Z",
+    "updatedAt": "2026-10-29T07:11:03.000Z",
+    "lastUpdatedBy": "8346090",
+    "uid": "8346090-95e7ddcb-fdfa-4622-85f8-02d1ae3622fb"
+  },
+  "item": [
+    {
+      "name": "GET TOKEN",
+      "id": "dcaba759-a4b6-4108-8185-4215f2310047",
+      "protocolProfileBehavior": {
+        "disableBodyPruning": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "username",
+              "value": "69afee5a375dc",
+              "type": "text",
+              "uuid": "cbfe0930-1278-4a97-b16e-c018d5061088"
+            },
+            {
+              "key": "password",
+              "value": "{{password}}",
+              "type": "text",
+              "uuid": "ffb3f4d0-767f-4512-8109-86a74cebf2f3"
+            }
+          ]
+        },
+        "url": {
+          "raw": "https://api.mikrobit.pl/v2_api/auth/login",
+          "protocol": "https",
+          "host": [
+            "api",
+            "mikrobit",
+            "pl"
+          ],
+          "path": [
+            "v2_api",
+            "auth",
+            "login"
+          ]
+        }
+      },
+      "createdAt": "2026-10-29T07:11:03.000Z",
+      "updatedAt": "2026-11-04T14:26:50.000Z",
+      "uid": "8346090-dcaba759-a4b6-4108-8185-4215f2310047"
+    }
+  ]
+}
