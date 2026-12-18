@@ -2,6 +2,7 @@
 """Run mapped, pending SD executions from one Kiwi test run."""
 import argparse
 import json
+import math
 import subprocess
 
 PLAN_ID = 71
@@ -22,7 +23,7 @@ def execute_remote(host, selected):
     command += " " + " ".join(CASES[tc][0] for tc in selected)
     try:
         process = subprocess.run(
-            ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+            ["ssh", "-n", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
              "-o", "ConnectTimeout=10", "--", host, command],
             capture_output=True, text=True, timeout=600, check=False,
         )
@@ -49,8 +50,34 @@ def execute_remote(host, selected):
                 not 100 <= http <= 599 or not 0 <= passed <= total or
                 (outcome == "PASS" and (http, passed, total) != (200, 3, 3))):
             raise ValueError("Nieprawidłowy wynik z Postmana.")
-        results[int(tc)] = (outcome, http, passed, total)
+        duration = record.get("duration")
+        if duration is not None and (type(duration) not in (int, float) or not math.isfinite(duration) or duration < 0):
+            raise ValueError("Nieprawidłowy czas wykonania z Postmana.")
+        results[int(tc)] = (outcome, http, passed, total, duration)
     return results
+
+
+def build_comment(run_id, tc, execution_id, case_id, outcome, http, passed, total, duration):
+    lines = [
+        "[RAV / Postman SD]",
+        f"Test Run ID: {run_id}",
+        f"Test Case ID: {tc}",
+        f"TestExecution ID: {execution_id}",
+        f"Przypadek API: {case_id}",
+        f"Instancja: {TARGET}",
+        f"Wynik automatyczny: {outcome}",
+    ]
+    if outcome == "FAIL":
+        step = "Odpowiedź HTTP" if http != 200 else "Asercje odpowiedzi"
+        lines += [f"Nieudany krok: {step}", "Diagnostyka:"]
+    lines.append(f"HTTP {http}, asercje {passed}/{total}.")
+    if duration is not None:
+        lines.append(f"Czas wykonania: {duration:.1f} s")
+    if outcome == "PASS":
+        lines.append("Test zakończony pomyślnie.")
+    else:
+        lines.append("Przyczyna: nieustalona automatycznie.")
+    return "\n".join(lines)
 
 
 def run(rpc, run_id, publish, host):
@@ -82,7 +109,7 @@ def run(rpc, run_id, publish, host):
             print(f"TC-{tc}: zablokowany — sprawdź konfigurację, połączenie i dostęp API.")
             exit_code = max(exit_code, 2)
             continue
-        outcome, http, passed, total = result
+        outcome, http, passed, total, duration = result
         print(f"TC-{tc}: {outcome}, HTTP {http}, asercje {passed}/{total}.")
         if outcome == "FAIL":
             exit_code = max(exit_code, 1)
@@ -98,7 +125,9 @@ def run(rpc, run_id, publish, host):
             continue
         try:
             rpc.TestExecution.update(execution_id, {"status": PASSED if outcome == "PASS" else FAILED})
-            rpc.TestExecution.add_comment(execution_id, f"{case_id} | {TARGET} | {outcome} | HTTP {http} | {passed}/{total} asercji.")
+            rpc.TestExecution.add_comment(
+                execution_id, build_comment(run_id, tc, execution_id, case_id, outcome, http, passed, total, duration),
+            )
         except Exception:
             print(f"TC-{tc}: błąd zapisu wyniku. Sprawdź TE-{execution_id} przed ponowieniem.")
             return 2
