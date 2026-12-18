@@ -59,7 +59,7 @@ python3 ~/deploy-postman.py --api
 python3 ~/deploy-postman.py --api --apply --commit PEŁNY_SHA
 ```
 
-Wymagania na serwerze to Node.js 24, npm i Git. Podczas wdrożenia npm
+Wymagania na serwerze to Node.js 18 lub nowszy, npm i Git. Podczas wdrożenia npm
 instaluje wersję Newman z pliku blokady. Skrypt aktywuje wersję dopiero
 po lokalnych próbach kontrolnych na syntetycznych odpowiedziach HTTP.
 Pakiet działa z katalogu `~/postman/api-tests/current`. Poprzednią wersję

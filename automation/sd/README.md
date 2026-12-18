@@ -13,10 +13,10 @@ istniejącej sprawy testowej. Osoba przygotowująca dane potwierdza wcześniej,
 | 2 | Sprawdź nagłówek i strukturę odpowiedzi. | JSON z polami code, message i tablicą data. |
 | 3 | Sprawdź wynik według znaku sprawy. | Dokładnie jedna pozycja z tym znakiem, ID i tytułem. |
 
-Uruchom runner z Node.js 24 i dostępnym modułem Newman 6.2.3:
+Uruchom runner z Node.js 18 lub nowszym i dostępnym modułem Newman 6.2.3:
 
 ```sh
-NODE_OPTIONS=--use-system-ca node automation/sd/run-case-read.cjs
+NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt node automation/sd/run-case-read.cjs
 ```
 
 Wymagane zmienne procesu to SD_TOKEN, SD_STATION, SD_JRWA i SD_CASE_SYMBOL.
@@ -69,6 +69,9 @@ autoryzacją konta testowego Kiwi, taką jak w istniejących uruchomieniach.
 Ustaw zmienne danych SD opisane w tabeli dla przypadków zawartych w TR.
 Token pozostaje w magazynie sekretów i jest przekazywany przez środowisko
 procesu. Katalog pakietu nie zawiera konfiguracji uwierzytelniającej.
+Runner korzysta z konfiguracji NODE_EXTRA_CA_CERTS. Adapter Kiwi ustawia
+domyślnie /etc/ssl/certs/ca-certificates.crt, jeśli plik istnieje i zmienna
+nie została podana. Weryfikacja TLS pozostaje włączona.
 
 ```sh
 python3 ~/postman/api-tests/current/run-kiwi.py NUMER_TR

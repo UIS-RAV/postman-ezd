@@ -10,6 +10,7 @@ PLAN_ID = 71
 IDLE, PASSED, FAILED = 1, 4, 5
 TARGET = "https://olcom2.dev.ezd"
 RUNNER = Path(__file__).with_name("run-case-read.cjs")
+SYSTEM_CA = Path("/etc/ssl/certs/ca-certificates.crt")
 CASES = {
     4862: ("list", "API-SD-LISTA-001"),
     4863: ("details", "API-SD-SZCZEGOLY-001"),
@@ -21,10 +22,13 @@ CASES = {
 
 
 def execute(mode, case_id):
+    env = {**os.environ, "EZD_BASE_URL": TARGET}
+    if SYSTEM_CA.is_file():
+        env.setdefault("NODE_EXTRA_CA_CERTS", str(SYSTEM_CA))
     try:
         process = subprocess.run(
-            ["node", "--use-system-ca", str(RUNNER), mode, "--json"],
-            env={**os.environ, "EZD_BASE_URL": TARGET},
+            ["node", str(RUNNER), mode, "--json"],
+            env=env,
             capture_output=True, text=True, timeout=60, check=False,
         )
         result = json.loads(process.stdout)
