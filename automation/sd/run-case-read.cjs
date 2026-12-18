@@ -13,7 +13,8 @@ const cases = {
   attachment: ['API-SD-PLIK-001', ['SD_ATTACHMENT_ID', 'SD_ATTACHMENT_NAME', 'SD_ATTACHMENT_MIME', 'SD_ATTACHMENT_SHA256']],
 };
 const command = process.argv[2] || 'list';
-if (!Object.hasOwn(cases, command) || process.argv.length > 3) {
+const json = process.argv[3] === '--json';
+if (!Object.hasOwn(cases, command) || process.argv.length > (json ? 4 : 3)) {
   console.error('Dostępne przypadki: ' + Object.keys(cases).join(', ') + '.');
   process.exit(2);
 }
@@ -50,12 +51,22 @@ newman.run({
   const assertions = run?.stats?.assertions;
   const status = run?.executions?.[0]?.response?.code;
   const failed = error || !run || run.failures.length || assertions?.total !== 3;
-  console.log(caseId + ' | ' + (failed ? 'FAIL' : 'PASS') +
-    ' | HTTP ' + (status ?? 'brak odpowiedzi') +
-    ' | asercje ' + ((assertions?.total ?? 0) - (assertions?.failed ?? 0)) +
-    '/' + (assertions?.total ?? 0));
-  for (const failure of run?.failures ?? []) {
-    if (failure.error?.test) console.error(failure.error.test);
+  const outcome = !status || error || [401, 403].includes(status) ? 'BLOCKED' : failed ? 'FAIL' : 'PASS';
+  const result = {
+    caseId,
+    outcome,
+    httpStatus: status ?? null,
+    passedAssertions: (assertions?.total ?? 0) - (assertions?.failed ?? 0),
+    totalAssertions: assertions?.total ?? 0,
+  };
+  if (json) {
+    console.log(JSON.stringify(result));
+  } else {
+    console.log(caseId + ' | ' + outcome + ' | HTTP ' + (status ?? 'brak odpowiedzi') +
+      ' | asercje ' + result.passedAssertions + '/' + result.totalAssertions);
+    for (const failure of run?.failures ?? []) {
+      if (failure.error?.test) console.error(failure.error.test);
+    }
   }
-  process.exitCode = failed ? 1 : 0;
+  process.exitCode = { PASS: 0, FAIL: 1, BLOCKED: 2 }[outcome];
 });
