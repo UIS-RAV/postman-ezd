@@ -2,19 +2,26 @@
   "info": {
     "_postman_id": "331e131d-fa92-45da-9d74-52bbf5662177",
     "name": "Zasilanie SD - OLCOM E",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "createdAt": "2024-02-10T11:10:39.000Z",
+    "updatedAt": "2024-02-10T11:11:49.000Z",
+    "lastUpdatedBy": "8346090",
+    "uid": "8346090-331e131d-fa92-45da-9d74-52bbf5662177"
   },
   "item": [
     {
       "name": "OLCOM ePUAP",
       "id": "c2ee4c42-2cd7-445e-a3dc-a28705657064",
+      "protocolProfileBehavior": {
+        "disableBodyPruning": true
+      },
       "request": {
         "method": "POST",
         "header": [
           {
             "key": "ezd-api-token",
-            "value": "{{ezd_token}}",
-            "type": "text"
+            "type": "text",
+            "value": "{{ezd_token}}"
           }
         ],
         "body": {
@@ -50,7 +57,7 @@
             },
             {
               "key": "dokument[0][interesant][0][pesel]",
-              "value": "82032304996"
+              "value": "{{dokument_0_interesant_0_pesel}}"
             },
             {
               "key": "dokument[0][interesant][0][ulica]",
@@ -99,13 +106,13 @@
             },
             {
               "key": "dokument[0][zawartosc][numer_decyzji]",
-              "value": "Numer decyzji",
-              "type": "text"
+              "type": "text",
+              "value": "Numer decyzji"
             },
             {
               "key": "dokument[0][zawartosc][tytul]",
-              "value": "Nakaz płatniczy - edoręczenie lub ePUAP jeśli złożone oświadczenie",
-              "type": "text"
+              "type": "text",
+              "value": "Nakaz płatniczy - edoręczenie lub ePUAP jeśli złożone oświadczenie"
             },
             {
               "key": "dokument[0][zawartosc][user_id]",
@@ -134,7 +141,9 @@
           ]
         }
       },
-      "response": []
+      "createdAt": "2024-02-10T11:10:39.000Z",
+      "updatedAt": "2024-02-10T11:10:39.000Z",
+      "uid": "8346090-c2ee4c42-2cd7-445e-a3dc-a28705657064"
     }
   ],
   "event": [

@@ -2,12 +2,19 @@
   "info": {
     "_postman_id": "e35d31ce-22a2-4281-8a36-ca9fd290c439",
     "name": "Multi_eZD",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "createdAt": "2026-06-17T19:56:47.000Z",
+    "updatedAt": "2026-06-17T19:57:03.000Z",
+    "lastUpdatedBy": "8346090",
+    "uid": "8346090-e35d31ce-22a2-4281-8a36-ca9fd290c439"
   },
   "item": [
     {
       "name": "update_seetings",
       "id": "f8c645ad-575e-4b9d-a9b0-0fbe6d6908f8",
+      "protocolProfileBehavior": {
+        "disableBodyPruning": true
+      },
       "request": {
         "method": "POST",
         "header": [
@@ -23,22 +30,26 @@
             {
               "key": "login",
               "value": "ezd@olcom.pl",
-              "type": "text"
+              "type": "text",
+              "uuid": "1a36412d-9736-4481-b66f-f3a77647a54e"
             },
             {
               "key": "password",
-              "value": "1234",
-              "type": "text"
+              "value": "{{password}}",
+              "type": "text",
+              "uuid": "5622cf32-86a0-4ed0-866e-32885354ea5e"
             },
             {
               "key": "update-connections",
               "value": "1",
-              "type": "text"
+              "type": "text",
+              "uuid": "ce07c2f9-b6e3-494c-a077-c8fae8c36171"
             },
             {
               "key": "url",
               "value": "https://mezdapi.dev.ezd",
-              "type": "text"
+              "type": "text",
+              "uuid": "cef1327f-ab4c-4ff3-877c-a419990316c1"
             }
           ]
         },
@@ -58,22 +69,27 @@
             {
               "key": "login",
               "value": "ezd@olcom.pl",
+              "type": "text",
               "disabled": true
             },
             {
               "key": "password",
-              "value": "1234",
+              "value": "{{password}}",
+              "type": "text",
               "disabled": true
             },
             {
               "key": "update-connection",
               "value": "1",
+              "type": "text",
               "disabled": true
             }
           ]
         }
       },
-      "response": []
+      "createdAt": "2026-06-17T19:57:03.000Z",
+      "updatedAt": "2026-06-18T09:05:48.000Z",
+      "uid": "8346090-f8c645ad-575e-4b9d-a9b0-0fbe6d6908f8"
     }
   ]
 }

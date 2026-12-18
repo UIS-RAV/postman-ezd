@@ -2,7 +2,11 @@
   "info": {
     "_postman_id": "9f69f179-45e3-4f40-b370-8051984e2633",
     "name": "TESTY WERSJI API SD",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "createdAt": "2025-12-19T09:11:54.000Z",
+    "updatedAt": "2026-07-08T05:34:54.000Z",
+    "lastUpdatedBy": "8346090",
+    "uid": "8346090-9f69f179-45e3-4f40-b370-8051984e2633"
   },
   "item": [
     {
@@ -59,6 +63,9 @@
             }
           ],
           "id": "b9713340-96b7-4232-bf59-3405197ef575",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -77,9 +84,9 @@
                 },
                 {
                   "key": "podteczka_id",
-                  "value": "10953",
+                  "value": "19773",
                   "type": "text",
-                  "disabled": true
+                  "disabled": false
                 },
                 {
                   "key": "tytul_sprawy",
@@ -87,7 +94,7 @@
                 },
                 {
                   "key": "symbol_jrwa",
-                  "value": "{{jrwa}}"
+                  "value": "3127"
                 },
                 {
                   "key": "termin_sprawy",
@@ -119,7 +126,8 @@
                 {
                   "key": "rok",
                   "value": "2026",
-                  "type": "text"
+                  "type": "text",
+                  "uuid": "c13c1ff1-ef1e-4bb1-afed-17ca3deb81d1"
                 }
               ]
             },
@@ -137,7 +145,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2025-12-19T09:11:54.000Z",
+          "updatedAt": "2026-06-05T09:23:25.000Z",
+          "uid": "8346090-b9713340-96b7-4232-bf59-3405197ef575"
         },
         {
           "name": "nowy-dokument-w-sprawie",
@@ -157,6 +167,9 @@
             }
           ],
           "id": "c3882ac5-6681-4d5d-a61d-6b237984a663",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -239,7 +252,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2025-12-19T09:11:54.000Z",
+          "updatedAt": "2026-06-05T08:49:41.000Z",
+          "uid": "8346090-c3882ac5-6681-4d5d-a61d-6b237984a663"
         },
         {
           "name": "dodaj-zalacznik-do-dokumentu",
@@ -263,6 +278,9 @@
             }
           ],
           "id": "ac867a2d-88c7-46db-924e-3ad51bd2639d",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -354,7 +372,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2025-12-19T09:11:54.000Z",
+          "updatedAt": "2026-06-05T08:49:55.000Z",
+          "uid": "8346090-ac867a2d-88c7-46db-924e-3ad51bd2639d"
         },
         {
           "name": "dodaj-interesanta-do-dokumentu",
@@ -499,6 +519,9 @@
             }
           ],
           "id": "4f1a2494-75dd-42b7-85f6-05458b4e4f2d",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -524,11 +547,10 @@
                 {
                   "key": "interesant[nazwa]",
                   "value": "{{random_imie}} {{random_nazwisko}}",
-                  "type": "text",
-                  "disabled": true
+                  "type": "text"
                 },
                 {
-                  "key": "interesan[nip]",
+                  "key": "interesant[nip]",
                   "value": "1549618586",
                   "type": "text",
                   "disabled": true
@@ -655,7 +677,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "82032304996",
+                  "value": "{{interesant_pesel}}",
                   "disabled": true
                 },
                 {
@@ -696,11 +718,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2025-12-19T09:11:54.000Z",
+          "updatedAt": "2026-11-04T14:28:46.000Z",
+          "uid": "8346090-4f1a2494-75dd-42b7-85f6-05458b4e4f2d"
         }
       ],
       "id": "1783e759-4437-4613-912b-53d61ed38d8f",
-      "description": "Zapisywanie danych"
+      "description": "Zapisywanie danych",
+      "createdAt": "2025-12-19T09:11:54.000Z",
+      "updatedAt": "2026-06-05T08:33:42.000Z",
+      "uid": "8346090-1783e759-4437-4613-912b-53d61ed38d8f"
     },
     {
       "name": "POST - sprawa własna OLCOM",
@@ -735,6 +762,9 @@
             }
           ],
           "id": "59461650-cd7d-487d-afcc-425762d30822",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -809,7 +839,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-01-04T10:08:53.000Z",
+          "updatedAt": "2026-01-04T10:08:53.000Z",
+          "uid": "8346090-59461650-cd7d-487d-afcc-425762d30822"
         },
         {
           "name": "nowy-dokument-w-sprawie",
@@ -829,6 +861,9 @@
             }
           ],
           "id": "d09f8dc4-db24-45b5-b936-267d0b33f03e",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -911,11 +946,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-01-04T10:08:53.000Z",
+          "updatedAt": "2026-01-04T10:08:53.000Z",
+          "uid": "8346090-d09f8dc4-db24-45b5-b936-267d0b33f03e"
         },
         {
           "name": "dodaj-zalacznik-do-dokumentu",
           "id": "98eb03bb-5d94-434f-9512-4b0f6cfa53b3",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -1001,7 +1041,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-01-04T10:08:53.000Z",
+          "updatedAt": "2026-01-04T10:08:53.000Z",
+          "uid": "8346090-98eb03bb-5d94-434f-9512-4b0f6cfa53b3"
         },
         {
           "name": "dodaj-interesanta-do-dokumentu",
@@ -1060,6 +1102,9 @@
             }
           ],
           "id": "26e2883d-77ff-4f05-8aac-e2f19e7764e1",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -1096,7 +1141,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "82032304996",
+                  "value": "{{interesant_pesel}}",
                   "type": "text"
                 },
                 {
@@ -1154,7 +1199,7 @@
               ]
             },
             "url": {
-              "raw": "https://{{instancja_url}}/api.php/api/sd/dodaj-interesanta-do-dokumentu?interesant[typ]=osoba&interesant[imie]=MARTA RAFAŁ&interesant[nazwisko]=OLCOM&interesant[pesel]=82032304996",
+              "raw": "https://{{instancja_url}}/api.php/api/sd/dodaj-interesanta-do-dokumentu?interesant[typ]=osoba&interesant[imie]=MARTA RAFAŁ&interesant[nazwisko]=OLCOM&interesant[pesel]={{interesant_pesel}}",
               "protocol": "https",
               "host": [
                 "{{instancja_url}}"
@@ -1206,7 +1251,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "82032304996"
+                  "value": "{{interesant_pesel}}"
                 },
                 {
                   "key": "interesant[ulica]",
@@ -1246,11 +1291,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-01-04T10:08:53.000Z",
+          "updatedAt": "2026-04-11T16:58:13.000Z",
+          "uid": "8346090-26e2883d-77ff-4f05-8aac-e2f19e7764e1"
         }
       ],
       "id": "b463c7eb-7836-4436-a72d-5da1e9c223e4",
-      "description": "Zapisywanie danych"
+      "description": "Zapisywanie danych",
+      "createdAt": "2026-01-04T10:08:53.000Z",
+      "updatedAt": "2026-01-04T10:09:17.000Z",
+      "uid": "8346090-b463c7eb-7836-4436-a72d-5da1e9c223e4"
     },
     {
       "name": "POST - sprawa własna OLCOM Stały adres",
@@ -1285,6 +1335,9 @@
             }
           ],
           "id": "9a1e6171-c327-4df2-ade3-29d497c6026a",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -1358,7 +1411,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-01-12T10:55:21.000Z",
+          "updatedAt": "2026-01-24T14:46:50.000Z",
+          "uid": "8346090-9a1e6171-c327-4df2-ade3-29d497c6026a"
         },
         {
           "name": "nowy-dokument-w-sprawie",
@@ -1378,6 +1433,9 @@
             }
           ],
           "id": "f0e87db7-a64d-473b-b817-f43b82c9d1e8",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -1463,11 +1521,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-01-12T10:55:21.000Z",
+          "updatedAt": "2026-01-12T15:39:43.000Z",
+          "uid": "8346090-f0e87db7-a64d-473b-b817-f43b82c9d1e8"
         },
         {
           "name": "dodaj-zalacznik-do-dokumentu",
           "id": "a3e6b7c5-fba5-4d55-8ff8-90b1ea5306b9",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -1553,7 +1616,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-01-12T10:55:21.000Z",
+          "updatedAt": "2026-01-12T10:55:21.000Z",
+          "uid": "8346090-a3e6b7c5-fba5-4d55-8ff8-90b1ea5306b9"
         },
         {
           "name": "dodaj-interesanta-do-dokumentu",
@@ -1612,6 +1677,9 @@
             }
           ],
           "id": "58e52b20-60ab-478c-929d-2228b9363e57",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -1648,7 +1716,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "82032304996",
+                  "value": "{{interesant_pesel}}",
                   "type": "text"
                 },
                 {
@@ -1761,7 +1829,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "82032304996",
+                  "value": "{{interesant_pesel}}",
                   "disabled": true
                 },
                 {
@@ -1802,11 +1870,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-01-12T10:55:21.000Z",
+          "updatedAt": "2026-01-19T17:31:45.000Z",
+          "uid": "8346090-58e52b20-60ab-478c-929d-2228b9363e57"
         }
       ],
       "id": "1d1fcdf5-637c-40bd-8d36-92afb6247e5f",
-      "description": "Zapisywanie danych"
+      "description": "Zapisywanie danych",
+      "createdAt": "2026-01-12T10:55:21.000Z",
+      "updatedAt": "2026-01-12T10:55:33.000Z",
+      "uid": "8346090-1d1fcdf5-637c-40bd-8d36-92afb6247e5f"
     },
     {
       "name": "POST - sprawa własna e-Instytucja",
@@ -1841,6 +1914,9 @@
             }
           ],
           "id": "ce96485c-bebc-4f79-a79d-4316e8ab291b",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -1914,7 +1990,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-06-19T07:30:40.000Z",
+          "updatedAt": "2026-06-19T07:30:40.000Z",
+          "uid": "8346090-ce96485c-bebc-4f79-a79d-4316e8ab291b"
         },
         {
           "name": "nowy-dokument-w-sprawie",
@@ -1934,6 +2012,9 @@
             }
           ],
           "id": "96795e4d-c4eb-407b-a400-6717ddf5e132",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -2019,11 +2100,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-06-19T07:30:40.000Z",
+          "updatedAt": "2026-06-19T07:30:40.000Z",
+          "uid": "8346090-96795e4d-c4eb-407b-a400-6717ddf5e132"
         },
         {
           "name": "dodaj-zalacznik-do-dokumentu",
           "id": "f557d70f-3bfa-4903-80cd-e3deda22aa88",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -2109,7 +2195,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-06-19T07:30:40.000Z",
+          "updatedAt": "2026-06-19T07:30:40.000Z",
+          "uid": "8346090-f557d70f-3bfa-4903-80cd-e3deda22aa88"
         },
         {
           "name": "dodaj-interesanta-do-dokumentu",
@@ -2168,6 +2256,9 @@
             }
           ],
           "id": "7dfede52-9c26-4485-a359-52f13de80636",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -2205,11 +2296,12 @@
                 {
                   "key": "interesant[regon]",
                   "value": "000001577",
-                  "type": "text"
+                  "type": "text",
+                  "uuid": "5afece04-2da1-48dd-b6a7-29d077e5c424"
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "82032304996",
+                  "value": "{{interesant_pesel}}",
                   "type": "text",
                   "disabled": true
                 },
@@ -2241,8 +2333,8 @@
                 {
                   "key": "interesant[typ]",
                   "value": "podmiot",
-                  "description": "instytucja, podmiot",
-                  "type": "text"
+                  "type": "text",
+                  "description": "instytucja, podmiot"
                 },
                 {
                   "key": "dokument_id",
@@ -2324,7 +2416,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "82032304996",
+                  "value": "{{interesant_pesel}}",
                   "disabled": true
                 },
                 {
@@ -2365,11 +2457,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-06-19T07:30:40.000Z",
+          "updatedAt": "2026-06-20T17:26:44.000Z",
+          "uid": "8346090-7dfede52-9c26-4485-a359-52f13de80636"
         }
       ],
       "id": "b05b34d5-9c48-44d2-b94a-6826eb2ab1d9",
-      "description": "Zapisywanie danych"
+      "description": "Zapisywanie danych",
+      "createdAt": "2026-06-19T07:30:40.000Z",
+      "updatedAt": "2026-06-19T08:31:28.000Z",
+      "uid": "8346090-b05b34d5-9c48-44d2-b94a-6826eb2ab1d9"
     },
     {
       "name": "POST - sprawa własna OLCOM Stały adres RTF",
@@ -2404,6 +2501,9 @@
             }
           ],
           "id": "c30556b3-bda2-4c91-874c-8bd4ab02407e",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -2477,7 +2577,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-02-24T09:42:04.000Z",
+          "updatedAt": "2026-02-24T09:42:04.000Z",
+          "uid": "8346090-c30556b3-bda2-4c91-874c-8bd4ab02407e"
         },
         {
           "name": "nowy-dokument-w-sprawie",
@@ -2497,6 +2599,9 @@
             }
           ],
           "id": "263ee9e7-3a1f-4816-9321-c73dc3906cea",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -2582,11 +2687,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-02-24T09:42:04.000Z",
+          "updatedAt": "2026-02-24T09:42:04.000Z",
+          "uid": "8346090-263ee9e7-3a1f-4816-9321-c73dc3906cea"
         },
         {
           "name": "dodaj-zalacznik-do-dokumentu",
           "id": "9e2d1bf8-9ce7-42aa-a69b-9fbc12942c46",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -2672,7 +2782,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-02-24T09:42:04.000Z",
+          "updatedAt": "2026-02-24T09:44:19.000Z",
+          "uid": "8346090-9e2d1bf8-9ce7-42aa-a69b-9fbc12942c46"
         },
         {
           "name": "dodaj-interesanta-do-dokumentu",
@@ -2731,6 +2843,9 @@
             }
           ],
           "id": "b5feca25-88f2-4236-ac49-47c923e6ce03",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -2767,7 +2882,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "82032304996",
+                  "value": "{{interesant_pesel}}",
                   "type": "text"
                 },
                 {
@@ -2880,7 +2995,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "82032304996",
+                  "value": "{{interesant_pesel}}",
                   "disabled": true
                 },
                 {
@@ -2921,11 +3036,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-02-24T09:42:04.000Z",
+          "updatedAt": "2026-02-24T09:42:04.000Z",
+          "uid": "8346090-b5feca25-88f2-4236-ac49-47c923e6ce03"
         }
       ],
       "id": "a701341d-d45c-47a4-b6e7-390960d3b669",
-      "description": "Zapisywanie danych"
+      "description": "Zapisywanie danych",
+      "createdAt": "2026-02-24T09:42:04.000Z",
+      "updatedAt": "2026-02-24T09:42:12.000Z",
+      "uid": "8346090-a701341d-d45c-47a4-b6e7-390960d3b669"
     },
     {
       "name": "POST - sprawa własna OLCOM - rozne formaty",
@@ -2960,6 +3080,9 @@
             }
           ],
           "id": "10106bb8-3adf-42ff-b847-e91fa241fd3f",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -3033,7 +3156,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-06-24T13:51:38.000Z",
+          "updatedAt": "2026-06-24T13:51:38.000Z",
+          "uid": "8346090-10106bb8-3adf-42ff-b847-e91fa241fd3f"
         },
         {
           "name": "nowy-dokument-w-sprawie",
@@ -3053,6 +3178,9 @@
             }
           ],
           "id": "29275744-8d3b-4607-8de0-db634cc8c3c3",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -3138,11 +3266,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-06-24T13:51:38.000Z",
+          "updatedAt": "2026-06-24T13:51:38.000Z",
+          "uid": "8346090-29275744-8d3b-4607-8de0-db634cc8c3c3"
         },
         {
           "name": "dodaj-zalacznik-do-dokumentu RTF",
           "id": "6c8b8b96-0716-4b46-bdd4-865ce1672e70",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -3228,11 +3361,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-06-24T13:51:38.000Z",
+          "updatedAt": "2026-06-24T14:19:06.000Z",
+          "uid": "8346090-6c8b8b96-0716-4b46-bdd4-865ce1672e70"
         },
         {
           "name": "dodaj-zalacznik-do-dokumentu JPG",
           "id": "cba37d5a-6c85-4e52-88c6-5b2ad9eb2446",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -3251,7 +3389,7 @@
                 },
                 {
                   "key": "file_mime",
-                  "value": "image/jpg",
+                  "value": "image/jpeg",
                   "type": "text"
                 },
                 {
@@ -3318,11 +3456,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-06-24T14:13:35.000Z",
+          "updatedAt": "2026-06-27T06:59:52.000Z",
+          "uid": "8346090-cba37d5a-6c85-4e52-88c6-5b2ad9eb2446"
         },
         {
           "name": "dodaj-zalacznik-do-dokumentu PDF",
           "id": "3b87e000-dfa0-4d0e-8597-e1b889bd85a1",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -3408,11 +3551,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-06-24T14:15:46.000Z",
+          "updatedAt": "2026-06-24T14:18:59.000Z",
+          "uid": "8346090-3b87e000-dfa0-4d0e-8597-e1b889bd85a1"
         },
         {
           "name": "dodaj-zalacznik-do-dokumentu DOCX",
           "id": "3c875d8e-1999-42e0-aab8-e7d1017eeb62",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -3431,7 +3579,7 @@
                 },
                 {
                   "key": "file_mime",
-                  "value": "application/docx",
+                  "value": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                   "type": "text"
                 },
                 {
@@ -3498,11 +3646,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-06-24T14:16:25.000Z",
+          "updatedAt": "2026-06-27T07:14:27.000Z",
+          "uid": "8346090-3c875d8e-1999-42e0-aab8-e7d1017eeb62"
         },
         {
           "name": "dodaj-zalacznik-do-dokumentu XLSX",
           "id": "6fe45dcf-6939-4150-835c-8e7dac632fc8",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -3521,7 +3674,7 @@
                 },
                 {
                   "key": "file_mime",
-                  "value": "application/xlsx",
+                  "value": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                   "type": "text"
                 },
                 {
@@ -3588,7 +3741,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-06-24T14:17:37.000Z",
+          "updatedAt": "2026-06-27T07:00:48.000Z",
+          "uid": "8346090-6fe45dcf-6939-4150-835c-8e7dac632fc8"
         },
         {
           "name": "dodaj-interesanta-do-dokumentu",
@@ -3647,6 +3802,9 @@
             }
           ],
           "id": "99161900-6ea1-43f6-a123-7ab1aa8e5193",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -3683,7 +3841,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "82032304996",
+                  "value": "{{interesant_pesel}}",
                   "type": "text"
                 },
                 {
@@ -3796,7 +3954,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "82032304996",
+                  "value": "{{interesant_pesel}}",
                   "disabled": true
                 },
                 {
@@ -3837,11 +3995,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-06-24T13:51:38.000Z",
+          "updatedAt": "2026-06-24T13:51:38.000Z",
+          "uid": "8346090-99161900-6ea1-43f6-a123-7ab1aa8e5193"
         }
       ],
       "id": "6d4fc533-8cd3-4921-a717-0a6dcda6152f",
-      "description": "Zapisywanie danych"
+      "description": "Zapisywanie danych",
+      "createdAt": "2026-06-24T13:51:38.000Z",
+      "updatedAt": "2026-06-24T14:17:37.000Z",
+      "uid": "8346090-6d4fc533-8cd3-4921-a717-0a6dcda6152f"
     },
     {
       "name": "POST - sprawa własna OLCOM Stały adres CHEŁM",
@@ -3876,6 +4039,9 @@
             }
           ],
           "id": "5c670f98-2590-4ab5-a584-3c8d13e349ea",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -3949,7 +4115,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-05-29T05:38:47.000Z",
+          "updatedAt": "2026-05-29T05:38:47.000Z",
+          "uid": "8346090-5c670f98-2590-4ab5-a584-3c8d13e349ea"
         },
         {
           "name": "nowy-dokument-w-sprawie",
@@ -3969,6 +4137,9 @@
             }
           ],
           "id": "c4cbf9ed-1fa4-4259-a30e-fd4a935f8f84",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -4054,11 +4225,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-05-29T05:38:47.000Z",
+          "updatedAt": "2026-05-29T05:38:47.000Z",
+          "uid": "8346090-c4cbf9ed-1fa4-4259-a30e-fd4a935f8f84"
         },
         {
           "name": "dodaj-zalacznik-do-dokumentu",
           "id": "ca168334-6607-49a4-952d-990146f35935",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -4144,7 +4320,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-05-29T05:38:47.000Z",
+          "updatedAt": "2026-05-29T05:38:47.000Z",
+          "uid": "8346090-ca168334-6607-49a4-952d-990146f35935"
         },
         {
           "name": "dodaj-interesanta-do-dokumentu",
@@ -4203,6 +4381,9 @@
             }
           ],
           "id": "94156a7b-8e74-4939-9080-1b35d76e75d9",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -4239,7 +4420,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "82032304996",
+                  "value": "{{interesant_pesel}}",
                   "type": "text"
                 },
                 {
@@ -4352,7 +4533,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "82032304996",
+                  "value": "{{interesant_pesel}}",
                   "disabled": true
                 },
                 {
@@ -4393,11 +4574,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-05-29T05:38:47.000Z",
+          "updatedAt": "2026-05-29T05:39:24.000Z",
+          "uid": "8346090-94156a7b-8e74-4939-9080-1b35d76e75d9"
         }
       ],
       "id": "92e42a01-ffca-4659-857d-592b4483bc92",
-      "description": "Zapisywanie danych"
+      "description": "Zapisywanie danych",
+      "createdAt": "2026-05-29T05:38:47.000Z",
+      "updatedAt": "2026-05-29T05:38:58.000Z",
+      "uid": "8346090-92e42a01-ffca-4659-857d-592b4483bc92"
     },
     {
       "name": "POST - sprawa własna Maurycy",
@@ -4432,6 +4618,9 @@
             }
           ],
           "id": "493b78a7-1e05-4606-a687-c5f7ac2648b7",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -4505,7 +4694,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-01-27T20:56:26.000Z",
+          "updatedAt": "2026-01-27T20:56:26.000Z",
+          "uid": "8346090-493b78a7-1e05-4606-a687-c5f7ac2648b7"
         },
         {
           "name": "nowy-dokument-w-sprawie",
@@ -4525,6 +4716,9 @@
             }
           ],
           "id": "39e9aec0-9e86-47c9-8695-aa4608d48514",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -4610,11 +4804,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-01-27T20:56:26.000Z",
+          "updatedAt": "2026-01-27T20:56:26.000Z",
+          "uid": "8346090-39e9aec0-9e86-47c9-8695-aa4608d48514"
         },
         {
           "name": "dodaj-zalacznik-do-dokumentu",
           "id": "88d73268-61f0-4513-b405-699fec480fbc",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -4700,7 +4899,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-01-27T20:56:26.000Z",
+          "updatedAt": "2026-01-27T20:56:26.000Z",
+          "uid": "8346090-88d73268-61f0-4513-b405-699fec480fbc"
         },
         {
           "name": "dodaj-interesanta-do-dokumentu",
@@ -4759,6 +4960,9 @@
             }
           ],
           "id": "b263e1aa-8380-4acb-8fc2-b5904b8af5b2",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -4795,12 +4999,12 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "95082927183",
+                  "value": "{{interesant_pesel_02}}",
                   "type": "text"
                 },
                 {
                   "key": "interesant[ulica]",
-                  "value": "",
+                  "value": "Aleje Lipowe",
                   "type": "text"
                 },
                 {
@@ -4820,7 +5024,7 @@
                 },
                 {
                   "key": "interesant[miasto]",
-                  "value": "Jagodno",
+                  "value": "Świebodzice",
                   "type": "text"
                 },
                 {
@@ -4908,7 +5112,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "95082927183",
+                  "value": "{{interesant_pesel_02}}",
                   "disabled": true
                 },
                 {
@@ -4949,22 +5153,27 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-01-27T20:56:26.000Z",
+          "updatedAt": "2026-07-08T05:34:09.000Z",
+          "uid": "8346090-b263e1aa-8380-4acb-8fc2-b5904b8af5b2"
         }
       ],
       "id": "9023def7-7fd4-4455-96f4-3012ec6182aa",
-      "description": "Zapisywanie danych"
+      "description": "Zapisywanie danych",
+      "createdAt": "2026-01-27T20:56:26.000Z",
+      "updatedAt": "2026-01-27T20:58:31.000Z",
+      "uid": "8346090-9023def7-7fd4-4455-96f4-3012ec6182aa"
     },
     {
-      "name": "POST - import sprawy",
+      "name": "POST - sprawa własna Ciernie",
       "item": [
         {
-          "name": "importuj-sprawe",
+          "name": "nowa-sprawa",
           "event": [
             {
               "listen": "test",
               "script": {
-                "id": "774e4920-7d60-49b4-b220-1709e9634348",
+                "id": "b0d82aa3-48c0-451b-b062-f60daa885262",
                 "exec": [
                   "var jsonData = JSON.parse(responseBody)\r",
                   "pm.environment.set(\"sprawa_id_post_resp\", jsonData.data.id);"
@@ -4973,9 +5182,24 @@
                 "packages": {},
                 "requests": {}
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "id": "27740285-5076-4d44-bdd9-77f64bd58a1e",
+                "exec": [
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
             }
           ],
-          "id": "89bb93b9-7603-43e8-8054-6aaff63a64ff",
+          "id": "23869d57-0d3a-433a-a19c-24065425bec8",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -4994,41 +5218,49 @@
                 },
                 {
                   "key": "podteczka_id",
-                  "value": "9064",
+                  "value": "10953",
                   "type": "text",
                   "disabled": true
                 },
                 {
                   "key": "tytul_sprawy",
-                  "value": "Sprawa z 2 interesantami "
+                  "value": "Sprawa elektroniczna"
                 },
                 {
                   "key": "symbol_jrwa",
-                  "value": "3122"
+                  "value": "{{jrwa}}"
                 },
                 {
                   "key": "termin_sprawy",
-                  "value": "2026-12-31"
+                  "value": "{{termin_sprawy}}"
                 },
                 {
-                  "key": "numer_sprawy",
-                  "value": "642",
+                  "key": "stanowisko_symbol",
+                  "value": "{{komorka_org}}",
                   "type": "text"
                 },
                 {
-                  "key": "symbol_sprawy",
-                  "value": "Fn.3122.642.2025.CM",
-                  "type": "text"
+                  "key": "dodaj_dokument_przychodzacy",
+                  "value": "1",
+                  "type": "text",
+                  "disabled": true
                 },
                 {
-                  "key": "rok",
-                  "value": "2025",
-                  "type": "text"
+                  "key": "dokument_id",
+                  "value": "18265",
+                  "type": "text",
+                  "disabled": true
+                },
+                {
+                  "key": "symbol_komorki",
+                  "value": "{{komorka_org}}",
+                  "type": "text",
+                  "disabled": true
                 }
               ]
             },
             "url": {
-              "raw": "https://{{instancja_url}}/api.php/api/sd/importuj-sprawe",
+              "raw": "https://{{instancja_url}}/api.php/api/sd/nowa-sprawa",
               "protocol": "https",
               "host": [
                 "{{instancja_url}}"
@@ -5037,11 +5269,13 @@
                 "api.php",
                 "api",
                 "sd",
-                "importuj-sprawe"
+                "nowa-sprawa"
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-07-08T05:34:54.000Z",
+          "updatedAt": "2026-07-08T05:34:54.000Z",
+          "uid": "8346090-23869d57-0d3a-433a-a19c-24065425bec8"
         },
         {
           "name": "nowy-dokument-w-sprawie",
@@ -5060,7 +5294,10 @@
               }
             }
           ],
-          "id": "3183b895-fa0e-4731-81f9-179ec8b31139",
+          "id": "0a728c80-c404-4c9a-bb51-50e064a6f1fe",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -5146,11 +5383,576 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-07-08T05:34:54.000Z",
+          "updatedAt": "2026-07-08T05:34:54.000Z",
+          "uid": "8346090-0a728c80-c404-4c9a-bb51-50e064a6f1fe"
+        },
+        {
+          "name": "dodaj-zalacznik-do-dokumentu",
+          "id": "3d41260b-c93a-4f16-828b-0b224dd5b7c3",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "ezdtoken",
+                "value": "{{user_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "stanowisko_id",
+                  "value": "{{stanowisko}}"
+                },
+                {
+                  "key": "file_mime",
+                  "value": "application/pdf",
+                  "type": "text"
+                },
+                {
+                  "key": "file_name",
+                  "value": "test_api_2.pdf",
+                  "type": "text"
+                },
+                {
+                  "key": "file_content",
+                  "value": "{{tresc}}",
+                  "type": "text"
+                },
+                {
+                  "key": "dokument_id",
+                  "value": "{{dokument_id_post_resp}}",
+                  "type": "text"
+                },
+                {
+                  "key": "symbol_komorki",
+                  "value": "{{komorka_org}}",
+                  "type": "text",
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://{{instancja_url}}/api.php/api/sd/dodaj-zalacznik-do-dokumentu",
+              "protocol": "https",
+              "host": [
+                "{{instancja_url}}"
+              ],
+              "path": [
+                "api.php",
+                "api",
+                "sd",
+                "dodaj-zalacznik-do-dokumentu"
+              ],
+              "query": [
+                {
+                  "key": "stanowisko_id",
+                  "value": "{{stanowisko}}",
+                  "disabled": true
+                },
+                {
+                  "key": "dokument_id",
+                  "value": "{{dokument_id_post_resp}}",
+                  "disabled": true
+                },
+                {
+                  "key": "file_name",
+                  "value": "nazwa_zalacznika.png",
+                  "disabled": true
+                },
+                {
+                  "key": "file_content",
+                  "value": "iVBORw0KGgoAAAANSUhEUgAAACMAAAAjCAYAAAFp3oPPAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAyJpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuMy1jMDExIDY2LjE0NTY2MSwgMjAxMi8wMi8wNi0xNDo1NjoyNyAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiB4bWxuczp4bXBNTT0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL21tLyIgeG1sbnM6c3RSZWY9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9zVHlwZS9SZXNvdXJjZVJlZiMiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENTNiAoV2luZG93cykiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6OEUyMTk4OTU0MTI5MTFFN0E4QkI5NkRFMEJGMjhDMEMiIHhtcE1NOkRvY3VtZW50SUQ9InhtcC5kaWQ6OEUyMTk4OTY0MTI5MTFFN0E4QkI5NkRFMEJGMjhDMEMiPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDo4RTIxOTg5MzQxMjkxMUU3QThCQjk2REUwQkYyOEMwQyIgc3RSZWY6ZG9jdW1lbnRJRD0ieG1wLmRpZDo4RTIxOTg5NDQxMjkxMUU3QThCQjk2REUwQkYyOEMwQyIvPiA8L3JkZjpEZXNjcmlwdGlvbj4gPC9yZGY6UkRGPiA8L3g6eG1wbWV0YT4gPD94cGFja2V0IGVuZD0iciI/PokvwGoAAAG4SURBVHjaYiyfl/mfAQ0wMWABcEEXAx9MwT0XtuDXDhBAjOgWMWG1gImRCVXg3/9/uLUABBAjNtcT9A0/tyCDCJ8YfkVxjhkMbz69wq9o8pZ2DOsAAoigm4R5Rb2YCDn67efX2wgqwuqmxqh+/IpACuqXFeJXBFJA0CSYQqLSD1mKAAKIqAimmm2DxyBQEgUFP3JeI8ugBKcsjPyJC7Dgk5y4uRVioHMWw6J9M1DyJUkGwcCCvdOGWKwJ8ggFAwQQxQmSlYXtEsWu+f3nlx7ToAmXIWRIkX8d1mKNaENABoAyJ7ZijyhDcrzLiTIAryGL9s8A057GgeQb8unbR4beDQ0MFup2BA3CGyYgg7rX1TGwsbBRFjtffnxm2Hhy5WiKpbchTExMbwACjGpVLTUcw8QwSMC/f/9EBo1jqFoljjoGV8Mr07OEIdQ6jiJzWCh1RLJLLpgGgdvPb9DfMeiOOHxtL1GtSKpHE6hLCOqNwRxy8tZhqjiEov4FHxc/Q6JzDoMQrwiYf+LmIYbtZ9cPjGOQHRUPbPDDOrdTtnYyvP74gv4JGNYqwNY/Hi1nRh0zohzDzMT8CgBYaId33V5FYgAAAABJRU5ErkJggg==",
+                  "disabled": true
+                },
+                {
+                  "key": "file_mime",
+                  "value": "image/png",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "createdAt": "2026-07-08T05:34:54.000Z",
+          "updatedAt": "2026-07-08T05:34:54.000Z",
+          "uid": "8346090-3d41260b-c93a-4f16-828b-0b224dd5b7c3"
+        },
+        {
+          "name": "dodaj-interesanta-do-dokumentu",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "id": "5c8d685c-3f0b-42db-80bb-965e0f02b897",
+                "exec": [
+                  "function generateRandomPesel() {\r",
+                  "    // Generowanie losowej daty urodzenia\r",
+                  "    const start = new Date(1900, 0, 1).getTime();\r",
+                  "    const end = new Date(2099, 11, 31).getTime();\r",
+                  "    const birthDate = new Date(start + Math.random() * (end - start));\r",
+                  "    // Ekstrakcja daty urodzenia\r",
+                  "    const year = birthDate.getFullYear();\r",
+                  "    let month = birthDate.getMonth() + 1;\r",
+                  "    const day = birthDate.getDate();\r",
+                  "    // Dostosowanie miesiąca do PESEL\r",
+                  "    if (year >= 2000) {\r",
+                  "        month += 20;\r",
+                  "    } else if (year >= 2100) {\r",
+                  "        month += 40;\r",
+                  "    } else if (year >= 2200) {\r",
+                  "        month += 60;\r",
+                  "    } else if (year >= 1800) {\r",
+                  "        month += 80;\r",
+                  "    }\r",
+                  "    // Składanie pierwszych 10 cyfr PESEL\r",
+                  "    const yearShort = year % 100;\r",
+                  "    const peselWithoutChecksum = `${yearShort.toString().padStart(2, '0')}${month.toString().padStart(2, '0')}${day.toString().padStart(2, '0')}${Math.floor(Math.random() * 9999).toString().padStart(4, '0')}`;\r",
+                  "    // Wagi do obliczenia sumy kontrolnej\r",
+                  "    const weights = [1, 3, 7, 9, 1, 3, 7, 9, 1, 3];\r",
+                  "    let checksum = 0;\r",
+                  "    // Obliczanie sumy kontrolnej\r",
+                  "    for (let i = 0; i < weights.length; i++) {\r",
+                  "        checksum += parseInt(peselWithoutChecksum[i]) * weights[i];\r",
+                  "    }\r",
+                  "    checksum = (10 - (checksum % 10)) % 10;\r",
+                  "    // Składanie pełnego numeru PESEL\r",
+                  "    return `${peselWithoutChecksum}${checksum}`;\r",
+                  "}\r",
+                  "// Generowanie losowego PESEL\r",
+                  "const randomPesel = generateRandomPesel();\r",
+                  "// Przypisanie PESEL do zmiennej środowiskowej\r",
+                  "pm.environment.set(\"random_pesel\", randomPesel);\r",
+                  "\r",
+                  "// Przypisanie wartości do zmiennej środowiskowej\r",
+                  "pm.environment.set(\"random_imie\", pm.variables.replaceIn('{{$randomFirstName}}'));\r",
+                  "pm.environment.set(\"random_nazwisko\", pm.variables.replaceIn('{{$randomLastName}}'));"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "id": "c1373b01-74f3-4db0-afb9-a23509feac2e",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "ezdtoken",
+                "value": "{{user_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "interesant[imie]",
+                  "value": "Zenek",
+                  "type": "text"
+                },
+                {
+                  "key": "interesant[nazwisko]",
+                  "value": "Śpiewak",
+                  "type": "text"
+                },
+                {
+                  "key": "interesant[nazwa]",
+                  "value": "",
+                  "type": "text",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[nip]",
+                  "value": "1549618586",
+                  "type": "text",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[pesel]",
+                  "value": "{{interesant_pesel_03}}",
+                  "type": "text"
+                },
+                {
+                  "key": "interesant[ulica]",
+                  "value": "Testowa",
+                  "type": "text"
+                },
+                {
+                  "key": "interesant[nr_domu]",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "interesant[nr_mieszkania]",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "interesant[kod_pocztowy]",
+                  "value": "58-160",
+                  "type": "text"
+                },
+                {
+                  "key": "interesant[miasto]",
+                  "value": "Świebodzice",
+                  "type": "text"
+                },
+                {
+                  "key": "interesant[typ]",
+                  "value": "osoba",
+                  "type": "text"
+                },
+                {
+                  "key": "dokument_id",
+                  "value": "{{dokument_id_post_resp}}",
+                  "type": "text"
+                },
+                {
+                  "key": "stanowisko_id",
+                  "value": "{{stanowisko}}",
+                  "type": "text"
+                },
+                {
+                  "key": "symbol_komorki",
+                  "value": "{{komorka_org}}",
+                  "type": "text",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[interesant_id]",
+                  "value": "109726",
+                  "type": "text",
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://{{instancja_url}}/api.php/api/sd/dodaj-interesanta-do-dokumentu",
+              "protocol": "https",
+              "host": [
+                "{{instancja_url}}"
+              ],
+              "path": [
+                "api.php",
+                "api",
+                "sd",
+                "dodaj-interesanta-do-dokumentu"
+              ],
+              "query": [
+                {
+                  "key": "stanowisko_id",
+                  "value": "{{stanowisko}}",
+                  "disabled": true
+                },
+                {
+                  "key": "dokument_id",
+                  "value": "{{dokument_id_post_resp}}",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[interesant_id]",
+                  "value": "109726",
+                  "description": "olcom",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[typ]",
+                  "value": "osoba",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[imie]",
+                  "value": "Maurycy",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[nazwisko]",
+                  "value": "Szpak",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[nazwa]",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[nip]",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[pesel]",
+                  "value": "{{interesant_pesel_02}}",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[ulica]",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[nr_domu]",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[nr_mieszkania]",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[kod_pocztowy]",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "interesant[miasto]",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "skrytki[0]",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "skrytki[1]",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "createdAt": "2026-07-08T05:34:54.000Z",
+          "updatedAt": "2026-08-27T07:19:08.000Z",
+          "uid": "8346090-c1373b01-74f3-4db0-afb9-a23509feac2e"
+        }
+      ],
+      "id": "f9ab294c-fb4b-4efe-ac16-0f0257bd6da8",
+      "description": "Zapisywanie danych",
+      "createdAt": "2026-07-08T05:34:54.000Z",
+      "updatedAt": "2026-07-08T05:35:04.000Z",
+      "uid": "8346090-f9ab294c-fb4b-4efe-ac16-0f0257bd6da8"
+    },
+    {
+      "name": "POST - import sprawy",
+      "item": [
+        {
+          "name": "importuj-sprawe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "774e4920-7d60-49b4-b220-1709e9634348",
+                "exec": [
+                  "var jsonData = JSON.parse(responseBody)\r",
+                  "pm.environment.set(\"sprawa_id_post_resp\", jsonData.data.id);"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "id": "89bb93b9-7603-43e8-8054-6aaff63a64ff",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "ezdtoken",
+                "value": "{{user_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "stanowisko_id",
+                  "value": "{{stanowisko}}"
+                },
+                {
+                  "key": "podteczka_id",
+                  "value": "9064",
+                  "type": "text",
+                  "disabled": true
+                },
+                {
+                  "key": "tytul_sprawy",
+                  "value": "Sprawa import  "
+                },
+                {
+                  "key": "symbol_jrwa",
+                  "value": "3121"
+                },
+                {
+                  "key": "termin_sprawy",
+                  "value": "2026-12-31"
+                },
+                {
+                  "key": "numer_sprawy",
+                  "value": "5",
+                  "type": "text"
+                },
+                {
+                  "key": "symbol_sprawy",
+                  "value": "Fn.3121.5.2026.CM",
+                  "type": "text"
+                },
+                {
+                  "key": "rok",
+                  "value": "2026",
+                  "type": "text",
+                  "uuid": "31c2c24f-aa1e-4cde-aabc-8325ce08f60a"
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://{{instancja_url}}/api.php/api/sd/importuj-sprawe",
+              "protocol": "https",
+              "host": [
+                "{{instancja_url}}"
+              ],
+              "path": [
+                "api.php",
+                "api",
+                "sd",
+                "importuj-sprawe"
+              ]
+            }
+          },
+          "createdAt": "2026-02-03T00:51:33.000Z",
+          "updatedAt": "2026-10-07T15:53:26.000Z",
+          "uid": "8346090-89bb93b9-7603-43e8-8054-6aaff63a64ff"
+        },
+        {
+          "name": "nowy-dokument-w-sprawie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "c07bbb2f-60e6-444a-b41a-c267c6b56331",
+                "exec": [
+                  "var jsonData = JSON.parse(responseBody)\r",
+                  "pm.environment.set(\"dokument_id_post_resp\", jsonData.data.dokument_id);"
+                ],
+                "type": "text/javascript",
+                "packages": {},
+                "requests": {}
+              }
+            }
+          ],
+          "id": "3183b895-fa0e-4731-81f9-179ec8b31139",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "ezdtoken",
+                "value": "{{user_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "stanowisko_id",
+                  "value": "{{stanowisko}}"
+                },
+                {
+                  "key": "dokument_tytul",
+                  "value": "Dokument w sprawie",
+                  "type": "text"
+                },
+                {
+                  "key": "sprawa_id",
+                  "value": "{{sprawa_id_post_resp}}",
+                  "type": "text"
+                },
+                {
+                  "key": "typ_dokumentu",
+                  "value": "Pismo w sprawie",
+                  "type": "text"
+                },
+                {
+                  "key": "dokument_uwagi",
+                  "value": "to jest uwaga",
+                  "type": "text"
+                },
+                {
+                  "key": "dokument_opis",
+                  "value": "to jest opis",
+                  "type": "text"
+                },
+                {
+                  "key": "symbol_komorki",
+                  "value": "{{komorka_org}}",
+                  "type": "text",
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://{{instancja_url}}/api.php/api/sd/nowy-dokument-w-sprawie",
+              "protocol": "https",
+              "host": [
+                "{{instancja_url}}"
+              ],
+              "path": [
+                "api.php",
+                "api",
+                "sd",
+                "nowy-dokument-w-sprawie"
+              ],
+              "query": [
+                {
+                  "key": "stanowisko_id",
+                  "value": "starosta_2",
+                  "disabled": true
+                },
+                {
+                  "key": "sprawa_id",
+                  "value": "{{sprawa_id_post_resp}}",
+                  "disabled": true
+                },
+                {
+                  "key": "dokument_tytul",
+                  "value": "Dokument w sprawie",
+                  "disabled": true
+                },
+                {
+                  "key": "typ_dokumentu",
+                  "value": "pismo",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "createdAt": "2026-02-03T00:50:11.000Z",
+          "updatedAt": "2026-02-03T01:05:41.000Z",
+          "uid": "8346090-3183b895-fa0e-4731-81f9-179ec8b31139"
         },
         {
           "name": "dodaj-zalacznik-do-dokumentu",
           "id": "489d97c9-30f8-4fba-ae8c-497cc98c140a",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -5236,7 +6038,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-02-03T00:50:11.000Z",
+          "updatedAt": "2026-02-03T01:04:48.000Z",
+          "uid": "8346090-489d97c9-30f8-4fba-ae8c-497cc98c140a"
         },
         {
           "name": "dodaj-interesanta-do-dokumentu",
@@ -5295,6 +6099,9 @@
             }
           ],
           "id": "6f1586bc-f806-4029-8ddf-248049754bd4",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -5331,7 +6138,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "95082927183",
+                  "value": "{{interesant_pesel_02}}",
                   "type": "text"
                 },
                 {
@@ -5444,7 +6251,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "95082927183",
+                  "value": "{{interesant_pesel_02}}",
                   "disabled": true
                 },
                 {
@@ -5485,7 +6292,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-02-03T00:50:11.000Z",
+          "updatedAt": "2026-02-03T01:18:06.000Z",
+          "uid": "8346090-6f1586bc-f806-4029-8ddf-248049754bd4"
         },
         {
           "name": "nowy-dokument-w-sprawie JS",
@@ -5505,6 +6314,9 @@
             }
           ],
           "id": "e359d5c6-67c6-4005-8ca6-834703e89a21",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -5590,11 +6402,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-02-03T01:04:14.000Z",
+          "updatedAt": "2026-02-03T01:06:41.000Z",
+          "uid": "8346090-e359d5c6-67c6-4005-8ca6-834703e89a21"
         },
         {
           "name": "dodaj-zalacznik-do-dokumentu JS",
           "id": "8a67c6ec-9788-4041-b0ba-ee2a056b95ee",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -5653,7 +6470,9 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-02-03T01:04:14.000Z",
+          "updatedAt": "2026-02-03T01:08:23.000Z",
+          "uid": "8346090-8a67c6ec-9788-4041-b0ba-ee2a056b95ee"
         },
         {
           "name": "dodaj-interesanta-do-dokumentu JS",
@@ -5712,6 +6531,9 @@
             }
           ],
           "id": "723bd349-35c7-4d04-a2d5-9762c8a4b03a",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -5748,7 +6570,7 @@
                 },
                 {
                   "key": "interesant[pesel]",
-                  "value": "82032351585",
+                  "value": "{{interesant_pesel_04}}",
                   "type": "text"
                 },
                 {
@@ -5819,11 +6641,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2026-02-03T01:04:14.000Z",
+          "updatedAt": "2026-02-03T01:18:23.000Z",
+          "uid": "8346090-723bd349-35c7-4d04-a2d5-9762c8a4b03a"
         }
       ],
       "id": "cbc57683-ce4d-4af5-ae48-f54884663656",
-      "description": "Zapisywanie danych"
+      "description": "Zapisywanie danych",
+      "createdAt": "2026-02-03T00:50:11.000Z",
+      "updatedAt": "2026-03-13T06:54:39.000Z",
+      "uid": "8346090-cbc57683-ce4d-4af5-ae48-f54884663656"
     }
   ]
 }

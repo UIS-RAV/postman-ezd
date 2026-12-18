@@ -2,7 +2,11 @@
   "info": {
     "_postman_id": "fcc5437c-503a-41ae-8450-79c3b71ec262",
     "name": "EZD API v.2.18 (EZD 1.9.1.0) RAV",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "createdAt": "2025-11-30T11:46:07.000Z",
+    "updatedAt": "2026-02-15T10:45:59.000Z",
+    "lastUpdatedBy": "8346090",
+    "uid": "8346090-fcc5437c-503a-41ae-8450-79c3b71ec262"
   },
   "item": [
     {
@@ -11,6 +15,9 @@
         {
           "name": "Lista rejestrów",
           "id": "07ea8661-4318-47ae-9ca5-39ad09ff44d7",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "GET",
             "header": [
@@ -34,11 +41,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2026-04-26T11:00:15.000Z",
+          "uid": "8346090-07ea8661-4318-47ae-9ca5-39ad09ff44d7"
         },
         {
           "name": "Lista dokumentów wybranego rejestru",
           "id": "e3af16e7-9f97-4b51-85f7-623116159d28",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "GET",
             "header": [
@@ -68,11 +80,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2026-04-26T11:36:14.000Z",
+          "uid": "8346090-e3af16e7-9f97-4b51-85f7-623116159d28"
         },
         {
           "name": "Lista załączników w dokumencie rejestru",
           "id": "34b99965-1c2f-441b-a1a7-d4661df8103b",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "GET",
             "header": [
@@ -98,6 +115,7 @@
                 {
                   "key": "stanowisko_id",
                   "value": "wojt_2",
+                  "type": "text",
                   "disabled": true
                 },
                 {
@@ -107,11 +125,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2026-04-26T12:23:33.000Z",
+          "uid": "8346090-34b99965-1c2f-441b-a1a7-d4661df8103b"
         },
         {
           "name": "Pobranie załącznika dokumentu rejestru",
           "id": "eac68ef3-6676-4b67-9eea-a8426cc7c9f8",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "GET",
             "header": [
@@ -145,10 +168,15 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2026-04-26T15:52:18.000Z",
+          "uid": "8346090-eac68ef3-6676-4b67-9eea-a8426cc7c9f8"
         }
       ],
-      "id": "71e2ecda-76b1-48de-96d8-cd39de2177eb"
+      "id": "71e2ecda-76b1-48de-96d8-cd39de2177eb",
+      "createdAt": "2025-11-30T11:46:07.000Z",
+      "updatedAt": "2026-04-26T11:07:22.000Z",
+      "uid": "8346090-71e2ecda-76b1-48de-96d8-cd39de2177eb"
     },
     {
       "name": "monitor.e-instytucja.pl",
@@ -172,6 +200,9 @@
             }
           ],
           "id": "ca8dc45d-0838-4e28-ac98-2ca88b283358",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "GET",
             "header": [
@@ -195,10 +226,15 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2025-11-30T11:46:07.000Z",
+          "uid": "8346090-ca8dc45d-0838-4e28-ac98-2ca88b283358"
         }
       ],
-      "id": "4f0311b3-2ee5-462a-a169-d59a3b345755"
+      "id": "4f0311b3-2ee5-462a-a169-d59a3b345755",
+      "createdAt": "2025-11-30T11:46:07.000Z",
+      "updatedAt": "2025-11-30T11:46:07.000Z",
+      "uid": "8346090-4f0311b3-2ee5-462a-a169-d59a3b345755"
     },
     {
       "name": "SIGID Portal pracowniczy",
@@ -206,6 +242,9 @@
         {
           "name": "Lista użytkowników wszystkich",
           "id": "68028c8b-c1c8-4709-bcdc-409602b9a9d2",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "GET",
             "header": [
@@ -229,11 +268,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2025-11-30T11:46:07.000Z",
+          "uid": "8346090-68028c8b-c1c8-4709-bcdc-409602b9a9d2"
         },
         {
           "name": "Lista stanowisk akceptujących wnioski",
           "id": "655e3d0d-d4af-4d7c-8b0a-a1a3bae640b7",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "GET",
             "header": [
@@ -257,11 +301,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2025-11-30T11:46:07.000Z",
+          "uid": "8346090-655e3d0d-d4af-4d7c-8b0a-a1a3bae640b7"
         },
         {
           "name": "Lista typów urlopów",
           "id": "f93ea178-858e-4cbc-9b9b-2e2529395fac",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "GET",
             "header": [
@@ -285,11 +334,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2025-11-30T11:46:07.000Z",
+          "uid": "8346090-f93ea178-858e-4cbc-9b9b-2e2529395fac"
         },
         {
           "name": "Status wniosku",
           "id": "3a79e1d0-4047-44b6-997e-024108478acd",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "GET",
             "header": [
@@ -319,11 +373,16 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2025-11-30T11:46:07.000Z",
+          "uid": "8346090-3a79e1d0-4047-44b6-997e-024108478acd"
         },
         {
           "name": "Dodaj wniosek",
           "id": "3ee5fbe8-e670-4487-9c31-b17c607c36b6",
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          },
           "request": {
             "method": "POST",
             "header": [
@@ -464,10 +523,15 @@
               ]
             }
           },
-          "response": []
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2025-11-30T11:46:07.000Z",
+          "uid": "8346090-3ee5fbe8-e670-4487-9c31-b17c607c36b6"
         }
       ],
-      "id": "0c9bfd8f-b634-4ae6-a568-36b40014aa07"
+      "id": "0c9bfd8f-b634-4ae6-a568-36b40014aa07",
+      "createdAt": "2025-11-30T11:46:07.000Z",
+      "updatedAt": "2025-11-30T11:46:07.000Z",
+      "uid": "8346090-0c9bfd8f-b634-4ae6-a568-36b40014aa07"
     },
     {
       "name": "global",
@@ -478,6 +542,9 @@
             {
               "name": "dkp-dokumenty",
               "id": "8d39a537-1eaa-436a-9fb9-69ca73b51109",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "auth": {
                   "type": "noauth"
@@ -491,7 +558,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "https://{{instancja_url}}/api.php/api/global/dokumenty-dkp?system_key=radix_forms&kod_formularza=RACH&limit=100&offset=0&powiazany_ze_sprawa=0",
+                  "raw": "https://{{instancja_url}}/api.php/api/global/dokumenty-dkp?system_key=mikrobit_forms&kod_formularza=FAK&limit=100&offset=0&powiazany_ze_sprawa=0",
                   "protocol": "https",
                   "host": [
                     "{{instancja_url}}"
@@ -505,11 +572,11 @@
                   "query": [
                     {
                       "key": "system_key",
-                      "value": "radix_forms"
+                      "value": "mikrobit_forms"
                     },
                     {
                       "key": "kod_formularza",
-                      "value": "RACH"
+                      "value": "FAK"
                     },
                     {
                       "key": "limit",
@@ -538,11 +605,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-11-04T14:26:52.000Z",
+              "uid": "8346090-8d39a537-1eaa-436a-9fb9-69ca73b51109"
             },
             {
               "name": "dkp-systemy",
               "id": "25c065cf-9300-4259-97b9-de1f01a21a02",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "auth": {
                   "type": "noauth"
@@ -569,11 +641,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-03-05T15:33:00.000Z",
+              "uid": "8346090-25c065cf-9300-4259-97b9-de1f01a21a02"
             },
             {
               "name": "dkp-system-lista-formularzy",
               "id": "0f4b4d51-1269-4ccb-8aa2-c505b3ab7c7f",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "auth": {
                   "type": "noauth"
@@ -587,7 +664,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "https://{{instancja_url}}/api.php/api/global/dkp-system-lista-formularzy?system_key=radix_forms",
+                  "raw": "https://{{instancja_url}}/api.php/api/global/dkp-system-lista-formularzy?system_key=profeko_forms",
                   "protocol": "https",
                   "host": [
                     "{{instancja_url}}"
@@ -601,16 +678,21 @@
                   "query": [
                     {
                       "key": "system_key",
-                      "value": "radix_forms"
+                      "value": "profeko_forms"
                     }
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-11-04T14:26:54.000Z",
+              "uid": "8346090-0f4b4d51-1269-4ccb-8aa2-c505b3ab7c7f"
             },
             {
               "name": "sprawy",
               "id": "019193db-3b52-47c5-a1be-3f15900d7d06",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "auth": {
                   "type": "noauth"
@@ -624,7 +706,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "https://{{ezd_url}}/api.php/api/global/sprawy?pesel=94100838746&symbol=Fn.0001.64.2025&data_utworzenia_od=2025-11-01&data_utworzenia_do=2025-11-03&limit=100&offset=0",
+                  "raw": "https://{{ezd_url}}/api.php/api/global/sprawy?pesel={{pesel}}&symbol=Fn.0001.64.2025&data_utworzenia_od=2025-11-01&data_utworzenia_do=2025-11-03&limit=100&offset=0",
                   "protocol": "https",
                   "host": [
                     "{{ezd_url}}"
@@ -638,7 +720,7 @@
                   "query": [
                     {
                       "key": "pesel",
-                      "value": "94100838746",
+                      "value": "{{pesel}}",
                       "description": "PESEL interesanta"
                     },
                     {
@@ -681,11 +763,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-019193db-3b52-47c5-a1be-3f15900d7d06"
             },
             {
               "name": "sprawa-szczegoly",
               "id": "1eb7f18e-82aa-4777-bbf2-16596273f065",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "auth": {
                   "type": "noauth"
@@ -734,11 +821,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-05-27T18:51:50.000Z",
+              "uid": "8346090-1eb7f18e-82aa-4777-bbf2-16596273f065"
             },
             {
               "name": "dokument-szczegoly",
               "id": "900a2663-fb15-4dc5-be82-1e41bea6570a",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "auth": {
                   "type": "noauth"
@@ -782,11 +874,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-04-12T05:53:28.000Z",
+              "uid": "8346090-900a2663-fb15-4dc5-be82-1e41bea6570a"
             },
             {
               "name": "interesant-szczegoly",
               "id": "bb990179-768b-4c46-9f52-9261af19ba6c",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "auth": {
                   "type": "noauth"
@@ -820,11 +917,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-bb990179-768b-4c46-9f52-9261af19ba6c"
             },
             {
               "name": "zalacznik-szczegoly",
               "id": "3d3485aa-1241-4156-9120-12f832249585",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "auth": {
                   "type": "noauth"
@@ -858,18 +960,29 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-03-04T07:29:46.000Z",
+              "uid": "8346090-3d3485aa-1241-4156-9120-12f832249585"
             }
           ],
-          "id": "c1435f1a-6d93-46fd-9094-71df4950235a"
+          "id": "c1435f1a-6d93-46fd-9094-71df4950235a",
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2026-01-21T20:04:24.000Z",
+          "uid": "8346090-c1435f1a-6d93-46fd-9094-71df4950235a"
         },
         {
           "name": "POST",
           "item": [],
-          "id": "5ce2b115-a259-4fed-8ec7-b1018257e78b"
+          "id": "5ce2b115-a259-4fed-8ec7-b1018257e78b",
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2025-11-30T11:46:07.000Z",
+          "uid": "8346090-5ce2b115-a259-4fed-8ec7-b1018257e78b"
         }
       ],
-      "id": "e3369323-2be2-4d59-89d4-b18748acbe9f"
+      "id": "e3369323-2be2-4d59-89d4-b18748acbe9f",
+      "createdAt": "2025-11-30T11:46:07.000Z",
+      "updatedAt": "2026-01-21T19:33:15.000Z",
+      "uid": "8346090-e3369323-2be2-4d59-89d4-b18748acbe9f"
     },
     {
       "name": "SD",
@@ -894,6 +1007,9 @@
                 }
               ],
               "id": "7a95b82d-17ff-4158-9ed2-ae8aff57acdb",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -917,7 +1033,9 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-04-26T12:23:41.000Z",
+              "uid": "8346090-7a95b82d-17ff-4158-9ed2-ae8aff57acdb"
             },
             {
               "name": "lista-dokumentow-przekazanych-na-stanowisko",
@@ -936,6 +1054,9 @@
                 }
               ],
               "id": "d5ff0673-7b39-4417-b099-7cc6d2ac6552",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -991,11 +1112,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-d5ff0673-7b39-4417-b099-7cc6d2ac6552"
             },
             {
               "name": "lista-spraw",
               "id": "bb659509-967e-40b4-a099-30bc7d8c5c0b",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1006,7 +1132,7 @@
                   },
                   {
                     "key": "ezd-api-token",
-                    "value": "27213a7dce2ae0be477ace8d0d461006",
+                    "value": "{{ezd_api_token}}",
                     "type": "text",
                     "disabled": true
                   }
@@ -1079,11 +1205,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-05-14T05:15:23.000Z",
+              "uid": "8346090-bb659509-967e-40b4-a099-30bc7d8c5c0b"
             },
             {
               "name": "lista-spraw-interesanta",
               "id": "e2b6dbed-29b1-4e74-b657-3a41f5033423",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1094,7 +1225,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "https://{{ezd_url}}/api.php/api/sd/lista-spraw-interesanta?pesel=80101661272",
+                  "raw": "https://{{ezd_url}}/api.php/api/sd/lista-spraw-interesanta?pesel={{pesel_02}}",
                   "protocol": "https",
                   "host": [
                     "{{ezd_url}}"
@@ -1108,17 +1239,22 @@
                   "query": [
                     {
                       "key": "pesel",
-                      "value": "80101661272",
+                      "value": "{{pesel_02}}",
                       "description": "(wymagane) Pesel interesanta"
                     }
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-e2b6dbed-29b1-4e74-b657-3a41f5033423"
             },
             {
               "name": "lista-podteczek",
               "id": "5fe68145-c5d0-4fce-a378-2a4e8793ed15",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1165,11 +1301,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-01-19T17:30:36.000Z",
+              "uid": "8346090-5fe68145-c5d0-4fce-a378-2a4e8793ed15"
             },
             {
               "name": "lista-wszystkich-podteczek",
               "id": "9a438950-ab76-4851-99fc-a1bd1563208c",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1215,11 +1356,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-9a438950-ab76-4851-99fc-a1bd1563208c"
             },
             {
               "name": "lista-dokumentow-w-sprawie",
               "id": "88ac23e8-1f67-47ce-a20a-3459f921c2b4",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1265,11 +1411,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-88ac23e8-1f67-47ce-a20a-3459f921c2b4"
             },
             {
               "name": "lista-zalacznikow-w-dokumencie",
               "id": "5d64c1be-a89c-4b35-a5c7-c9a17847b81a",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1305,11 +1456,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-04-26T12:23:38.000Z",
+              "uid": "8346090-5d64c1be-a89c-4b35-a5c7-c9a17847b81a"
             },
             {
               "name": "lista-interesantow-w-dokumencie",
               "id": "e7143152-4e9c-4be7-823c-1e456d464ffa",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1345,11 +1501,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-e7143152-4e9c-4be7-823c-1e456d464ffa"
             },
             {
               "name": "szczegoly-sprawy",
               "id": "f19052c1-41ac-4809-9b11-c74ecb37f721",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1400,11 +1561,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-04-12T05:53:37.000Z",
+              "uid": "8346090-f19052c1-41ac-4809-9b11-c74ecb37f721"
             },
             {
               "name": "szczegoly-dokumentu",
               "id": "cf0133e3-98c4-4ee4-b0ef-2f8cf63246e2",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1455,11 +1621,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-06-24T14:23:24.000Z",
+              "uid": "8346090-cf0133e3-98c4-4ee4-b0ef-2f8cf63246e2"
             },
             {
               "name": "wez-zalacznik",
               "id": "b69ffe7a-e49e-420b-af42-59845d8b7d61",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1495,11 +1666,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-02-12T08:16:33.000Z",
+              "uid": "8346090-b69ffe7a-e49e-420b-af42-59845d8b7d61"
             },
             {
               "name": "wez-interesanta",
               "id": "c7349c8d-60d0-4c8f-96dd-e0682f8f7c22",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1536,7 +1712,9 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-02-12T08:16:36.000Z",
+              "uid": "8346090-c7349c8d-60d0-4c8f-96dd-e0682f8f7c22"
             },
             {
               "name": "wez-oswiadczenia",
@@ -1558,6 +1736,9 @@
                 }
               ],
               "id": "ef2380d6-d605-46b7-9f7b-8d70373307db",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1599,7 +1780,9 @@
                 },
                 "description": "Pobiera oświadczenia dla osób fizycznych i prawnych"
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-ef2380d6-d605-46b7-9f7b-8d70373307db"
             },
             {
               "name": "potwierdzenia-dostarczenia",
@@ -1621,6 +1804,9 @@
                 }
               ],
               "id": "bf1e8d55-1d29-4321-8265-1b233c643af1",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1631,7 +1817,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "https://{{instancja_url}}/api.php/api/sd/potwierdzenia-dostarczenia?dokumenty[0]=16237&shipments=1",
+                  "raw": "https://{{instancja_url}}/api.php/api/sd/potwierdzenia-dostarczenia?dokumenty[0]=21187&shipments=1",
                   "protocol": "https",
                   "host": [
                     "{{instancja_url}}"
@@ -1645,7 +1831,7 @@
                   "query": [
                     {
                       "key": "dokumenty[0]",
-                      "value": "16237",
+                      "value": "21187",
                       "description": "(wymagane) Typ zmiennej: array (tabela).\nLista identyfikatorów dokumentów w eZD.\nNp. dokument[0][145] dokument[1][178]"
                     },
                     {
@@ -1657,7 +1843,9 @@
                 },
                 "description": "Pobiera oświadczenia dla osób fizycznych i prawnych"
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-07-20T12:19:47.000Z",
+              "uid": "8346090-bf1e8d55-1d29-4321-8265-1b233c643af1"
             },
             {
               "name": "radix-lista-formularzy",
@@ -1676,6 +1864,9 @@
                 }
               ],
               "id": "1be1402c-1be2-4c87-8fe1-3fc55a8f9bb4",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1700,7 +1891,9 @@
                 },
                 "description": "Pobiera oświadczenia dla osób fizycznych i prawnych"
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-1be1402c-1be2-4c87-8fe1-3fc55a8f9bb4"
             },
             {
               "name": "radix-lista-dokumentow",
@@ -1722,6 +1915,9 @@
                 }
               ],
               "id": "5d7e3ae3-97e2-4d3d-bf86-77cac0574a7b",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1763,7 +1959,9 @@
                 },
                 "description": "Pobiera oświadczenia dla osób fizycznych i prawnych"
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-5d7e3ae3-97e2-4d3d-bf86-77cac0574a7b"
             },
             {
               "name": "arisco-lista-formularzy",
@@ -1782,6 +1980,9 @@
                 }
               ],
               "id": "536fad58-9684-435d-ae85-82d763bf9e5d",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1806,7 +2007,9 @@
                 },
                 "description": "Pobiera oświadczenia dla osób fizycznych i prawnych"
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-02-12T08:16:22.000Z",
+              "uid": "8346090-536fad58-9684-435d-ae85-82d763bf9e5d"
             },
             {
               "name": "arisco-lista-dokumentow",
@@ -1828,6 +2031,9 @@
                 }
               ],
               "id": "c6546cf6-d686-4e93-a8c3-84468d5d1189",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -1869,7 +2075,9 @@
                 },
                 "description": "Pobiera oświadczenia dla osób fizycznych i prawnych"
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-c6546cf6-d686-4e93-a8c3-84468d5d1189"
             },
             {
               "name": "opisy-dokumentu-finansowego",
@@ -1915,11 +2123,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2026-01-21T19:28:47.000Z",
+              "updatedAt": "2026-01-21T20:04:24.000Z",
+              "uid": "8346090-6cae9e32-a719-4a62-a89e-e2018d4f3c4e"
             }
           ],
           "id": "af284d2e-f7a3-4da2-a636-462bcb1c10bc",
-          "description": "Czytanie danych"
+          "description": "Czytanie danych",
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2026-01-21T20:04:24.000Z",
+          "uid": "8346090-af284d2e-f7a3-4da2-a636-462bcb1c10bc"
         },
         {
           "name": "POST",
@@ -1927,6 +2140,9 @@
             {
               "name": "nowa-sprawa",
               "id": "02db6c27-aeb6-48a7-b35f-4fad1b83c69d",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -1980,17 +2196,22 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-02db6c27-aeb6-48a7-b35f-4fad1b83c69d"
             },
             {
               "name": "przekaz-sprawe-innemu-pracownikowi",
               "id": "6f034d84-9c72-4191-a38f-2aa2487869b1",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
                   {
                     "key": "ezdtoken",
-                    "value": "f1f0048a2adfee0109e23f756959e0f76a5bf71b"
+                    "value": "{{ezd_token}}"
                   }
                 ],
                 "body": {
@@ -2042,11 +2263,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-6f034d84-9c72-4191-a38f-2aa2487869b1"
             },
             {
               "name": "importuj-sprawe",
               "id": "2e362828-a128-4f24-be83-5321eb558634",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -2113,11 +2339,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-2e362828-a128-4f24-be83-5321eb558634"
             },
             {
               "name": "nowy-dokument-w-sprawie",
               "id": "0932a4da-46ba-49c0-85bc-c8898580be6b",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -2198,11 +2429,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-0932a4da-46ba-49c0-85bc-c8898580be6b"
             },
             {
               "name": "dodaj-zalacznik-do-dokumentu",
               "id": "d477ff1e-1892-42fe-b86e-f01ebc3487b2",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -2287,11 +2523,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-d477ff1e-1892-42fe-b86e-f01ebc3487b2"
             },
             {
               "name": "dodaj-interesanta-do-dokumentu",
               "id": "1646d69d-0e2c-47b0-a128-071393e3428f",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -2503,11 +2744,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-10-29T11:36:16.000Z",
+              "uid": "8346090-1646d69d-0e2c-47b0-a128-071393e3428f"
             },
             {
               "name": "wyslij-dokument",
               "id": "c68303a3-e031-41ac-a95d-791f133d75d1",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -2578,11 +2824,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-c68303a3-e031-41ac-a95d-791f133d75d1"
             },
             {
               "name": "ustaw-opis-dokumentu-finansowego",
               "id": "9bf24f57-94ef-432c-9943-00cc3af82697",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -2598,12 +2849,14 @@
                     {
                       "key": "dokument_id",
                       "value": "43808",
-                      "type": "text"
+                      "type": "text",
+                      "uuid": "17b40295-dbe3-4e6a-bd2e-692aa72720cb"
                     },
                     {
                       "key": "opis",
                       "value": "To jest opis z systemu zewnętrzngo \nNp. Niech to będzie RADIX\nA może jednak SOFTRES",
-                      "type": "text"
+                      "type": "text",
+                      "uuid": "92dbbd2b-d0fc-4c24-9931-775bb42b7976"
                     }
                   ]
                 },
@@ -2621,11 +2874,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2026-01-18T18:26:20.000Z",
+              "updatedAt": "2026-01-18T18:42:54.000Z",
+              "uid": "8346090-9bf24f57-94ef-432c-9943-00cc3af82697"
             },
             {
               "name": "ustaw-dokument-finansowy-status-oplacony",
               "id": "c5fc2c18-2061-4360-83e8-b0aa58d627cb",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -2641,12 +2899,14 @@
                     {
                       "key": "dokument_id",
                       "value": "44501",
-                      "type": "text"
+                      "type": "text",
+                      "uuid": "17b40295-dbe3-4e6a-bd2e-692aa72720cb"
                     },
                     {
                       "key": "komentarz",
                       "value": "Opis dot. zmiany statusu na opłacony",
-                      "type": "text"
+                      "type": "text",
+                      "uuid": "92dbbd2b-d0fc-4c24-9931-775bb42b7976"
                     }
                   ]
                 },
@@ -2664,14 +2924,22 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2026-01-21T19:54:05.000Z",
+              "updatedAt": "2026-01-22T07:25:14.000Z",
+              "uid": "8346090-c5fc2c18-2061-4360-83e8-b0aa58d627cb"
             }
           ],
           "id": "8e3d8dd9-6ed9-4d44-a8ce-9cdf658a7dfc",
-          "description": "Zapisywanie danych"
+          "description": "Zapisywanie danych",
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2026-01-21T19:54:05.000Z",
+          "uid": "8346090-8e3d8dd9-6ed9-4d44-a8ce-9cdf658a7dfc"
         }
       ],
-      "id": "3c8ba73d-0269-4817-8a3d-5fabdb288899"
+      "id": "3c8ba73d-0269-4817-8a3d-5fabdb288899",
+      "createdAt": "2025-11-30T11:46:07.000Z",
+      "updatedAt": "2026-01-21T19:33:12.000Z",
+      "uid": "8346090-3c8ba73d-0269-4817-8a3d-5fabdb288899"
     },
     {
       "name": "GEOINFO",
@@ -2696,6 +2964,9 @@
                 }
               ],
               "id": "eaddf4ba-01e5-4084-84d9-39e3a4f929ed",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -2719,7 +2990,9 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-eaddf4ba-01e5-4084-84d9-39e3a4f929ed"
             },
             {
               "name": "sygnalista-typ-wniosek",
@@ -2738,6 +3011,9 @@
                 }
               ],
               "id": "60d730a8-0cc6-4af3-82cd-db2e8f403bae",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -2761,7 +3037,9 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-60d730a8-0cc6-4af3-82cd-db2e8f403bae"
             },
             {
               "name": "lista-dokumentow-przekazanych-na-stanowisko",
@@ -2783,6 +3061,9 @@
                 }
               ],
               "id": "decc1002-019c-437c-a0c3-e8e75fe95a94",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -2849,11 +3130,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-decc1002-019c-437c-a0c3-e8e75fe95a94"
             },
             {
               "name": "lista-spraw",
               "id": "a316d008-cb90-4349-a837-d131de9cd11b",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -2932,11 +3218,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-a316d008-cb90-4349-a837-d131de9cd11b"
             },
             {
               "name": "lista-podteczek",
               "id": "3384b168-e15c-4ed7-a8e9-6fbf1f11b9f1",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -2989,11 +3280,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-3384b168-e15c-4ed7-a8e9-6fbf1f11b9f1"
             },
             {
               "name": "lista-wszystkich-podteczek",
               "id": "57a2451a-242c-466b-9fbf-9c99973cae4c",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -3041,11 +3337,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-57a2451a-242c-466b-9fbf-9c99973cae4c"
             },
             {
               "name": "lista-dokumentow-w-sprawie",
               "id": "bd9f1195-dbc6-47fc-a836-1c57eedc55b0",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -3096,11 +3397,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-bd9f1195-dbc6-47fc-a836-1c57eedc55b0"
             },
             {
               "name": "lista-zalacznikow-w-dokumencie",
               "id": "d3d5ec9b-37d9-48b2-916e-8252bc248d4e",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -3141,11 +3447,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-d3d5ec9b-37d9-48b2-916e-8252bc248d4e"
             },
             {
               "name": "lista-interesantow-w-dokumencie",
               "id": "084c4123-a163-41a4-a91c-b0138d25883c",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -3186,11 +3497,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-084c4123-a163-41a4-a91c-b0138d25883c"
             },
             {
               "name": "szczegoly-sprawy",
               "id": "d4b2537f-a70e-4450-a81a-93ee063d5d3f",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -3251,11 +3567,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-d4b2537f-a70e-4450-a81a-93ee063d5d3f"
             },
             {
               "name": "szczegoly-dokumentu",
               "id": "72fd5bd2-ebc1-4b43-bdbe-f900b3aa7913",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -3306,11 +3627,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-72fd5bd2-ebc1-4b43-bdbe-f900b3aa7913"
             },
             {
               "name": "wez-zalacznik",
               "id": "7037361f-8f47-4348-9881-2f572bb49bb1",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -3352,11 +3678,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-02-12T08:16:29.000Z",
+              "uid": "8346090-7037361f-8f47-4348-9881-2f572bb49bb1"
             },
             {
               "name": "wez-interesanta",
               "id": "01cce523-3133-4dd0-aca5-8c58975816dd",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -3387,7 +3718,9 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-01cce523-3133-4dd0-aca5-8c58975816dd"
             },
             {
               "name": "wez-oswiadczenia",
@@ -3409,6 +3742,9 @@
                 }
               ],
               "id": "2941e036-8bc3-4b6b-88a0-59f87ab2c53e",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -3450,122 +3786,9 @@
                 },
                 "description": "Pobiera oświadczenia dla osób fizycznych i prawnych"
               },
-              "response": [
-                {
-                  "id": "0a8a160a-8481-4d0d-9ac7-c08749f17821",
-                  "name": "wez-oswiadczenia-przyklad-odpowiedzi",
-                  "originalRequest": {
-                    "method": "GET",
-                    "header": [
-                      {
-                        "key": "ezdtoken",
-                        "value": "69b7bf7cd30943855e9e05c4689158fa165f03b6",
-                        "type": "text"
-                      }
-                    ],
-                    "url": {
-                      "raw": "https://ezd-test.e-instytucja.pl/api.php/api/sd/get-oswiadczenia?data_od=2019-01-01&data_do=2019-11-01&szablon=OSW_1",
-                      "protocol": "https",
-                      "host": [
-                        "ezd-test",
-                        "e-instytucja",
-                        "pl"
-                      ],
-                      "path": [
-                        "api.php",
-                        "api",
-                        "sd",
-                        "get-oswiadczenia"
-                      ],
-                      "query": [
-                        {
-                          "key": "data_od",
-                          "value": "2019-01-01"
-                        },
-                        {
-                          "key": "data_do",
-                          "value": "2019-11-01"
-                        },
-                        {
-                          "key": "szablon",
-                          "value": "OSW_1"
-                        }
-                      ]
-                    }
-                  },
-                  "status": "OK",
-                  "code": 200,
-                  "_postman_previewlanguage": "json",
-                  "header": [
-                    {
-                      "key": "Date",
-                      "value": "Thu, 25 Apr 2019 21:26:41 GMT"
-                    },
-                    {
-                      "key": "Server",
-                      "value": "Apache"
-                    },
-                    {
-                      "key": "Expires",
-                      "value": "Thu, 19 Nov 1981 08:52:00 GMT"
-                    },
-                    {
-                      "key": "Cache-Control",
-                      "value": "no-store, no-cache, must-revalidate"
-                    },
-                    {
-                      "key": "Pragma",
-                      "value": "no-cache"
-                    },
-                    {
-                      "key": "X-Debug-Tag",
-                      "value": "5cc2261123e1d"
-                    },
-                    {
-                      "key": "X-Debug-Duration",
-                      "value": "71"
-                    },
-                    {
-                      "key": "X-Debug-Link",
-                      "value": "/api.php/debug/default/view?tag=5cc2261123e1d"
-                    },
-                    {
-                      "key": "Set-Cookie",
-                      "value": "PHPSESSID=e50l7iavl2ip81h0h30iqvqkui; path=/; HttpOnly"
-                    },
-                    {
-                      "key": "Set-Cookie",
-                      "value": "_identity=deleted; expires=Thu, 01-Jan-1970 00:00:01 GMT; Max-Age=0; path=/; HttpOnly"
-                    },
-                    {
-                      "key": "Set-Cookie",
-                      "value": "_csrf=3671b5a4a1a76aeddce42bc27a14b4b3749a4326a6652b2147027293d493e28ca%3A2%3A%7Bi%3A0%3Bs%3A5%3A%22_csrf%22%3Bi%3A1%3Bs%3A32%3A%222Vwug8XJ3aHyvmDmLNy05jg9RuqEduO2%22%3B%7D; path=/; HttpOnly"
-                    },
-                    {
-                      "key": "Access-Control-Allow-Origin",
-                      "value": "https://scan-dev.e-instytucja.pl"
-                    },
-                    {
-                      "key": "Keep-Alive",
-                      "value": "timeout=5, max=98"
-                    },
-                    {
-                      "key": "Connection",
-                      "value": "Keep-Alive"
-                    },
-                    {
-                      "key": "Transfer-Encoding",
-                      "value": "chunked"
-                    },
-                    {
-                      "key": "Content-Type",
-                      "value": "application/json; charset=UTF-8"
-                    }
-                  ],
-                  "cookie": [],
-                  "body": "{\n    \"code\": 200,\n    \"message\": \"OK\",\n    \"data\": {\n        \"pesel\": {\n            \"75081718111\": {\n                \"typ\": \"zgoda\",\n                \"data\": \"2019-04-25\",\n                \"skrytka\": \"/smyczpiotr/skrytka\",\n                \"dokument_id\": 1829\n            }\n        },\n        \"regon\": {\n            \"670809783\": {\n                \"typ\": \"rezygnacja\",\n                \"data\": \"2019-01-31\",\n                \"skrytka\": \"/DominikaNowicka991/domyslna\",\n                \"dokument_id\": null\n            }\n        }\n    }\n}"
-                }
-              ]
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-2941e036-8bc3-4b6b-88a0-59f87ab2c53e"
             },
             {
               "name": "potwierdzenia-dostarczenia",
@@ -3587,6 +3810,9 @@
                 }
               ],
               "id": "85b45497-21f8-45c3-9c68-d12d00df6799",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -3623,126 +3849,16 @@
                 },
                 "description": "Pobiera oświadczenia dla osób fizycznych i prawnych"
               },
-              "response": [
-                {
-                  "id": "07b049dc-f7fe-4125-a3d3-1d43f17d84da",
-                  "name": "wez-oswiadczenia-przyklad-odpowiedzi",
-                  "originalRequest": {
-                    "method": "GET",
-                    "header": [
-                      {
-                        "key": "ezdtoken",
-                        "value": "69b7bf7cd30943855e9e05c4689158fa165f03b6",
-                        "type": "text"
-                      }
-                    ],
-                    "url": {
-                      "raw": "https://ezd-test.e-instytucja.pl/api.php/api/sd/get-oswiadczenia?data_od=2019-01-01&data_do=2019-11-01&szablon=OSW_1",
-                      "protocol": "https",
-                      "host": [
-                        "ezd-test",
-                        "e-instytucja",
-                        "pl"
-                      ],
-                      "path": [
-                        "api.php",
-                        "api",
-                        "sd",
-                        "get-oswiadczenia"
-                      ],
-                      "query": [
-                        {
-                          "key": "data_od",
-                          "value": "2019-01-01"
-                        },
-                        {
-                          "key": "data_do",
-                          "value": "2019-11-01"
-                        },
-                        {
-                          "key": "szablon",
-                          "value": "OSW_1"
-                        }
-                      ]
-                    }
-                  },
-                  "status": "OK",
-                  "code": 200,
-                  "_postman_previewlanguage": "json",
-                  "header": [
-                    {
-                      "key": "Date",
-                      "value": "Thu, 25 Apr 2019 21:26:41 GMT"
-                    },
-                    {
-                      "key": "Server",
-                      "value": "Apache"
-                    },
-                    {
-                      "key": "Expires",
-                      "value": "Thu, 19 Nov 1981 08:52:00 GMT"
-                    },
-                    {
-                      "key": "Cache-Control",
-                      "value": "no-store, no-cache, must-revalidate"
-                    },
-                    {
-                      "key": "Pragma",
-                      "value": "no-cache"
-                    },
-                    {
-                      "key": "X-Debug-Tag",
-                      "value": "5cc2261123e1d"
-                    },
-                    {
-                      "key": "X-Debug-Duration",
-                      "value": "71"
-                    },
-                    {
-                      "key": "X-Debug-Link",
-                      "value": "/api.php/debug/default/view?tag=5cc2261123e1d"
-                    },
-                    {
-                      "key": "Set-Cookie",
-                      "value": "PHPSESSID=e50l7iavl2ip81h0h30iqvqkui; path=/; HttpOnly"
-                    },
-                    {
-                      "key": "Set-Cookie",
-                      "value": "_identity=deleted; expires=Thu, 01-Jan-1970 00:00:01 GMT; Max-Age=0; path=/; HttpOnly"
-                    },
-                    {
-                      "key": "Set-Cookie",
-                      "value": "_csrf=3671b5a4a1a76aeddce42bc27a14b4b3749a4326a6652b2147027293d493e28ca%3A2%3A%7Bi%3A0%3Bs%3A5%3A%22_csrf%22%3Bi%3A1%3Bs%3A32%3A%222Vwug8XJ3aHyvmDmLNy05jg9RuqEduO2%22%3B%7D; path=/; HttpOnly"
-                    },
-                    {
-                      "key": "Access-Control-Allow-Origin",
-                      "value": "https://scan-dev.e-instytucja.pl"
-                    },
-                    {
-                      "key": "Keep-Alive",
-                      "value": "timeout=5, max=98"
-                    },
-                    {
-                      "key": "Connection",
-                      "value": "Keep-Alive"
-                    },
-                    {
-                      "key": "Transfer-Encoding",
-                      "value": "chunked"
-                    },
-                    {
-                      "key": "Content-Type",
-                      "value": "application/json; charset=UTF-8"
-                    }
-                  ],
-                  "cookie": [],
-                  "body": "{\n    \"code\": 200,\n    \"message\": \"OK\",\n    \"data\": {\n        \"pesel\": {\n            \"75081718111\": {\n                \"typ\": \"zgoda\",\n                \"data\": \"2019-04-25\",\n                \"skrytka\": \"/smyczpiotr/skrytka\",\n                \"dokument_id\": 1829\n            }\n        },\n        \"regon\": {\n            \"670809783\": {\n                \"typ\": \"rezygnacja\",\n                \"data\": \"2019-01-31\",\n                \"skrytka\": \"/EmiliaNowicka991/domyslna\",\n                \"dokument_id\": null\n            }\n        }\n    }\n}"
-                }
-              ]
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-85b45497-21f8-45c3-9c68-d12d00df6799"
             },
             {
               "name": "sprawa-statusy",
               "id": "9ca1f115-a9e8-4250-9311-1fd0b39898a5",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -3766,11 +3882,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-9ca1f115-a9e8-4250-9311-1fd0b39898a5"
             },
             {
               "name": "lista-dokumentow-epuap",
               "id": "cff60d34-e811-42ae-b4fe-2a5b3c4b3cc2",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -3825,11 +3946,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-cff60d34-e811-42ae-b4fe-2a5b3c4b3cc2"
             },
             {
               "name": "lista-dokumentow-dkp",
               "id": "132234b7-9f16-4422-baab-85a00fdd1634",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "GET",
                 "header": [
@@ -3890,11 +4016,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-132234b7-9f16-4422-baab-85a00fdd1634"
             }
           ],
           "id": "e5f537f4-9696-4b4c-b6b9-b2aeeb286dce",
-          "description": "Czytanie danych"
+          "description": "Czytanie danych",
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2025-11-30T11:46:07.000Z",
+          "uid": "8346090-e5f537f4-9696-4b4c-b6b9-b2aeeb286dce"
         },
         {
           "name": "POST",
@@ -3902,6 +4033,9 @@
             {
               "name": "nowa-sprawa",
               "id": "58d28fe1-ce97-486f-85cf-4ed0baa92438",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -3975,11 +4109,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-58d28fe1-ce97-486f-85cf-4ed0baa92438"
             },
             {
               "name": "importuj-sprawe",
               "id": "8f163c5a-f04e-4f1d-8a3f-905f8882c37b",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -4053,11 +4192,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2026-06-24T14:19:08.000Z",
+              "uid": "8346090-8f163c5a-f04e-4f1d-8a3f-905f8882c37b"
             },
             {
               "name": "nowy-dokument-w-sprawie",
               "id": "37870567-88e1-4181-b367-dd63c8869d90",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -4157,11 +4301,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-37870567-88e1-4181-b367-dd63c8869d90"
             },
             {
               "name": "dodaj-dokument-przychodzacy",
               "id": "01b53303-a08a-416a-8eb9-70807ecbbdca",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -4274,11 +4423,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-01b53303-a08a-416a-8eb9-70807ecbbdca"
             },
             {
               "name": "dodaj-zalacznik-do-dokumentu",
               "id": "1c78a96b-0a11-4116-82fb-f3977d86f738",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -4370,11 +4524,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-1c78a96b-0a11-4116-82fb-f3977d86f738"
             },
             {
               "name": "dodaj-zarejestrowany-dokument-w-sprawie",
               "id": "b18fd328-b9b9-4a45-9a58-5820c328ebdf",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -4426,11 +4585,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-b18fd328-b9b9-4a45-9a58-5820c328ebdf"
             },
             {
               "name": "dodaj-interesanta-do-dokumentu",
               "id": "eb888db5-9ac7-4aa4-93d1-62de57853a00",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -4476,7 +4640,7 @@
                     },
                     {
                       "key": "interesant[pesel]",
-                      "value": "63072624486",
+                      "value": "{{interesant_pesel}}",
                       "description": "PESEL",
                       "type": "text"
                     },
@@ -4600,7 +4764,8 @@
                     {
                       "key": "interesant[interesant_id]",
                       "value": "",
-                      "type": "text"
+                      "type": "text",
+                      "uuid": "8fee1643-4a03-4df7-9cc4-8ac0ce5a1c1b"
                     }
                   ]
                 },
@@ -4700,11 +4865,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-12-06T14:55:31.000Z",
+              "uid": "8346090-eb888db5-9ac7-4aa4-93d1-62de57853a00"
             },
             {
               "name": "wyslij-dokument",
               "id": "11e03a2e-3cb1-4393-a297-09623157804e",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -4775,11 +4945,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-11e03a2e-3cb1-4393-a297-09623157804e"
             },
             {
               "name": "sprawa-zmien-status",
               "id": "81e75808-406f-4c7a-a06d-224c314c8f93",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -4844,11 +5019,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-81e75808-406f-4c7a-a06d-224c314c8f93"
             },
             {
               "name": "sprawa-zmien-termin",
               "id": "d205f29a-e0a1-414f-9e7d-501e211d1dd1",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -4889,11 +5069,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-d205f29a-e0a1-414f-9e7d-501e211d1dd1"
             },
             {
               "name": "potwierdz-pobranie-dokumentu",
               "id": "a0910ccd-f041-4078-abed-1ebb2aa8e837",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -4934,11 +5119,16 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-a0910ccd-f041-4078-abed-1ebb2aa8e837"
             },
             {
               "name": "przekaz-sprawe-innemu-pracownikowi",
               "id": "7b56424a-4407-449d-b279-0c24636fc638",
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              },
               "request": {
                 "method": "POST",
                 "header": [
@@ -4996,14 +5186,22 @@
                   ]
                 }
               },
-              "response": []
+              "createdAt": "2025-11-30T11:46:07.000Z",
+              "updatedAt": "2025-11-30T11:46:07.000Z",
+              "uid": "8346090-7b56424a-4407-449d-b279-0c24636fc638"
             }
           ],
           "id": "42ce2d0c-0420-458a-a9f3-8bd60db3dba8",
-          "description": "Zapisywanie danych"
+          "description": "Zapisywanie danych",
+          "createdAt": "2025-11-30T11:46:07.000Z",
+          "updatedAt": "2025-11-30T11:46:07.000Z",
+          "uid": "8346090-42ce2d0c-0420-458a-a9f3-8bd60db3dba8"
         }
       ],
-      "id": "737355a9-17a5-469d-8daa-a4b02a4fa4ba"
+      "id": "737355a9-17a5-469d-8daa-a4b02a4fa4ba",
+      "createdAt": "2025-11-30T11:46:07.000Z",
+      "updatedAt": "2025-11-30T11:46:07.000Z",
+      "uid": "8346090-737355a9-17a5-469d-8daa-a4b02a4fa4ba"
     }
   ],
   "event": [
@@ -5032,17 +5230,14 @@
   ],
   "variable": [
     {
-      "id": "486c3851-7f99-43dd-bd0c-386f0a27c9cd",
       "key": "ezdtoken",
-      "value": "c309bb92979f23061e6423ec5810d140a3d760c5"
+      "value": ""
     },
     {
-      "id": "783f1fab-f7fe-45c9-9930-6bf97a668909",
       "key": "ezd_url",
       "value": "gtatara.dev.ezd"
     },
     {
-      "id": "d88be8c7-8950-4c1a-ab6b-5d7988b2d4e1",
       "key": "ezdapitoken",
       "value": ""
     }
