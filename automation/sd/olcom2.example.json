@@ -1,0 +1,10 @@
+{
+  "station": "WPISZ_ID_STANOWISKA",
+  "jrwa": "WPISZ_KLASE_JRWA",
+  "case_title_prefix": "AUTO SD ",
+  "ca_cert": "~/rootCA.crt",
+  "token_file": "olcom2.token",
+  "attachment_name": "proba-sd.pdf",
+  "attachment_mime": "application/pdf",
+  "attachment_fixture": "proba-sd.pdf"
+}
