@@ -41,7 +41,7 @@ wymagają kontrolowanych danych testowych dla danej integracji.
 | POST ustaw-opis-dokumentu-finansowego | Trwałość i treść opisu, nieprawidłowy dokument i zachowanie innych opisów. |
 | POST ustaw-dokument-finansowy-status-oplacony | Zmiana statusu i odczyt końcowy, powtórzenie oraz niedozwolone przejście. |
 
-Pierwsze trzy przypadki wykonywalne używają tylko odczytów. W wariantach
+Pierwsze sześć przypadków wykonywalnych używa tylko odczytów. W wariantach
 zapisu każda próba tworzy własne dane, a ponowienie musi uwzględniać
 ryzyko podwójnego zapisu. Po potwierdzeniu odpowiedzi API wybrane procesy
 będą miały dodatkową kontrolę w interfejsie eZD po zwróconym ID i znaku.

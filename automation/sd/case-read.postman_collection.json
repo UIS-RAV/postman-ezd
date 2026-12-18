@@ -243,6 +243,234 @@
           }
         }
       ]
+    },
+    {
+      "name": "API-SD-DOKUMENT-001 - szczegoly-dokumentu",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/szczegoly-dokumentu?stanowisko_id={{sd_station}}&dokument_id={{sd_document_id}}&czy_szczegoly_interesantow=false&czy_tresc_zalacznikow=false",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "szczegoly-dokumentu"
+          ],
+          "query": [
+            {
+              "key": "stanowisko_id",
+              "value": "{{sd_station}}"
+            },
+            {
+              "key": "dokument_id",
+              "value": "{{sd_document_id}}"
+            },
+            {
+              "key": "czy_szczegoly_interesantow",
+              "value": "false"
+            },
+            {
+              "key": "czy_tresc_zalacznikow",
+              "value": "false"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Odczyt odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  let payload;",
+              "  pm.test('Odpowiedź ma udokumentowaną strukturę', () => {",
+              "    pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "    payload = pm.response.json();",
+              "    pm.expect(payload).to.be.an('object');",
+              "    pm.expect(payload.code, 'Kod biznesowy SD').to.equal(200);",
+              "    pm.expect(payload).to.have.property('message');",
+              "    pm.expect(payload.data).to.be.an('object');",
+              "  });",
+              "  if (payload && Object.hasOwn(payload, \"data\")) {",
+              "    pm.test('Dane odpowiadają wskazanemu dokumentowi', () => {",
+              "      const row = payload.data;",
+              "      pm.expect(String(row.dokument_id) === pm.environment.get('sd_document_id'), 'ID dokumentu jest zgodne').to.equal(true);",
+              "      pm.expect(row.symbol === pm.environment.get('sd_document_symbol'), 'Symbol dokumentu jest zgodny').to.equal(true);",
+              "      pm.expect(row.dokument_tytul === pm.environment.get('sd_document_title'), 'Tytuł dokumentu jest zgodny').to.equal(true);",
+              "    });",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-SD-ZALACZNIKI-001 - lista-zalacznikow-w-dokumencie",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/lista-zalacznikow-w-dokumencie?stanowisko_id={{sd_station}}&dokument_id={{sd_document_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "lista-zalacznikow-w-dokumencie"
+          ],
+          "query": [
+            {
+              "key": "stanowisko_id",
+              "value": "{{sd_station}}"
+            },
+            {
+              "key": "dokument_id",
+              "value": "{{sd_document_id}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Odczyt odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  let payload;",
+              "  pm.test('Odpowiedź ma udokumentowaną strukturę', () => {",
+              "    pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "    payload = pm.response.json();",
+              "    pm.expect(payload).to.be.an('object');",
+              "    pm.expect(payload.code, 'Kod biznesowy SD').to.equal(200);",
+              "    pm.expect(payload).to.have.property('message');",
+              "    pm.expect(payload.data).to.be.an('array');",
+              "  });",
+              "  if (payload && Object.hasOwn(payload, \"data\")) {",
+              "    pm.test('Właściwy załącznik jest widoczny dokładnie raz', () => {",
+              "      const expected = pm.environment.get('sd_attachment_id');",
+              "      const matches = payload.data.filter(row => String(row.file_id) === expected);",
+              "      pm.expect(matches.length, 'Liczba wystąpień załącznika po ID').to.equal(1);",
+              "      pm.expect(matches[0].file_name === pm.environment.get('sd_attachment_name'), 'Nazwa załącznika jest zgodna').to.equal(true);",
+              "    });",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-SD-PLIK-001 - wez-zalacznik",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/wez-zalacznik?stanowisko_id={{sd_station}}&zalacznik_id={{sd_attachment_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "wez-zalacznik"
+          ],
+          "query": [
+            {
+              "key": "stanowisko_id",
+              "value": "{{sd_station}}"
+            },
+            {
+              "key": "zalacznik_id",
+              "value": "{{sd_attachment_id}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Odczyt odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  let payload;",
+              "  pm.test('Odpowiedź ma udokumentowaną strukturę', () => {",
+              "    pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "    payload = pm.response.json();",
+              "    pm.expect(payload).to.be.an('object');",
+              "    pm.expect(payload.code, 'Kod biznesowy SD').to.equal(200);",
+              "    pm.expect(payload).to.have.property('message');",
+              "    pm.expect(payload.data).to.be.an('object');",
+              "  });",
+              "  if (payload && Object.hasOwn(payload, \"data\")) {",
+              "    pm.test('Tożsamość oraz bajty załącznika są zgodne z próbką', () => {",
+              "      const file = payload.data;",
+              "      pm.expect(String(file.file_id) === pm.environment.get('sd_attachment_id'), 'ID pliku jest zgodne').to.equal(true);",
+              "      pm.expect(file.file_name === pm.environment.get('sd_attachment_name'), 'Nazwa pliku jest zgodna').to.equal(true);",
+              "      pm.expect(file.file_mime === pm.environment.get('sd_attachment_mime'), 'MIME pliku jest zgodne').to.equal(true);",
+              "      const encoded = String(file.file_content ?? '');",
+              "      pm.expect(/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) && encoded.length % 4 === 0, 'Treść pliku jest poprawnym Base64').to.equal(true);",
+              "      const crypto = require('crypto-js');",
+              "      const bytes = crypto.enc.Base64.parse(encoded);",
+              "      pm.expect(bytes.sigBytes === Number(file.file_size), 'Rozmiar odpowiada liczbie bajtów').to.equal(true);",
+              "      const hash = String(crypto.SHA256(bytes));",
+              "      pm.expect(hash === pm.environment.get('sd_attachment_sha256').toLowerCase(), 'SHA-256 pobranego pliku jest zgodne z próbką').to.equal(true);",
+              "    });",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

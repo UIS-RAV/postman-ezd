@@ -8,10 +8,13 @@ const cases = {
   list: ['API-SD-LISTA-001', ['SD_JRWA', 'SD_CASE_SYMBOL']],
   details: ['API-SD-SZCZEGOLY-001', ['SD_CASE_ID', 'SD_CASE_SYMBOL', 'SD_CASE_TITLE', 'SD_JRWA']],
   documents: ['API-SD-DOKUMENTY-001', ['SD_CASE_ID', 'SD_DOCUMENT_ID', 'SD_DOCUMENT_TITLE']],
+  document: ['API-SD-DOKUMENT-001', ['SD_DOCUMENT_ID', 'SD_DOCUMENT_SYMBOL', 'SD_DOCUMENT_TITLE']],
+  attachments: ['API-SD-ZALACZNIKI-001', ['SD_DOCUMENT_ID', 'SD_ATTACHMENT_ID', 'SD_ATTACHMENT_NAME']],
+  attachment: ['API-SD-PLIK-001', ['SD_ATTACHMENT_ID', 'SD_ATTACHMENT_NAME', 'SD_ATTACHMENT_MIME', 'SD_ATTACHMENT_SHA256']],
 };
 const command = process.argv[2] || 'list';
 if (!Object.hasOwn(cases, command) || process.argv.length > 3) {
-  console.error('Dostępne przypadki: list, details, documents.');
+  console.error('Dostępne przypadki: ' + Object.keys(cases).join(', ') + '.');
   process.exit(2);
 }
 const [caseId, required] = cases[command];

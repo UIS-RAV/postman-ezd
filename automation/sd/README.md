@@ -29,7 +29,7 @@ z rzeczywistymi danymi testowymi.
 
 ## Kolejne odczyty
 
-Runner przyjmuje opcjonalny argument `list`, `details` lub `documents`.
+Runner przyjmuje opcjonalny tryb z tabeli. Bez argumentu wykonuje `list`.
 Każdy przypadek uruchamia się osobno i używa własnych danych kontrolnych.
 Wspólne wymagania to SD_TOKEN i SD_STATION.
 
@@ -38,10 +38,26 @@ Wspólne wymagania to SD_TOKEN i SD_STATION.
 | list | SD_JRWA, SD_CASE_SYMBOL | Dokładnie jedna sprawa według znaku. |
 | details | SD_CASE_ID, SD_CASE_SYMBOL, SD_CASE_TITLE, SD_JRWA | Zgodny ID, znak, tytuł i JRWA. |
 | documents | SD_CASE_ID, SD_DOCUMENT_ID, SD_DOCUMENT_TITLE | Wskazany dokument występuje dokładnie raz i ma zgodny tytuł. |
+| document | SD_DOCUMENT_ID, SD_DOCUMENT_SYMBOL, SD_DOCUMENT_TITLE | Zgodny ID, symbol i tytuł dokumentu. |
+| attachments | SD_DOCUMENT_ID, SD_ATTACHMENT_ID, SD_ATTACHMENT_NAME | Wskazany załącznik występuje dokładnie raz i ma zgodną nazwę. |
+| attachment | SD_ATTACHMENT_ID, SD_ATTACHMENT_NAME, SD_ATTACHMENT_MIME, SD_ATTACHMENT_SHA256 | Zgodne metadane, rozmiar i SHA-256 bajtów odczytanych z Base64. |
 
 Plan sprawdzeń wszystkich metod znajduje się w [macierzy](regression-matrix.md).
 
 Przypadki Kiwi w [planie API-EZD](https://kiwitcms.e-instytucja.local/plan/71/):
 [TC-4862](https://kiwitcms.e-instytucja.local/case/4862/) dla list,
 [TC-4863](https://kiwitcms.e-instytucja.local/case/4863/) dla szczegółów sprawy,
-[TC-4864](https://kiwitcms.e-instytucja.local/case/4864/) dla dokumentów.
+[TC-4864](https://kiwitcms.e-instytucja.local/case/4864/) dla listy dokumentów,
+[TC-4865](https://kiwitcms.e-instytucja.local/case/4865/) dla szczegółów dokumentu,
+[TC-4866](https://kiwitcms.e-instytucja.local/case/4866/) dla listy załączników i
+[TC-4867](https://kiwitcms.e-instytucja.local/case/4867/) dla pobrania pliku.
+
+Lokalne sprawdzenie asercji wszystkich sześciu metod:
+
+```sh
+node automation/sd/check-assertions.cjs
+```
+
+Skrypt używa Newmana i lokalnego serwera na 127.0.0.1. Dla każdej metody
+sprawdza trzy odpowiedzi: zgodną z próbką, z rozbieżnością danych i
+z błędem biznesowym przy HTTP 200.
