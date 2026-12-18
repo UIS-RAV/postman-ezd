@@ -61,3 +61,25 @@ node automation/sd/check-assertions.cjs
 Skrypt używa Newmana i lokalnego serwera na 127.0.0.1. Dla każdej metody
 sprawdza trzy odpowiedzi: zgodną z próbką, z rozbieżnością danych i
 z błędem biznesowym przy HTTP 200.
+
+## Wykonanie zakresu z Kiwi
+
+Na serwerze Postmana potrzebny jest klient Python `tcms-api` z
+autoryzacją konta testowego Kiwi, taką jak w istniejących uruchomieniach.
+Ustaw zmienne danych SD opisane w tabeli dla przypadków zawartych w TR.
+Token pozostaje w magazynie sekretów i jest przekazywany przez środowisko
+procesu. Katalog pakietu nie zawiera konfiguracji uwierzytelniającej.
+
+```sh
+python3 ~/postman/api-tests/current/run-kiwi.py NUMER_TR
+python3 ~/postman/api-tests/current/run-kiwi.py NUMER_TR --publish
+```
+
+Pierwsze polecenie wykonuje odczyty API i podaje wynik w konsoli. Drugie
+wykonuje te same odczyty i zapisuje wynik w Kiwi. Użyj jednego wariantu.
+TR musi należeć do planu API-EZD. Runner wykonuje zmapowane TC-4862–4867
+w statusie IDLE. Kod 0 oznacza zaliczony przebieg, 1 oznacza co najmniej
+jeden niezaliczony przypadek, 2 oznacza brak mapowania, zablokowaną próbę
+lub problem z zapisem. Problem z konfiguracją lub dostępem pozostawia
+wykonanie bez zmiany statusu. Przed zapisem runner ponownie sprawdza TR,
+TC i stan IDLE. Jenkins może wykonać to samo polecenie na serwerze Postmana.

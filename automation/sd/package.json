@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "name": "ezd-sd-tests",
+  "dependencies": {
+    "newman": "6.2.3"
+  }
+}

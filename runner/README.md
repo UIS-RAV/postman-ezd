@@ -47,3 +47,22 @@ i alias nadal pochodzą z bieżącej konfiguracji serwera.
 
 Aby przywrócić poprzedni skrypt, skopiuj go z katalogu kopii zapasowej
 w miejsce pliku o tej samej nazwie w `~/postman`.
+
+## Lokalny pakiet API na serwerze Postmana
+
+Po scaleniu zmian pobierz ponownie skrypt wdrożeniowy zgodnie z sekcją
+„Wdrożenie na serwerze”. Rozszerzenie jest dostępne w trybie `--api`:
+
+```sh
+python3 ~/deploy-postman.py --api
+# Po przejrzeniu podglądu wklej pełny SHA, który wypisał skrypt.
+python3 ~/deploy-postman.py --api --apply --commit PEŁNY_SHA
+```
+
+Wymagania na serwerze to Node.js 24, npm i Git. Podczas wdrożenia npm
+instaluje wersję Newman z pliku blokady. Skrypt aktywuje wersję dopiero
+po lokalnych próbach kontrolnych na syntetycznych odpowiedziach HTTP.
+Pakiet działa z katalogu `~/postman/api-tests/current`. Poprzednią wersję
+można odtworzyć, wskazując w dowiązaniu `current` właściwy katalog pod
+`~/postman/api-tests/releases`. Do uruchomienia zainstalowanego pakietu
+GitHub ani rejestr npm nie są potrzebne.
