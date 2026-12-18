@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 from sd_fixture import DEFAULT_CONFIG, ORIGIN, prepare
 
@@ -68,12 +69,14 @@ def main():
     for tc, (mode, case_id) in CASES.items():
         if mode not in modes:
             continue
+        started = time.monotonic()
         result = execute(mode, case_id, fixture)
+        duration = round(time.monotonic() - started, 1)
         if result is None:
             results[str(tc)] = {"outcome": "BLOCKED"}
         else:
             outcome, http, passed, total = result
-            results[str(tc)] = {"outcome": outcome, "http": http, "passed": passed, "total": total}
+            results[str(tc)] = {"outcome": outcome, "http": http, "passed": passed, "total": total, "duration": duration}
     print(json.dumps(results))
     return 0
 
