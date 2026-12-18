@@ -1,0 +1,52 @@
+{
+  "info": {
+    "name": "API-EZD – SD – kontrakt opublikowany",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "API-SD-CONTRACT-001 – GET lista-spraw",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/swagger.json",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Swagger odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let document;",
+              "if (pm.response.code === 200) {",
+              "  pm.test('Swagger udostepnia poprawny dokument JSON', () => { document = pm.response.json(); });",
+              "}",
+              "if (document) {",
+              "  pm.test('OpenAPI zawiera operację GET lista-spraw', () => {",
+              "    pm.expect(document.openapi).to.match(/^3\\./);",
+              "    pm.expect(document.paths['/api/sd/lista-spraw']).to.have.property('get');",
+              "  });",
+              "  const operation = document.paths?.['/api/sd/lista-spraw']?.get;",
+              "  if (operation) {",
+              "    pm.test('Kontrakt SD wymaga tokenu, stanowiska i JRWA', () => {",
+              "      for (const [location, name] of [['header', 'ezdtoken'], ['query', 'stanowisko_id'], ['query', 'jrwa']]) {",
+              "        const parameter = operation.parameters.find(p => p.in === location && p.name === name);",
+              "        pm.expect(parameter, name).to.include({ required: true });",
+              "        pm.expect(parameter.schema.type, name).to.equal('string');",
+              "      }",
+              "    });",
+              "    pm.test('Kontrakt SD opisuje odpowiedzi 200, 403 i 404', () => {",
+              "      pm.expect(Object.keys(operation.responses)).to.include.members(['200', '403', '404']);",
+              "    });",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
