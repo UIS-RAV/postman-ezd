@@ -26,3 +26,22 @@ asercji, bez nagłówków, parametrów i treści odpowiedzi.
 
 Mapowanie Kiwi i oznaczenie automatyzacji po potwierdzonym przebiegu
 z rzeczywistymi danymi testowymi.
+
+## Kolejne odczyty
+
+Runner przyjmuje opcjonalny argument `list`, `details` lub `documents`.
+Każdy przypadek uruchamia się osobno i używa własnych danych kontrolnych.
+Wspólne wymagania to SD_TOKEN i SD_STATION.
+
+| Tryb | Dodatkowe dane | Asercja biznesowa |
+|---|---|---|
+| list | SD_JRWA, SD_CASE_SYMBOL | Dokładnie jedna sprawa według znaku. |
+| details | SD_CASE_ID, SD_CASE_SYMBOL, SD_CASE_TITLE, SD_JRWA | Zgodny ID, znak, tytuł i JRWA. |
+| documents | SD_CASE_ID, SD_DOCUMENT_ID, SD_DOCUMENT_TITLE | Wskazany dokument występuje dokładnie raz i ma zgodny tytuł. |
+
+Plan sprawdzeń wszystkich metod znajduje się w [macierzy](regression-matrix.md).
+
+Przypadki Kiwi w [planie API-EZD](https://kiwitcms.e-instytucja.local/plan/71/):
+[TC-4862](https://kiwitcms.e-instytucja.local/case/4862/) dla list,
+[TC-4863](https://kiwitcms.e-instytucja.local/case/4863/) dla szczegółów sprawy,
+[TC-4864](https://kiwitcms.e-instytucja.local/case/4864/) dla dokumentów.

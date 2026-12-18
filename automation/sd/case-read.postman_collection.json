@@ -80,6 +80,149 @@
           }
         }
       ]
+    },
+    {
+      "name": "API-SD-SZCZEGOLY-001 – szczegoly sprawy",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/szczegoly-sprawy?stanowisko_id={{sd_station}}&sprawa_id={{sd_case_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "szczegoly-sprawy"
+          ],
+          "query": [
+            {
+              "key": "stanowisko_id",
+              "value": "{{sd_station}}"
+            },
+            {
+              "key": "sprawa_id",
+              "value": "{{sd_case_id}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Odczyt odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  let payload;",
+              "  pm.test('Odpowiedź ma udokumentowaną strukturę', () => {",
+              "    pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "    payload = pm.response.json();",
+              "    pm.expect(payload).to.be.an('object');",
+              "    pm.expect(payload).to.have.property('code');",
+              "    pm.expect(payload).to.have.property('message');",
+              "    pm.expect(payload.data).to.be.an('object');",
+              "  });",
+              "  if (payload && Object.hasOwn(payload, \"data\")) {",
+              "    pm.test('Dane odpowiadają przygotowanej sprawie', () => {",
+              "      const row = payload.data;",
+              "      pm.expect(String(row.sprawa_id) === pm.environment.get('sd_case_id'), 'ID sprawy jest zgodne').to.equal(true);",
+              "      pm.expect(row.symbol === pm.environment.get('sd_case_symbol'), 'Znak sprawy jest zgodny').to.equal(true);",
+              "      pm.expect(row.tytul_sprawy === pm.environment.get('sd_case_title'), 'Tytuł sprawy jest zgodny').to.equal(true);",
+              "      pm.expect(String(row.jrwa_symbol) === pm.environment.get('sd_jrwa'), 'JRWA sprawy jest zgodne').to.equal(true);",
+              "    });",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-SD-DOKUMENTY-001 – dokumenty w sprawie",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/lista-dokumentow-w-sprawie?stanowisko_id={{sd_station}}&sprawa_id={{sd_case_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "lista-dokumentow-w-sprawie"
+          ],
+          "query": [
+            {
+              "key": "stanowisko_id",
+              "value": "{{sd_station}}"
+            },
+            {
+              "key": "sprawa_id",
+              "value": "{{sd_case_id}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Odczyt odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  let payload;",
+              "  pm.test('Odpowiedź ma udokumentowaną strukturę', () => {",
+              "    pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "    payload = pm.response.json();",
+              "    pm.expect(payload).to.be.an('object');",
+              "    pm.expect(payload).to.have.property('code');",
+              "    pm.expect(payload).to.have.property('message');",
+              "    pm.expect(payload.data).to.be.an('array');",
+              "  });",
+              "  if (payload && Object.hasOwn(payload, \"data\")) {",
+              "    pm.test('Właściwy dokument znajduje się dokładnie raz w sprawie', () => {",
+              "      const expected = pm.environment.get('sd_document_id');",
+              "      const matches = payload.data.filter(row => String(row.dokument_id) === expected);",
+              "      pm.expect(matches.length, 'Liczba wystąpień dokumentu po ID').to.equal(1);",
+              "      pm.expect(matches[0].dokument_tytul === pm.environment.get('sd_document_title'), 'Tytuł dokumentu jest zgodny').to.equal(true);",
+              "    });",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
