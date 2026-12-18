@@ -135,13 +135,9 @@ def select_fixture(config, modes, get, shuffle=random.shuffle):
             }
             if not needs_attachment:
                 return {**variables, **doc_vars}
-            document = get("szczegoly-dokumentu", dokument_id=doc["dokument_id"],
-                           czy_szczegoly_interesantow="false", czy_tresc_zalacznikow="false")
-            if not isinstance(document, dict) or str(document.get("dokument_id")) != str(doc["dokument_id"]):
-                raise ValueError("Odczyt próbki: szczegóły zwróciły inny dokument niż wybrany.")
-            attachments = document.get("zalaczniki")
+            attachments = get("lista-zalacznikow-w-dokumencie", dokument_id=doc["dokument_id"])
             if not isinstance(attachments, list):
-                continue
+                raise ValueError("Odczyt próbki: lista załączników dokumentu nie zwróciła listy.")
             matches = [f for f in attachments if nonempty_fields(f, "file_id", "file_name")
                        and f["file_name"] == config["attachment_name"]]
             if len(matches) == 1:
