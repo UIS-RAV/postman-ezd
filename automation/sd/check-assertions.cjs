@@ -1,0 +1,96 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const http = require('node:http');
+const newman = require('newman');
+const collection = require('./case-read.postman_collection.json');
+
+const bytes = Buffer.from('Kontrolna zawartosc pliku SD');
+const fixture = {
+  sd_token: 'synthetic-only',
+  sd_station: 'test_station',
+  sd_case_id: '42',
+  sd_case_symbol: 'FN.012.1.2026',
+  sd_case_title: 'Sprawa kontrolna',
+  sd_jrwa: '012',
+  sd_document_id: '73',
+  sd_document_symbol: 'FN.012.1.2026/73',
+  sd_document_title: 'Dokument kontrolny',
+  sd_attachment_id: '91',
+  sd_attachment_name: 'fixture.txt',
+  sd_attachment_mime: 'text/plain',
+  sd_attachment_sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+};
+const document = { dokument_id: 73, dokument_tytul: fixture.sd_document_title, symbol: fixture.sd_document_symbol };
+const attachment = { file_id: 91, file_name: fixture.sd_attachment_name };
+const responses = {
+  'lista-spraw': [[{ sprawa_id: 42, symbol: fixture.sd_case_symbol, sprawa_tytul: fixture.sd_case_title }], []],
+  'szczegoly-sprawy': [
+    { sprawa_id: 42, symbol: fixture.sd_case_symbol, tytul_sprawy: fixture.sd_case_title, jrwa_symbol: '012' },
+    { sprawa_id: 43, symbol: fixture.sd_case_symbol, tytul_sprawy: fixture.sd_case_title, jrwa_symbol: '012' },
+  ],
+  'lista-dokumentow-w-sprawie': [[document], [document, document]],
+  'szczegoly-dokumentu': [document, { ...document, symbol: 'inny' }],
+  'lista-zalacznikow-w-dokumencie': [[attachment], [{ ...attachment, file_name: 'inny.txt' }]],
+  'wez-zalacznik': [
+    { ...attachment, file_mime: 'text/plain', file_size: bytes.length, file_content: bytes.toString('base64') },
+    { ...attachment, file_mime: 'text/plain', file_size: bytes.length, file_content: Buffer.alloc(bytes.length).toString('base64') },
+  ],
+};
+const modes = ['ok', 'mismatch', 'business-error'];
+let mode;
+let observed;
+
+const server = http.createServer((request, response) => {
+  const url = new URL(request.url, 'http://127.0.0.1');
+  observed = { url, method: request.method, token: request.headers.ezdtoken };
+  const endpoints = url.pathname.split('/');
+  const endpoint = endpoints[endpoints.length - 1];
+  const variants = responses[endpoint];
+  response.setHeader('content-type', 'application/json');
+  response.end(JSON.stringify({
+    code: mode === 'business-error' ? 400 : 200,
+    message: 'synthetic fixture',
+    data: variants?.[mode === 'mismatch' ? 1 : 0],
+  }));
+});
+
+async function verify(port) {
+  const values = Object.entries({ ...fixture, base_url: 'http://127.0.0.1:' + port })
+    .map(([key, value]) => ({ key, value }));
+  for (const item of collection.item) {
+    for (mode of modes) {
+      const result = await new Promise((resolve, reject) => {
+        newman.run({
+          collection: { ...collection, item: [item] },
+          environment: { values },
+          reporters: [],
+        }, (error, summary) => error ? reject(error) : resolve(summary));
+      });
+      const { run } = result;
+      assert.equal(observed.method, 'GET', item.name);
+      assert.equal(observed.token, fixture.sd_token, item.name);
+      assert.equal(observed.url.pathname, '/' + item.request.url.path.join('/'), item.name);
+      for (const { key, value } of item.request.url.query) {
+        const variable = value.match(/^\{\{([^}]+)\}\}$/)?.[1];
+        assert.equal(observed.url.searchParams.get(key), variable ? fixture[variable] : value, item.name);
+      }
+      assert.equal(run.stats.assertions.total, 3, item.name);
+      assert.equal(run.failures.length, mode === 'ok' ? 0 : 1,
+        item.name + ' ' + mode + ': ' + run.failures.map(f => f.error.message).join('; '));
+    }
+    console.log(item.name.split(' ')[0] + ' — PASS: poprawna odpowiedź, rozbieżność i błąd biznesowy');
+  }
+}
+
+server.listen(0, '127.0.0.1', async () => {
+  try {
+    await verify(server.address().port);
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  } finally {
+    server.close();
+  }
+});
