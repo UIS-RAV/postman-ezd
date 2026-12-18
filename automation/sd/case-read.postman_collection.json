@@ -1,0 +1,85 @@
+{
+  "info": {
+    "name": "API-EZD SD - odczyt sprawy",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "API-SD-LISTA-001 – odczyt wlasnej sprawy",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/lista-spraw?stanowisko_id={{sd_station}}&jrwa={{sd_jrwa}}&symbol_sprawy={{sd_case_symbol}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "lista-spraw"
+          ],
+          "query": [
+            {
+              "key": "stanowisko_id",
+              "value": "{{sd_station}}"
+            },
+            {
+              "key": "jrwa",
+              "value": "{{sd_jrwa}}"
+            },
+            {
+              "key": "symbol_sprawy",
+              "value": "{{sd_case_symbol}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Lista spraw odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  let payload;",
+              "  pm.test('Odpowiedź ma udokumentowaną strukturę', () => {",
+              "    pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "    payload = pm.response.json();",
+              "    pm.expect(payload).to.be.an('object');",
+              "    pm.expect(payload).to.have.property('code');",
+              "    pm.expect(payload).to.have.property('message');",
+              "    pm.expect(payload.data).to.be.an('array');",
+              "  });",
+              "  if (Array.isArray(payload?.data)) {",
+              "    pm.test('Wynik zawiera dokładnie wskazaną sprawę', () => {",
+              "      const expected = pm.environment.get('sd_case_symbol');",
+              "      pm.expect(payload.data).to.have.lengthOf(1);",
+              "      const entry = payload.data[0];",
+              "      pm.expect(entry.symbol === expected, 'Symbol odpowiedzi odpowiada filtrowi').to.equal(true);",
+              "      pm.expect(entry.sprawa_id != null && String(entry.sprawa_id).trim() !== '', 'Sprawa ma ID').to.equal(true);",
+              "      pm.expect(typeof entry.sprawa_tytul === 'string' && entry.sprawa_tytul.trim() !== '', 'Sprawa ma tytuł').to.equal(true);",
+              "    });",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
