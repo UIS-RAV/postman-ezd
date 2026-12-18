@@ -2,17 +2,11 @@
 """Run mapped, pending SD executions from one Kiwi test run."""
 import argparse
 import json
-import os
-from pathlib import Path
 import subprocess
-
-from sd_fixture import DEFAULT_CONFIG, ORIGIN, prepare
 
 PLAN_ID = 71
 IDLE, PASSED, FAILED = 1, 4, 5
-TARGET = ORIGIN
-RUNNER = Path(__file__).with_name("run-case-read.cjs")
-SYSTEM_CA = Path("/etc/ssl/certs/ca-certificates.crt")
+TARGET = "https://olcom2.dev.ezd"
 CASES = {
     4862: ("list", "API-SD-LISTA-001"),
     4863: ("details", "API-SD-SZCZEGOLY-001"),
@@ -23,35 +17,43 @@ CASES = {
 }
 
 
-def execute(mode, case_id, fixture=None):
-    env = {**os.environ, **(fixture or {}), "EZD_BASE_URL": TARGET}
-    if SYSTEM_CA.is_file():
-        env.setdefault("NODE_EXTRA_CA_CERTS", str(SYSTEM_CA))
+def execute_remote(host, selected):
+    command = 'exec python3 "$HOME/postman/api-tests/current/run-postman.py"'
+    command += " " + " ".join(CASES[tc][0] for tc in selected)
     try:
         process = subprocess.run(
-            ["node", str(RUNNER), mode, "--json"],
-            env=env,
-            capture_output=True, text=True, timeout=60, check=False,
+            ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+             "-o", "ConnectTimeout=10", "--", host, command],
+            capture_output=True, text=True, timeout=600, check=False,
         )
-        result = json.loads(process.stdout)
-    except (OSError, subprocess.TimeoutExpired, ValueError):
-        return None
-    status = result.get("outcome") if isinstance(result, dict) else None
-    if status not in {"PASS", "FAIL"} or result.get("caseId") != case_id:
-        return None
-    if process.returncode != (0 if status == "PASS" else 1):
-        return None
-    total, passed, http = (result.get(key) for key in ("totalAssertions", "passedAssertions", "httpStatus"))
-    if not all(type(value) is int for value in (total, passed, http)):
-        return None
-    if not 100 <= http <= 599 or not 0 <= passed <= total:
-        return None
-    if status == "PASS" and (http != 200 or passed != 3 or total != 3):
-        return None
-    return status, http, passed, total
+        if process.stderr.strip():
+            print(process.stderr.strip())
+        if process.returncode:
+            raise ValueError(f"Wykonanie API na Postmanie zakończyło się kodem {process.returncode}.")
+        records = json.loads(process.stdout)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise ValueError(f"Nie udało się wykonać pakietu na Postmanie ({type(error).__name__}).") from None
+    if not isinstance(records, dict) or set(records) != {str(tc) for tc in selected}:
+        raise ValueError("Odpowiedź Postmana nie odpowiada zakresowi TR.")
+    results = {}
+    for tc, record in records.items():
+        if not isinstance(record, dict):
+            raise ValueError("Nieprawidłowy format wyniku z Postmana.")
+        outcome = record.get("outcome")
+        if outcome == "BLOCKED":
+            results[int(tc)] = None
+            continue
+        http, passed, total = (record.get(field) for field in ("http", "passed", "total"))
+        if (outcome not in {"PASS", "FAIL"} or
+                not all(type(value) is int for value in (http, passed, total)) or
+                not 100 <= http <= 599 or not 0 <= passed <= total or
+                (outcome == "PASS" and (http, passed, total) != (200, 3, 3))):
+            raise ValueError("Nieprawidłowy wynik z Postmana.")
+        results[int(tc)] = (outcome, http, passed, total)
+    return results
 
 
-def run(rpc, run_id, publish, config=None):
+def run(rpc, run_id, publish, host):
     test_runs = rpc.TestRun.filter({"id": run_id})
     if len(test_runs) != 1 or test_runs[0]["plan"] != PLAN_ID:
         raise ValueError(f"TR-{run_id} musi należeć do planu API-EZD #{PLAN_ID}.")
@@ -65,10 +67,7 @@ def run(rpc, run_id, publish, config=None):
     if len(mapped) != len(set(mapped)):
         raise ValueError("Wybrany TR zawiera powtórzone wykonania tego samego przypadku API SD.")
 
-    fixture = None
-    if config is not None and mapped:
-        fixture = prepare(config, {CASES[tc][0] for tc in mapped})
-        print("Wylosowana sprawa kontrolna: " + fixture["SD_CASE_SYMBOL"])
+    results = execute_remote(host, mapped) if mapped else {}
     exit_code = 0 if mapped else 2
     for execution in selected:
         tc = execution["case"]
@@ -77,8 +76,8 @@ def run(rpc, run_id, publish, config=None):
             exit_code = max(exit_code, 2)
             continue
         execution_id = execution["id"]
-        mode, case_id = CASES[tc]
-        result = execute(mode, case_id, fixture)
+        _, case_id = CASES[tc]
+        result = results[tc]
         if result is None:
             print(f"TC-{tc}: zablokowany — sprawdź konfigurację, połączenie i dostęp API.")
             exit_code = max(exit_code, 2)
@@ -110,15 +109,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_id", type=int)
     parser.add_argument("--publish", action="store_true", help="zapisuj wyniki wyłącznie do wykonań IDLE")
-    parser.add_argument("--config", type=Path, help="lokalna konfiguracja olcom2")
+    parser.add_argument("--postman-host", default="postman", help="zaufany alias SSH serwera Postmana")
     args = parser.parse_args()
     if args.run_id < 1:
         parser.error("Numer TR musi być dodatni.")
-    config = args.config or (DEFAULT_CONFIG if DEFAULT_CONFIG.is_file() else None)
     try:
         from tcms_api import TCMS
 
-        return run(TCMS().exec, args.run_id, args.publish, config)
+        return run(TCMS().exec, args.run_id, args.publish, args.postman_host)
     except ValueError as error:
         print(error)
     except Exception as error:

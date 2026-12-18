@@ -64,28 +64,31 @@ z błędem biznesowym przy HTTP 200.
 
 ## Wykonanie zakresu z Kiwi
 
-Na serwerze Postmana potrzebny jest klient Python `tcms-api` z
-autoryzacją konta testowego Kiwi, taką jak w istniejących uruchomieniach.
-Ustaw zmienne danych SD opisane w tabeli dla przypadków zawartych w TR.
-Token pozostaje w magazynie sekretów i jest przekazywany przez środowisko
-procesu. Katalog pakietu nie zawiera konfiguracji uwierzytelniającej.
-Runner korzysta z konfiguracji NODE_EXTRA_CA_CERTS. Adapter Kiwi ustawia
-domyślnie /etc/ssl/certs/ca-certificates.crt, jeśli plik istnieje i zmienna
-nie została podana. Weryfikacja TLS pozostaje włączona.
+Klient Kiwi pozostaje na serwerze Playwright. Odczytuje zakres TR z
+planu API-EZD, przekazuje przez SSH wyłącznie nazwy wybranych trybów
+i zapisuje zwrócone wyniki w wykonaniach nadal w stanie IDLE.
+Token SD i dane próbki zostają na Postmanie.
+
+W katalogu roboczym repozytorium na agencie Playwright:
 
 ```sh
-python3 ~/postman/api-tests/current/run-kiwi.py NUMER_TR
-python3 ~/postman/api-tests/current/run-kiwi.py NUMER_TR --publish
+/opt/ezd-playwright-ts/.venv-kiwi/bin/python automation/sd/run-kiwi.py NUMER_TR
 ```
 
-Pierwsze polecenie wykonuje odczyty API i podaje wynik w konsoli. Drugie
-wykonuje te same odczyty i zapisuje wynik w Kiwi. Użyj jednego wariantu.
-TR musi należeć do planu API-EZD. Runner wykonuje zmapowane TC-4862–4867
-w statusie IDLE. Kod 0 oznacza zaliczony przebieg, 1 oznacza co najmniej
-jeden niezaliczony przypadek, 2 oznacza brak mapowania, zablokowaną próbę
-lub problem z zapisem. Problem z konfiguracją lub dostępem pozostawia
-wykonanie bez zmiany statusu. Przed zapisem runner ponownie sprawdza TR,
-TC i stan IDLE. Jenkins może wykonać to samo polecenie na serwerze Postmana.
+Ten wariant wykonuje odczyty i nie zmienia statusów w Kiwi. Opcja
+`--publish` jest przeznaczona dla zadania zapisującego zweryfikowany
+wynik. Domyślne połączenie SSH używa aliasu `postman`.
+Można wskazać inny sprawdzony alias przez `--postman-host`.
+Weryfikacja klucza hosta jest wymagana.
+
+Na Postmanie można uruchomić odczyty niezależnie od Kiwi:
+
+```sh
+python3 ~/postman/api-tests/current/run-postman.py list details
+```
+
+Program losuje próbkę z lokalnej konfiguracji i wypisuje wynik JSON.
+Używa systemowego Pythona oraz Newmana z pakietu.
 
 ## Konfiguracja jednorazowa i losowanie próbki przez API
 
@@ -121,25 +124,10 @@ Kolejność kandydatów jest losowa, a przygotowanie przegląda najwyżej
 dziesięć spraw i łącznie dziesięć dokumentów. Wszystkie te żądania są
 odczytowe.
 
-Ustaw jednorazowo klienta Kiwi dla konta wykonującego zadanie. Zainstaluj
-go w prywatnym środowisku Pythona i użyj istniejącego sposobu konfiguracji
-klienta TCMS, z prawem odczytu planu 71 i zapisu wyniku w jego wykonaniach.
-
-```sh
-python3 -m venv "$HOME/.venvs/postman-kiwi"
-"$HOME/.venvs/postman-kiwi/bin/pip" install tcms-api
-```
-
-Runner odczytuje domyślny plik config/olcom2.json, jeżeli istnieje. Po
-ustawieniu danych pierwszy przebieg odpal bez zapisu wyniku:
-
-```sh
-"$HOME/.venvs/postman-kiwi/bin/python" "$HOME/postman/api-tests/current/run-kiwi.py" NUMER_TR
-```
-
-Przykład zadania Jenkins jest w [Jenkinsfile](Jenkinsfile). Wstaw go jako
-skrypt Pipeline, przypisz agentowi na serwerze Postmana etykietę
-`postman` i wykonuj zadanie na koncie z dostępem do prywatnej
-konfiguracji. Zadanie przekazuje tylko parametr `KIWI_TR` i używa
-zainstalowanego pakietu. Polecenie w zadaniu zawiera `--publish`.
-Przed jego użyciem potwierdź próbę na olcom2 bez zapisu wyników.
+Przykład zadania znajduje się w [Jenkinsfile](Jenkinsfile). Wskaż
+je w zadaniu Pipeline z SCM, a agentowi Playwright przypisz etykietę
+`playwright`. Agent musi móc odczytać istniejące ustawienia Kiwi
+konta wykonującego zadanie oraz połączyć się przez SSH z Postmanem
+pod aliasem `postman`. Postman nie wymaga osobnego klienta Kiwi.
+Jenkins podaje tylko `KIWI_TR`. Najpierw potwierdź odczyt bez
+`--publish` przy użyciu polecenia z wcześniejszej sekcji.

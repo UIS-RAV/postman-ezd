@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Execute local SD API cases without connecting to Kiwi."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from sd_fixture import DEFAULT_CONFIG, ORIGIN, prepare
+
+TARGET = ORIGIN
+RUNNER = Path(__file__).with_name("run-case-read.cjs")
+SYSTEM_CA = Path("/etc/ssl/certs/ca-certificates.crt")
+CASES = {
+    4862: ("list", "API-SD-LISTA-001"),
+    4863: ("details", "API-SD-SZCZEGOLY-001"),
+    4864: ("documents", "API-SD-DOKUMENTY-001"),
+    4865: ("document", "API-SD-DOKUMENT-001"),
+    4866: ("attachments", "API-SD-ZALACZNIKI-001"),
+    4867: ("attachment", "API-SD-PLIK-001"),
+}
+
+
+def execute(mode, case_id, fixture=None):
+    env = {**os.environ, **(fixture or {}), "EZD_BASE_URL": TARGET}
+    if SYSTEM_CA.is_file():
+        env.setdefault("NODE_EXTRA_CA_CERTS", str(SYSTEM_CA))
+    try:
+        process = subprocess.run(
+            ["node", str(RUNNER), mode, "--json"],
+            env=env,
+            capture_output=True, text=True, timeout=60, check=False,
+        )
+        result = json.loads(process.stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    status = result.get("outcome") if isinstance(result, dict) else None
+    if status not in {"PASS", "FAIL"} or result.get("caseId") != case_id:
+        return None
+    if process.returncode != (0 if status == "PASS" else 1):
+        return None
+    total, passed, http = (result.get(key) for key in ("totalAssertions", "passedAssertions", "httpStatus"))
+    if not all(type(value) is int for value in (total, passed, http)):
+        return None
+    if not 100 <= http <= 599 or not 0 <= passed <= total:
+        return None
+    if status == "PASS" and (http != 200 or passed != 3 or total != 3):
+        return None
+    return status, http, passed, total
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("modes", nargs="+", choices=[mode for mode, _ in CASES.values()])
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    args = parser.parse_args()
+    modes = set(args.modes)
+    if len(args.modes) != len(modes):
+        parser.error("Każdy tryb można wykonać tylko raz.")
+    try:
+        fixture = prepare(args.config, modes)
+    except (OSError, ValueError) as error:
+        print(f"Przygotowanie próbki SD: {error}", file=sys.stderr)
+        return 2
+    print("Wylosowana sprawa kontrolna: " + fixture["SD_CASE_SYMBOL"], file=sys.stderr)
+    results = {}
+    for tc, (mode, case_id) in CASES.items():
+        if mode not in modes:
+            continue
+        result = execute(mode, case_id, fixture)
+        if result is None:
+            results[str(tc)] = {"outcome": "BLOCKED"}
+        else:
+            outcome, http, passed, total = result
+            results[str(tc)] = {"outcome": outcome, "http": http, "passed": passed, "total": total}
+    print(json.dumps(results))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
