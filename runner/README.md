@@ -22,12 +22,18 @@ danymi dostępowymi pozostają poza importem.
 
 ## Wdrożenie na serwerze
 
-Po scaleniu PR pobierz skrypt wdrożeniowy z GitHuba do katalogu domowego.
-Przykład zakłada uwierzytelniony GitHub CLI z dostępem do repozytorium.
+Po scaleniu PR zainstaluj skrypt wdrożeniowy jednorazowo. Wykorzystuje
+ten sam dostęp Git przez HTTPS, którego używa git clone.
 
 ```sh
-gh api 'repos/UIS-RAV/postman-ezd/contents/runner/deploy.py?ref=main' \
-  --jq .content | base64 --decode > ~/deploy-postman.py
+(
+  set -e
+  tmp=$(mktemp -d)
+  trap 'rm -rf -- "$tmp"' EXIT
+  git clone --quiet --depth 1 --branch main --no-checkout https://github.com/UIS-RAV/postman-ezd.git "$tmp"
+  git -C "$tmp" show HEAD:runner/deploy.py > "$tmp/deploy-postman.py"
+  install -m 700 "$tmp/deploy-postman.py" "$HOME/deploy-postman.py"
+)
 python3 ~/deploy-postman.py
 ```
 
