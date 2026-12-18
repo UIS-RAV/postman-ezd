@@ -28,6 +28,13 @@ a dla 17 dopasowanych operacji co najmniej jeden skrypt testowy, także
 dziedziczony z folderu lub kolekcji. W Postmanie znaleziono ponadto
 20 par metoda–ścieżka bez dopasowania w Swaggerze. Wymagają klasyfikacji.
 
+Po wydzieleniu archiwum (PR #5) folder postman/collections obejmuje
+10 aktualnych kolekcji i 226 żądań. Pomiar tej wersji daje 72 dopasowania
+do 74 operacji Swaggera. Dla 15 operacji znaleziono skrypty testowe.
+Osiem par metoda–ścieżka pozostaje bez dopasowania w Swaggerze.
+Kolekcje archiwalne można przejrzeć osobno przez opcję --collections,
+wskazując postman/archive/collections.
+
 ## API-SD-CONTRACT-001 – GET lista-spraw
 
 **Cel.** Potwierdzić, że instancja publikuje udokumentowany kontrakt
