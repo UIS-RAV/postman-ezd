@@ -61,7 +61,7 @@
               "    pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
               "    payload = pm.response.json();",
               "    pm.expect(payload).to.be.an('object');",
-              "    pm.expect(payload).to.have.property('code');",
+              "    pm.expect(payload.code, 'Kod biznesowy SD').to.equal(200);",
               "    pm.expect(payload).to.have.property('message');",
               "    pm.expect(payload.data).to.be.an('array');",
               "  });",
@@ -99,7 +99,7 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/api.php/api/sd/szczegoly-sprawy?stanowisko_id={{sd_station}}&sprawa_id={{sd_case_id}}",
+          "raw": "{{base_url}}/api.php/api/sd/szczegoly-sprawy?stanowisko_id={{sd_station}}&sprawa_id={{sd_case_id}}&czy_szczegoly_interesantow=false&czy_tresc_zalacznikow=false&czy_lista_dokumentow=false",
           "host": [
             "{{base_url}}"
           ],
@@ -117,6 +117,18 @@
             {
               "key": "sprawa_id",
               "value": "{{sd_case_id}}"
+            },
+            {
+              "key": "czy_szczegoly_interesantow",
+              "value": "false"
+            },
+            {
+              "key": "czy_tresc_zalacznikow",
+              "value": "false"
+            },
+            {
+              "key": "czy_lista_dokumentow",
+              "value": "false"
             }
           ]
         }
@@ -134,7 +146,7 @@
               "    pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
               "    payload = pm.response.json();",
               "    pm.expect(payload).to.be.an('object');",
-              "    pm.expect(payload).to.have.property('code');",
+              "    pm.expect(payload.code, 'Kod biznesowy SD').to.equal(200);",
               "    pm.expect(payload).to.have.property('message');",
               "    pm.expect(payload.data).to.be.an('object');",
               "  });",
@@ -171,7 +183,7 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/api.php/api/sd/lista-dokumentow-w-sprawie?stanowisko_id={{sd_station}}&sprawa_id={{sd_case_id}}",
+          "raw": "{{base_url}}/api.php/api/sd/lista-dokumentow-w-sprawie?stanowisko_id={{sd_station}}&sprawa_id={{sd_case_id}}&czy_szczegoly_interesantow=false&czy_tresc_zalacznikow=false",
           "host": [
             "{{base_url}}"
           ],
@@ -189,6 +201,14 @@
             {
               "key": "sprawa_id",
               "value": "{{sd_case_id}}"
+            },
+            {
+              "key": "czy_szczegoly_interesantow",
+              "value": "false"
+            },
+            {
+              "key": "czy_tresc_zalacznikow",
+              "value": "false"
             }
           ]
         }
@@ -206,7 +226,7 @@
               "    pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
               "    payload = pm.response.json();",
               "    pm.expect(payload).to.be.an('object');",
-              "    pm.expect(payload).to.have.property('code');",
+              "    pm.expect(payload.code, 'Kod biznesowy SD').to.equal(200);",
               "    pm.expect(payload).to.have.property('message');",
               "    pm.expect(payload.data).to.be.an('array');",
               "  });",

@@ -21,7 +21,7 @@ wymagają kontrolowanych danych testowych dla danej integracji.
 | GET lista-zalacznikow-w-dokumencie | Właściwe nazwy i ID, wiele załączników, dokument bez załączników. |
 | GET szczegoly-dokumentu | Porównanie ID, symbolu i tytułu, jawne flagi szczegółów. |
 | GET wez-zalacznik | Właściwy plik, format i porównanie skrótu bajtów, brak pliku. |
-| GET lista-spraw | Znak, stanowisko, JRWA, filtr dat, wynik pusty i granice dat. |
+| GET lista-spraw | Znak, stanowisko, JRWA, filtr dat, wynik pusty i granice dat. Porównaj widoczność sprawy zakończonej przy ignoruj_status_sprawy 0 i 1. |
 | GET lista-spraw-interesanta | Sprawy kontrolnego interesanta, brak wyników i rozdzielenie dwóch interesantów. |
 | GET szczegoly-sprawy | ID, znak, tytuł, JRWA oraz zachowanie udokumentowanych flag szczegółów. |
 | GET lista-podteczek | Właściwa JRWA, rok, symbol i wynik pusty. |
@@ -32,7 +32,7 @@ wymagają kontrolowanych danych testowych dla danej integracji.
 | GET arisco-lista-formularzy | Właściwe formularze z kontrolnej konfiguracji Arisco oraz wynik pusty. |
 | GET arisco-lista-dokumentow | Właściwy zbiór dokumentów dla konfiguracji Arisco i pusty filtr. |
 | GET opisy-dokumentu-finansowego | Właściwy dokument finansowy i komplet opisów, dokument bez opisu. |
-| POST nowa-sprawa | Nowy ID i znak, odczyt tych samych pól, brak zapisu po błędzie walidacji. |
+| POST nowa-sprawa | Nowy ID i znak, odczyt tych samych pól, brak zapisu po błędzie walidacji. Potwierdź udokumentowane pierwszeństwo podteczka_id nad symbol_jrwa na własnych danych. |
 | POST nowy-dokument-w-sprawie | Własny dokument w oczekiwanej sprawie, brak powiązania przy błędnej sprawie. |
 | POST dodaj-zalacznik-do-dokumentu | Właściwy dokument, nazwa i bajty odczytane po zapisie, błędny format lub brak pliku. |
 | POST dodaj-interesanta-do-dokumentu | Powiązanie z właściwym dokumentem, powtórzenie i sprawdzenie duplikatu. |
@@ -45,3 +45,18 @@ Pierwsze trzy przypadki wykonywalne używają tylko odczytów. W wariantach
 zapisu każda próba tworzy własne dane, a ponowienie musi uwzględniać
 ryzyko podwójnego zapisu. Po potwierdzeniu odpowiedzi API wybrane procesy
 będą miały dodatkową kontrolę w interfejsie eZD po zwróconym ID i znaku.
+
+
+## Ustalenia z dokumentacji technicznej v2.19
+
+- Przykłady udanych odpowiedzi SD rozróżniają HTTP i pole code. Przypadki
+  odczytu wymagają zarówno HTTP 200, jak i biznesowego code = 200.
+- Przykład nowa-sprawa pokazuje poprawne ID i znak z code = 200 mimo
+  komunikatu „Brak danych”. Przed ustaleniem asercji komunikatu sprawdzimy
+  rzeczywiste zachowanie metody na danych testowych.
+- Dokument opisuje domyślne dołączanie szczegółów interesantów i treści
+  załączników. Odczyty podstawowe ustawiają flagi na false. Oddzielne
+  próby porównają opuszczenie flagi, true i false.
+- Opis słowny odpowiedzi szczegoly-sprawy jest niespójny z przykładem JSON.
+  Przykład i aktualny Swagger pokazują obiekt data. Na olcom2 należy
+  potwierdzić jego kształt i zgodność danych.
