@@ -109,6 +109,18 @@ newman.run({
     passedAssertions: (assertions?.total ?? 0) - (assertions?.failed ?? 0),
     totalAssertions: assertions?.total ?? 0,
     checks,
+    requests: (run?.executions ?? []).map(execution => {
+      const url = collection.item.find(item => item.name === execution.item.name)?.request.url;
+      let body;
+      try { body = execution.response?.json(); } catch { /* malformed JSON */ }
+      return {
+        method: 'GET', endpoint: url?.path.at(-1),
+        parameters: (url?.query ?? []).filter(q => !q.disabled).map(q => q.key),
+        http: execution.response?.code, ms: execution.response?.responseTime,
+        code: Number.isInteger(body?.code) ? body.code : undefined,
+        count: Array.isArray(body?.data) ? body.data.length : undefined,
+      };
+    }),
   };
   if (json) {
     console.log(JSON.stringify(result));

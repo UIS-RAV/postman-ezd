@@ -5,6 +5,7 @@ import os
 import re
 import random
 import ssl
+import time
 import stat
 import sys
 from datetime import datetime, timedelta
@@ -70,6 +71,25 @@ def read_config(path, needs_attachment):
     return config
 
 
+# Per-case evidence. Keep only field names, timings and numeric response metadata.
+REQUESTS = []
+
+
+def trace(method, endpoint, fields):
+    event = {"method": method, "endpoint": endpoint, "parameters": sorted(fields)}
+    REQUESTS.append(event)
+    start = time.monotonic()
+
+    def finish(http, payload=None):
+        event.update(http=http, ms=round((time.monotonic() - start) * 1000))
+        if isinstance(payload, dict):
+            if type(payload.get("code")) is int:
+                event["code"] = payload["code"]
+            if isinstance(payload.get("data"), list):
+                event["count"] = len(payload["data"])
+    return finish
+
+
 def client(config):
     context = ssl.create_default_context(cafile=config["ca_cert"])
     opener = build_opener(NoRedirect(), HTTPSHandler(context=context))
@@ -79,6 +99,7 @@ def client(config):
             {"stanowisko_id": config["station"], **filters}
         )
         request = Request(url, headers={"Accept": "application/json", "ezdtoken": config["token"]})
+        finish = trace("GET", endpoint, ["stanowisko_id", *filters])
         try:
             with opener.open(request, timeout=15) as response:
                 if response.status != 200:
@@ -86,14 +107,17 @@ def client(config):
                 body = response.read(MAX_RESPONSE + 1)
         except URLError as error:
             status = getattr(error, "code", None)
+            finish(status)
             label = f"HTTP {status}" if status is not None else "błąd połączenia lub TLS"
             raise ValueError(f"Odczyt próbki: {endpoint}, {label}.") from None
+        finish(response.status)
         if len(body) > MAX_RESPONSE:
             raise ValueError(f"Odczyt próbki: odpowiedź {endpoint} przekracza dozwolony rozmiar.")
         try:
             payload = json.loads(body)
         except ValueError:
             raise ValueError(f"Odczyt próbki: {endpoint} nie zwrócił poprawnego JSON.") from None
+        finish(response.status, payload)
         if not isinstance(payload, dict) or payload.get("code") != 200 or "data" not in payload:
             raise ValueError(f"Odczyt próbki: {endpoint} nie potwierdził wyniku biznesowego 200.")
         return payload["data"]
@@ -447,6 +471,7 @@ def post_form(config, endpoint, fields):
     opener = build_opener(NoRedirect(), HTTPSHandler(context=ssl.create_default_context(cafile=config["ca_cert"])))
     request = Request(f"{ORIGIN}/api.php/api/sd/{endpoint}", data=urlencode(fields).encode(),
                       headers={"Accept": "application/json", "ezdtoken": config["token"]})
+    finish = trace("POST", endpoint, fields)
     try:
         response = opener.open(request, timeout=35)
     except HTTPError as error:
@@ -458,6 +483,7 @@ def post_form(config, endpoint, fields):
             body = json.loads(response.read(MAX_RESPONSE + 1))
         except ValueError:
             body = None
+        finish(response.code, body)
         return response.code, body if isinstance(body, dict) else {}
 
 

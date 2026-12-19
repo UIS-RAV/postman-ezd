@@ -65,6 +65,9 @@ FINANCE_MODES = {"finance-description", "finance-paid"}
 INTEGRATION_MODES = {"radix-forms", "radix-documents", "arisco-forms", "arisco-documents"}
 
 
+from sd_fixture import REQUESTS
+
+
 def execute(mode, case_id, fixture=None):
     env = {**os.environ, **(fixture or {}), "EZD_BASE_URL": TARGET}
     if SYSTEM_CA.is_file():
@@ -91,6 +94,7 @@ def execute(mode, case_id, fixture=None):
     expected = 6 if mode == "person-cases-separated" else 3
     if status == "PASS" and (http != 200 or passed != expected or total != expected):
         return None
+    REQUESTS.extend(result.get("requests", []))
     return status, http, passed, total, result.get("checks", [])
 
 
@@ -162,6 +166,8 @@ def main():
     for tc, (mode, case_id) in CASES.items():
         if mode not in modes:
             continue
+        REQUESTS.clear()
+        start_ms = time.time_ns() // 1_000_000
         started = time.monotonic()
         if mode in IMPORT_MODES | TRANSFER_MODES | FINANCE_MODES | CREATE_MODES:
             try:
@@ -191,6 +197,7 @@ def main():
             outcome, http, passed, total, checks = result
             results[str(tc)] = {"outcome": outcome, "http": http, "passed": passed, "total": total,
                                 "duration": duration, "checks": checks}
+        results[str(tc)].update(start=start_ms, stop=time.time_ns() // 1_000_000, requests=list(REQUESTS))
     print(json.dumps(results))
     return 0
 
