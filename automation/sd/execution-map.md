@@ -31,6 +31,7 @@ Bieżący zakres to testy dymne API. Dla każdej metody priorytetem jest podstaw
 | Finanse | Własna faktura papierowa z obiegiem, założona przez Playwright na olcom2 dla bieżącego uruchomienia | TC-4883 odczytuje obieg, zapisuje opis przez SD i porównuje tekst w szczegółach faktury w eZD. TC-4884 sprawdza brak etapu opłacenia, zapisuje status przez SD i potwierdza etap `4` ze statusem `1`. Standard kroków i oczekiwań jest w [szablonie Kiwi](kiwi-case-template.md). |
 | Potwierdzenia dostarczenia | Przesyłka testowa z niezależnie odczytaną zwrotką doręczenia w eZD. Dane `document_id`, `shipment_id`, `rkw` i `confirmed_at` zapisujemy lokalnie w `olcom2-delivery.json`. | TC-4885 używa `shipments=1`; sprawdza dokładnie jeden rekord własnej przesyłki, RKW, datę doręczenia z dokładnością do sekundy i brak zwrotki niedostarczenia. |
 | Radix i Arisco | Słownik oraz oznaczenie dokumentów zweryfikowane w eZD. Dane próbek są w lokalnym pliku `olcom2-integrations.json`. | TC-4886–4889 sprawdzają oba słowniki oraz listy dokumentów z kodem i dniem rejestracji. Odczyt porównuje ID i znaki dokumentu i sprawy oraz czas rejestracji. |
+| Dokumenty przekazane na stanowisko | Znany dokument testowy dostępny na stanowisku z konfiguracji SD. Plik `olcom2-station-document.json` zawiera `document_id`, `symbol`, `title` i `received_at`. | TC-4890 wywołuje `GET lista-dokumentow-przekazanych-na-stanowisko` ze stanowiskiem i znakiem dokumentu. Porównuje ID, znak, tytuł po dekodowaniu i czas wpływu. |
 
 ## Dane środowiskowe i uruchamianie
 

@@ -34,6 +34,9 @@ const cases = {
   'delivery-confirmation': ['API-SD-POTWIERDZENIE-001', [
     'SD_DELIVERY_DOCUMENT_ID', 'SD_DELIVERY_SHIPMENT_ID', 'SD_DELIVERY_RKW', 'SD_DELIVERY_CONFIRMED_AT',
   ]],
+  'station-documents': ['API-SD-DOKUMENTY-STANOWISKA-001', [
+    'SD_STATION_DOC_DOCUMENT_ID', 'SD_STATION_DOC_SYMBOL', 'SD_STATION_DOC_TITLE', 'SD_STATION_DOC_RECEIVED_AT',
+  ]],
 };
 for (const integration of ['radix', 'arisco']) {
   const prefix = 'API-SD-' + integration.toUpperCase();

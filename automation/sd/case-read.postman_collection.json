@@ -1695,6 +1695,84 @@
           }
         }
       ]
+    },
+    {
+      "name": "API-SD-DOKUMENTY-STANOWISKA-001 Odczyt dokumentu przekazanego na stanowisko",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/lista-dokumentow-przekazanych-na-stanowisko?stanowisko_id={{sd_station}}&symbol_dokumentu={{sd_station_doc_symbol}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "lista-dokumentow-przekazanych-na-stanowisko"
+          ],
+          "query": [
+            {
+              "key": "stanowisko_id",
+              "value": "{{sd_station}}"
+            },
+            {
+              "key": "symbol_dokumentu",
+              "value": "{{sd_station_doc_symbol}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "let payload;",
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Odpowiedź JSON z kodem biznesowym 200 i tablicą data', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload.data).to.be.an('array');",
+              "});",
+              "if (payload?.code === 200 && Array.isArray(payload.data)) {",
+              "  pm.test('Jeden wpis z oczekiwanym ID, znakiem, tytułem i czasem wpływu', () => {",
+              "    const expected = field => pm.environment.get('sd_station_doc_' + field);",
+              "    const rows = payload.data.filter(row => String(row.dokument_id) === expected('document_id'));",
+              "    pm.expect(rows, 'Wpisy o oczekiwanym ID').to.have.lengthOf(1);",
+              "    const row = rows[0];",
+              "    pm.expect(row.symbol, 'Znak dokumentu').to.equal(expected('symbol'));",
+              "    const crypto = require('crypto-js');",
+              "    const bytes = crypto.enc.Base64.parse(row.dokument_tytul);",
+              "    pm.expect(bytes.toString(crypto.enc.Base64), 'Tytuł zakodowany w Base64').to.equal(row.dokument_tytul);",
+              "    pm.expect(bytes.toString(crypto.enc.Utf8), 'Tytuł po dekodowaniu').to.equal(expected('title'));",
+              "    const received = row.data_wplywu.replace(' ', 'T').replace(/([+-]\\d{2})$/, '$1:00');",
+              "    pm.expect(Date.parse(received), 'Czas wpływu').to.equal(Date.parse(expected('received_at')));",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd biznesowy lub niepoprawne dane', () => {",
+              "    pm.expect(payload?.code !== 200 || !Array.isArray(payload?.data)).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

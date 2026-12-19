@@ -10,7 +10,7 @@ import time
 
 from sd_fixture import (
     DEFAULT_CONFIG, ORIGIN, prepare, prepare_delivery, prepare_folders, prepare_integrations,
-    prepare_person_cases, prepare_statements, seed,
+    prepare_person_cases, prepare_station_document, prepare_statements, seed,
     verify_case_import, verify_case_transfer, verify_finance,
 )
 
@@ -46,6 +46,7 @@ CASES = {
     4887: ("radix-documents", "API-SD-RADIX-002"),
     4888: ("arisco-forms", "API-SD-ARISCO-001"),
     4889: ("arisco-documents", "API-SD-ARISCO-002"),
+    4890: ("station-documents", "API-SD-DOKUMENTY-STANOWISKA-001"),
 }
 DOCUMENT_SUITE = {"list", "details", "documents", "document", "attachments", "attachment"}
 PERSON_MODES = {"people", "person"}
@@ -106,8 +107,9 @@ def main():
         parser.error("Próba finansowa wymaga ID i tytułu faktury utworzonej w bieżącym przebiegu.")
     delivery_modes = modes & {"delivery-confirmation"}
     integration_modes = modes & INTEGRATION_MODES
+    station_modes = modes & {"station-documents"}
     document_modes = (modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES - IMPORT_MODES
-                      - TRANSFER_MODES - FINANCE_MODES - delivery_modes - integration_modes)
+                      - TRANSFER_MODES - FINANCE_MODES - delivery_modes - integration_modes - station_modes)
     include_person = bool(document_modes & PERSON_MODES)
     seed_fixture = include_person or DOCUMENT_SUITE <= document_modes
     try:
@@ -120,6 +122,8 @@ def main():
             fixture.update(prepare_delivery(args.config))
         if integration_modes:
             fixture.update(prepare_integrations(args.config, integration_modes))
+        if station_modes:
+            fixture.update(prepare_station_document(args.config))
         if document_modes:
             fixture.update(seed(args.config, include_person=include_person) if seed_fixture
                            else prepare(args.config, document_modes))
