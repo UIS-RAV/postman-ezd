@@ -555,11 +555,7 @@ def verify_document_create(path):
     return ("PASS" if passed == len(checks) == 3 else "FAIL", http, passed, len(checks), checks)
 
 
-def verify_pdf_upload(path):
-    config = read_config(path, True)
-    pdf = read_pdf(path, config)
-    if config["attachment_mime"] != "application/pdf":
-        raise ValueError("Próba PDF wymaga typu application/pdf.")
+def create_control_document(config):
     case_id, _, _, http, code, document = create_document_in_new_case(config)
     if (http != 200 or code != 200 or not nonempty_fields(document, "dokument_id", "symbol_dokumentu")
             or str(document.get("sprawa_id")) != case_id or not str(document["dokument_id"]).isdecimal()
@@ -567,6 +563,56 @@ def verify_pdf_upload(path):
         raise ValueError("nowy-dokument-w-sprawie: brak potwierdzenia zapisu pisma we własnej sprawie.")
     doc_id = str(document["dokument_id"])
     print(f'Pismo kontrolne: {document["symbol_dokumentu"]}, ID {doc_id}', file=sys.stderr)
+    return doc_id
+
+
+def verify_person_add(path):
+    config = read_config(path, False)
+    doc_id = create_control_document(config)
+    first = "Testowy"
+    last = "Automat" + uuid4().hex[:12].upper()
+    name = f"{first} {last}"
+    endpoint = "dodaj-interesanta-do-dokumentu"
+    http, body = post_form(config, endpoint, {
+        "stanowisko_id": config["station"], "dokument_id": doc_id,
+        "interesant[typ]": "osoba", "interesant[imie]": first,
+        "interesant[nazwisko]": last, "interesant[nazwa]": name,
+    })
+    saved = body.get("data")
+    person_id = str(saved.get("interesant_id", "")) if isinstance(saved, dict) else ""
+    checks = []
+
+    def check(method, api, label, passed):
+        checks.append({"method": method, "endpoint": api, "name": label, "passed": passed})
+        return passed
+
+    if check("POST", endpoint, "HTTP i kod 200, dodatnie ID interesanta oraz zgodne ID pisma",
+             http == 200 and body.get("code") == 200 and person_id.isdecimal() and int(person_id) > 0
+             and str(saved.get("dokument_id")) == doc_id):
+        print(f"Interesant testowy ID {person_id}", file=sys.stderr)
+        get = client(config)
+        rows = get("lista-interesantow-w-dokumencie", dokument_id=doc_id)
+        check("GET", "lista-interesantow-w-dokumencie", "Jedyny interesant pisma ma zwrócone ID i podaną nazwę",
+              isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict)
+              and str(rows[0].get("id")) == person_id and rows[0].get("nazwa") == name)
+        people = get("wez-interesanta", interesant_id=person_id)
+        person = people[0] if isinstance(people, list) and len(people) == 1 else None
+        expected = {"interesant_typ": "osoba", "interesant_imie": first,
+                    "interesant_nazwisko": last, "interesant_nazwa": name}
+        check("GET", "wez-interesanta", "Jedna osoba o zgodnym ID, typie, imieniu, nazwisku i nazwie, bez PESEL i NIP",
+              isinstance(person, dict) and str(person.get("interesant_id")) == person_id
+              and all(person.get(key) == value for key, value in expected.items())
+              and all(key in person and person[key] in (None, "") for key in ("interesant_pesel", "interesant_nip")))
+    passed = sum(item["passed"] for item in checks)
+    return ("PASS" if passed == len(checks) == 3 else "FAIL", http, passed, len(checks), checks)
+
+
+def verify_pdf_upload(path):
+    config = read_config(path, True)
+    pdf = read_pdf(path, config)
+    if config["attachment_mime"] != "application/pdf":
+        raise ValueError("Próba PDF wymaga typu application/pdf.")
+    doc_id = create_control_document(config)
     name = config["attachment_name"]
     endpoint = "dodaj-zalacznik-do-dokumentu"
     http, body = post_form(config, endpoint, {

@@ -11,7 +11,7 @@ Bieżący zakres to testy dymne API. Dla każdej metody priorytetem jest podstaw
 | 1 | POST SD `nowa-sprawa` | ID, znak, tytuł, JRWA, termin i stanowisko | TC-4891 tworzy własną sprawę, porównuje dane w szczegółach i potwierdza jeden wpis o nadanym znaku na liście stanowiska. |
 | 2 | POST GEOINFO `dodaj-dokument-przychodzacy`, potem `dodaj-zarejestrowany-dokument-w-sprawie` | ID pisma, numer rejestracji, ID sprawy | Potwierdzić znak w odczycie SD i powiązanie z własną sprawą. Ścieżka użyta do przygotowania TR-55. |
 | 3 | POST SD `dodaj-zalacznik-do-dokumentu` | ID PDF, ID pisma, nazwa, MIME i bajty oryginału | TC-4893 tworzy własną sprawę i pismo, dodaje PDF, sprawdza jego wpis na liście załączników i porównuje pobrany plik bajt po bajcie z oryginałem. |
-| 4 | POST SD `dodaj-interesanta-do-dokumentu` | ID syntetycznego interesanta i ID pisma | Przypisać pojedynczą osobę fizyczną z danymi syntetycznymi. Osobny wariant pisma bez interesanta pozostaje do automatyzacji. |
+| 4 | POST SD `dodaj-interesanta-do-dokumentu` | ID syntetycznego interesanta i ID pisma | TC-4894 tworzy własną sprawę i pismo, dodaje osobę fizyczną, potwierdza jedno powiązanie na liście pisma i porównuje dane osoby po ID. |
 | 5 | GET SD `lista-spraw`, `szczegoly-sprawy` | Znak do wyszukania, ID do odczytu szczegółów | TC-4862 i TC-4863 są zautomatyzowane. |
 | 6 | GET SD `lista-dokumentow-w-sprawie`, `szczegoly-dokumentu` | ID sprawy, ID pisma, oczekiwany znak i tytuł | TC-4864 i TC-4865 zaliczone w TR-55. |
 | 7 | GET SD `lista-zalacznikow-w-dokumencie`, `wez-zalacznik` | ID pisma, ID i nazwa pliku, oczekiwane MIME i SHA-256 | TC-4866 i TC-4867 zaliczone w TR-55. Listę załączników odczytujemy osobną metodą. |
