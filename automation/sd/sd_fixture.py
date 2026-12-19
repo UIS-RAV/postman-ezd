@@ -449,6 +449,14 @@ def post_form(config, endpoint, fields):
         return response.code, body if isinstance(body, dict) else {}
 
 
+def post_new_case(config, title, deadline):
+    print(f"Tytuł kontrolny przed zapisem: {title}", file=sys.stderr)
+    return post_form(config, "nowa-sprawa", {
+        "stanowisko_id": config["station"], "symbol_jrwa": config["jrwa"],
+        "tytul_sprawy": title, "termin_sprawy": deadline,
+    })
+
+
 def verify_case_create(path):
     config = read_config(path, False)
     jrwa = config["jrwa"]
@@ -456,11 +464,7 @@ def verify_case_create(path):
     title = f'{config["case_title_prefix"]} - nowa sprawa {uuid4().hex[:12]}'
     deadline = (now + timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S")
     endpoint = "nowa-sprawa"
-    print(f"Tytuł kontrolny przed zapisem: {title}", file=sys.stderr)
-    http, body = post_form(config, endpoint, {
-        "stanowisko_id": config["station"], "symbol_jrwa": jrwa,
-        "tytul_sprawy": title, "termin_sprawy": deadline,
-    })
+    http, body = post_new_case(config, title, deadline)
     created = body.get("data")
     checks = []
 
@@ -489,6 +493,54 @@ def verify_case_create(path):
         check("GET", "lista-spraw", "Dokładnie jeden rekord o nadanym znaku, ID i tytule",
               len(matches) == 1 and str(matches[0].get("sprawa_id")) == case_id
               and matches[0].get("sprawa_tytul") == title)
+    passed = sum(item["passed"] for item in checks)
+    return ("PASS" if passed == len(checks) == 3 else "FAIL", http, passed, len(checks), checks)
+
+
+def verify_document_create(path):
+    config = read_config(path, False)
+    case_title = f'{config["case_title_prefix"]} - sprawa dokumentu {uuid4().hex[:12]}'
+    now = datetime.now(ZoneInfo("Europe/Warsaw"))
+    deadline = (now + timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S")
+    http, body = post_new_case(config, case_title, deadline)
+    case = body.get("data")
+    if (http != 200 or body.get("code") != 200 or not nonempty_fields(case, "id", "symbol")
+            or not str(case["id"]).isdecimal() or int(case["id"]) <= 0):
+        raise ValueError("nowa-sprawa: brak potwierdzenia utworzenia własnej sprawy kontrolnej.")
+    case_id, case_symbol = str(case["id"]), case["symbol"]
+    print(f"Sprawa kontrolna dokumentu: {case_symbol}, ID {case_id}", file=sys.stderr)
+
+    title = case_title + " - pismo"
+    endpoint = "nowy-dokument-w-sprawie"
+    http, body = post_form(config, endpoint, {
+        "stanowisko_id": config["station"], "sprawa_id": case_id,
+        "dokument_tytul": title, "typ_dokumentu": "pismo",
+    })
+    document = body.get("data")
+    checks = []
+
+    def check(method, api, name, passed):
+        checks.append({"method": method, "endpoint": api, "name": name, "passed": passed})
+        return passed
+
+    doc_id = str(document.get("dokument_id", "")) if isinstance(document, dict) else ""
+    if check("POST", endpoint, "HTTP i kod 200, nadane ID i symbol dokumentu oraz zgodne ID sprawy",
+             http == 200 and body.get("code") == 200 and doc_id.isdecimal() and int(doc_id) > 0
+             and nonempty_fields(document, "symbol_dokumentu") and str(document.get("sprawa_id")) == case_id):
+        print(f'Utworzony dokument: {document["symbol_dokumentu"]}, ID {doc_id}', file=sys.stderr)
+        get = client(config)
+        flags = {"czy_szczegoly_interesantow": "false", "czy_tresc_zalacznikow": "false"}
+        rows = get("lista-dokumentow-w-sprawie", sprawa_id=case_id, **flags)
+        matches = [row for row in rows if isinstance(row, dict) and str(row.get("dokument_id")) == doc_id] \
+            if isinstance(rows, list) else []
+        check("GET", "lista-dokumentow-w-sprawie", "Dokładnie jeden wpis o nadanym ID i zgodnym tytule w sprawie",
+              len(matches) == 1 and matches[0].get("dokument_tytul") == title)
+        details = get("szczegoly-dokumentu", dokument_id=doc_id, **flags)
+        links = details.get("sprawy") if isinstance(details, dict) else None
+        check("GET", "szczegoly-dokumentu", "Zgodne ID i tytuł dokumentu oraz wyłącznie powiązanie z własną sprawą",
+              isinstance(links, list) and len(links) == 1 and isinstance(links[0], dict)
+              and str(links[0].get("sprawa_id")) == case_id and links[0].get("symbol") == case_symbol
+              and str(details.get("dokument_id")) == doc_id and details.get("dokument_tytul") == title)
     passed = sum(item["passed"] for item in checks)
     return ("PASS" if passed == len(checks) == 3 else "FAIL", http, passed, len(checks), checks)
 
