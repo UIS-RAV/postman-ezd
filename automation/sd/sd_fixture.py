@@ -366,6 +366,28 @@ def prepare_statements(path, modes):
     }
 
 
+def prepare_delivery(path):
+    config = read_config(path, False)
+    sample_path = path.with_name(path.stem + "-delivery.json")
+    if not sample_path.is_file():
+        raise ValueError(f"Brak niezależnie potwierdzonej zwrotki testowej ({sample_path.name}).")
+    sample = json.loads(sample_path.read_text(encoding="utf-8"))
+    keys = ("document_id", "shipment_id", "rkw", "confirmed_at")
+    if not nonempty_fields(sample, *keys):
+        raise ValueError("Zwrotka testowa wymaga ID dokumentu, ID przesyłki, RKW i daty doręczenia.")
+    if not all(str(sample[key]).isdecimal() and int(sample[key]) > 0 for key in ("document_id", "shipment_id")):
+        raise ValueError("Identyfikatory dokumentu i przesyłki muszą być dodatnimi liczbami.")
+    timestamp = str(sample["confirmed_at"])
+    if datetime.strptime(timestamp, "%Y-%m-%d %H:%M:%S").strftime("%Y-%m-%d %H:%M:%S") != timestamp:
+        raise ValueError("Data doręczenia próbki musi mieć format YYYY-MM-DD HH:MM:SS.")
+    return {
+        "NODE_EXTRA_CA_CERTS": config["ca_cert"],
+        "SD_TOKEN": config["token"],
+        "SD_STATION": config["station"],
+        **{f"SD_DELIVERY_{key.upper()}": str(sample[key]).strip() for key in keys},
+    }
+
+
 def post_form(config, endpoint, fields):
     opener = build_opener(NoRedirect(), HTTPSHandler(context=ssl.create_default_context(cafile=config["ca_cert"])))
     request = Request(f"{ORIGIN}/api.php/api/sd/{endpoint}", data=urlencode(fields).encode(),

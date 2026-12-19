@@ -31,6 +31,9 @@ const cases = {
     'SD_STATEMENT_FROM', 'SD_STATEMENT_TO', 'SD_STATEMENT_CONSENT_PESEL', 'SD_STATEMENT_CONSENT_DATE',
     'SD_STATEMENT_CONSENT_DOCUMENT', 'SD_STATEMENT_WITHDRAWAL_PESEL', 'SD_STATEMENT_WITHDRAWAL_DATE',
   ]],
+  'delivery-confirmation': ['API-SD-POTWIERDZENIE-001', [
+    'SD_DELIVERY_DOCUMENT_ID', 'SD_DELIVERY_SHIPMENT_ID', 'SD_DELIVERY_RKW', 'SD_DELIVERY_CONFIRMED_AT',
+  ]],
 };
 const command = process.argv[2] || 'list';
 const json = process.argv[3] === '--json';

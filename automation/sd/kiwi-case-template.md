@@ -18,3 +18,7 @@ Dla każdego żądania podaj dokładną nazwę w kolekcji albo ścieżkę, param
 - drugi odczyt, jeśli trzeba potwierdzić zapis lub zmianę stanu.
 
 Weryfikację w eZD oznacz jako oddzielny krok z nazwą widoku i oczekiwanym wynikiem. Dla próby odrzucenia wskaż oczekiwany kod, komunikat i stan obiektu po odmowie. Opis powinien pozwolić wykonać próbę ręcznie bez zaglądania do kodu automatu.
+
+## Przykładowa odpowiedź JSON
+
+Pokaż kod HTTP i przykładową treść z fikcyjnymi wartościami. Uwzględnij pola używane w asercjach oraz rzeczywiste typy danych, np. pustą tablicę lub pusty ciąg. Jeżeli sprawdzasz zmianę stanu, pokaż osobno odpowiedź zapisu i odczytu kontrolnego. Dla oczekiwanej odmowy pokaż odpowiedź błędu. Walidator z kolekcji porównuje wartości z bieżącą próbką.
