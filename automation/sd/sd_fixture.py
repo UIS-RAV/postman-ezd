@@ -388,6 +388,30 @@ def prepare_delivery(path):
     }
 
 
+def prepare_integrations(path, modes):
+    config = read_config(path, False)
+    sample_path = path.with_name(path.stem + "-integrations.json")
+    if not sample_path.is_file():
+        raise ValueError(f"Brak niezależnie zweryfikowanej próbki integracji ({sample_path.name}).")
+    samples = json.loads(sample_path.read_text(encoding="utf-8"))
+    variables = {"NODE_EXTRA_CA_CERTS": config["ca_cert"], "SD_TOKEN": config["token"],
+                 "SD_STATION": config["station"]}
+    for mode in sorted(modes):
+        integration, kind = mode.split("-")
+        sample = samples.get(integration) if isinstance(samples, dict) else None
+        keys = ("code", "description") if kind == "forms" else (
+            "code", "day", "document_id", "document_symbol", "case_id", "case_symbol", "registered_at",
+        )
+        if not nonempty_fields(sample, *keys):
+            raise ValueError(f"Niekompletna próbka testowa integracji {integration}.")
+        if kind == "documents":
+            registered = datetime.fromisoformat(sample["registered_at"])
+            if registered.tzinfo is None or registered.date().isoformat() != sample["day"]:
+                raise ValueError(f"Data rejestracji próbki {integration} nie odpowiada zakresowi testu.")
+        variables.update({f"SD_{integration.upper()}_{key.upper()}": str(sample[key]) for key in keys})
+    return variables
+
+
 def post_form(config, endpoint, fields):
     opener = build_opener(NoRedirect(), HTTPSHandler(context=ssl.create_default_context(cafile=config["ca_cert"])))
     request = Request(f"{ORIGIN}/api.php/api/sd/{endpoint}", data=urlencode(fields).encode(),

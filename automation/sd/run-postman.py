@@ -9,7 +9,8 @@ import sys
 import time
 
 from sd_fixture import (
-    DEFAULT_CONFIG, ORIGIN, prepare, prepare_delivery, prepare_folders, prepare_person_cases, prepare_statements, seed,
+    DEFAULT_CONFIG, ORIGIN, prepare, prepare_delivery, prepare_folders, prepare_integrations,
+    prepare_person_cases, prepare_statements, seed,
     verify_case_import, verify_case_transfer, verify_finance,
 )
 
@@ -41,6 +42,10 @@ CASES = {
     4883: ("finance-description", "API-SD-FINANSE-001"),
     4884: ("finance-paid", "API-SD-FINANSE-002"),
     4885: ("delivery-confirmation", "API-SD-POTWIERDZENIE-001"),
+    4886: ("radix-forms", "API-SD-RADIX-001"),
+    4887: ("radix-documents", "API-SD-RADIX-002"),
+    4888: ("arisco-forms", "API-SD-ARISCO-001"),
+    4889: ("arisco-documents", "API-SD-ARISCO-002"),
 }
 DOCUMENT_SUITE = {"list", "details", "documents", "document", "attachments", "attachment"}
 PERSON_MODES = {"people", "person"}
@@ -50,6 +55,7 @@ STATEMENT_MODES = {"statement", "statement-empty", "statement-types"}
 IMPORT_MODES = {"case-import", "case-import-repeat"}
 TRANSFER_MODES = {"case-transfer", "case-transfer-invalid"}
 FINANCE_MODES = {"finance-description", "finance-paid"}
+INTEGRATION_MODES = {"radix-forms", "radix-documents", "arisco-forms", "arisco-documents"}
 
 
 def execute(mode, case_id, fixture=None):
@@ -99,7 +105,9 @@ def main():
                           or not args.finance_document_title):
         parser.error("Próba finansowa wymaga ID i tytułu faktury utworzonej w bieżącym przebiegu.")
     delivery_modes = modes & {"delivery-confirmation"}
-    document_modes = modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES - IMPORT_MODES - TRANSFER_MODES - FINANCE_MODES - delivery_modes
+    integration_modes = modes & INTEGRATION_MODES
+    document_modes = (modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES - IMPORT_MODES
+                      - TRANSFER_MODES - FINANCE_MODES - delivery_modes - integration_modes)
     include_person = bool(document_modes & PERSON_MODES)
     seed_fixture = include_person or DOCUMENT_SUITE <= document_modes
     try:
@@ -110,6 +118,8 @@ def main():
             fixture.update(prepare_statements(args.config, statement_modes))
         if delivery_modes:
             fixture.update(prepare_delivery(args.config))
+        if integration_modes:
+            fixture.update(prepare_integrations(args.config, integration_modes))
         if document_modes:
             fixture.update(seed(args.config, include_person=include_person) if seed_fixture
                            else prepare(args.config, document_modes))

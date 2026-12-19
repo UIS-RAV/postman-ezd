@@ -108,6 +108,21 @@ const responses = {
     [{ ...delivery, data_potwierdzenia: '2026-03-05 10:30:00' }],
   ],
 };
+for (const [integration, code] of [['radix', 'GKEP'], ['arisco', 'DEK_ODP']]) {
+  const sample = {
+    code, description: 'Formularz kontrolny', day: '2026-03-04', document_id: '83',
+    document_symbol: 'L.dz.45.2026', case_id: '42', case_symbol: 'Fn.3125.1.2026.CM',
+    registered_at: '2026-03-04T10:30:00+01:00',
+  };
+  for (const [key, value] of Object.entries(sample)) fixture[`sd_${integration}_${key}`] = value;
+  const form = { code, desc: sample.description };
+  const document = {
+    kod_formularza: code, dokument_id: 83, dokument_symbol: sample.document_symbol,
+    sprawa_id: 42, sprawa_symbol: sample.case_symbol, dokument_data_rejestracji: '2026-03-04 10:30:00+01',
+  };
+  responses[integration + '-lista-formularzy'] = [[form], [{ ...form, desc: 'Inny opis' }]];
+  responses[integration + '-lista-dokumentow'] = [[document], [{ ...document, sprawa_id: 43 }]];
+}
 const modes = ['ok', 'mismatch', 'business-error'];
 let mode;
 let observed;
