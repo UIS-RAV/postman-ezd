@@ -11,6 +11,8 @@ const cases = {
   document: ['API-SD-DOKUMENT-001', ['SD_DOCUMENT_ID', 'SD_DOCUMENT_SYMBOL', 'SD_DOCUMENT_TITLE']],
   attachments: ['API-SD-ZALACZNIKI-001', ['SD_DOCUMENT_ID', 'SD_ATTACHMENT_ID', 'SD_ATTACHMENT_NAME']],
   attachment: ['API-SD-PLIK-001', ['SD_ATTACHMENT_ID', 'SD_ATTACHMENT_NAME', 'SD_ATTACHMENT_MIME', 'SD_ATTACHMENT_SHA256']],
+  people: ['API-SD-INTERESANCI-001', ['SD_DOCUMENT_ID', 'SD_PERSON_ID', 'SD_PERSON_NAME']],
+  person: ['API-SD-INTERESANT-001', ['SD_PERSON_ID', 'SD_PERSON_FIRST_NAME', 'SD_PERSON_LAST_NAME', 'SD_PERSON_NAME']],
 };
 const command = process.argv[2] || 'list';
 const json = process.argv[3] === '--json';

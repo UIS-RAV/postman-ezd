@@ -20,7 +20,11 @@ CASES = {
     4865: ("document", "API-SD-DOKUMENT-001"),
     4866: ("attachments", "API-SD-ZALACZNIKI-001"),
     4867: ("attachment", "API-SD-PLIK-001"),
+    4868: ("people", "API-SD-INTERESANCI-001"),
+    4869: ("person", "API-SD-INTERESANT-001"),
 }
+DOCUMENT_SUITE = {"list", "details", "documents", "document", "attachments", "attachment"}
+PERSON_MODES = {"people", "person"}
 
 
 def execute(mode, case_id, fixture=None):
@@ -59,16 +63,19 @@ def main():
     modes = set(args.modes)
     if len(args.modes) != len(modes):
         parser.error("Każdy tryb można wykonać tylko raz.")
-    full_suite = modes == {mode for mode, _ in CASES.values()}
+    include_person = bool(modes & PERSON_MODES)
+    seed_fixture = include_person or DOCUMENT_SUITE <= modes
     try:
-        fixture = seed(args.config) if full_suite else prepare(args.config, modes)
+        fixture = seed(args.config, include_person=include_person) if seed_fixture else prepare(args.config, modes)
     except (OSError, ValueError) as error:
         print(f"Przygotowanie próbki SD: {error}", file=sys.stderr)
         return 2
-    if full_suite:
+    if seed_fixture:
         print(f'Utworzona próbka SD: sprawa {fixture["SD_CASE_SYMBOL"]} (ID {fixture["SD_CASE_ID"]}), '
               f'pismo {fixture["SD_DOCUMENT_SYMBOL"]} (ID {fixture["SD_DOCUMENT_ID"]}), '
               f'PDF ID {fixture["SD_ATTACHMENT_ID"]}', file=sys.stderr)
+        if include_person:
+            print(f'Interesant testowy ID {fixture["SD_PERSON_ID"]}', file=sys.stderr)
     else:
         print("Wylosowana sprawa kontrolna: " + fixture["SD_CASE_SYMBOL"], file=sys.stderr)
     results = {}

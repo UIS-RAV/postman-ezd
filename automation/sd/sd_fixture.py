@@ -163,7 +163,7 @@ def prepare(path, modes):
     return select_fixture(config, modes, client(config))
 
 
-def seed(path):
+def seed(path, *, include_person=False):
     config = read_config(path, True)
     fixture = Path(config["attachment_fixture"]).expanduser()
     pdf = (fixture if fixture.is_absolute() else path.parent / fixture).read_bytes()
@@ -216,6 +216,25 @@ def seed(path):
                       file_content=base64.b64encode(pdf).decode("ascii"))
     if not nonempty_fields(attachment, "file_id", "dokument_id") or str(attachment["dokument_id"]) != document_id:
         raise ValueError(f"Dokument {document_id}: brak potwierdzenia ID i przypisania PDF.")
+    person = {}
+    if include_person:
+        first_name = "Testowy"
+        last_name = "Automat" + uuid4().hex[:12].upper()
+        name = f"{first_name} {last_name}"
+        saved = post("sd", "dodaj-interesanta-do-dokumentu", dokument_id=document_id, **{
+            "interesant[typ]": "osoba",
+            "interesant[imie]": first_name,
+            "interesant[nazwisko]": last_name,
+            "interesant[nazwa]": name,
+        })
+        if not nonempty_fields(saved, "interesant_id"):
+            raise ValueError(f"Dokument {document_id}: zapis interesanta nie zwrócił ID.")
+        person = {
+            "SD_PERSON_ID": str(saved["interesant_id"]),
+            "SD_PERSON_FIRST_NAME": first_name,
+            "SD_PERSON_LAST_NAME": last_name,
+            "SD_PERSON_NAME": name,
+        }
     return {
         "NODE_EXTRA_CA_CERTS": config["ca_cert"],
         "SD_TOKEN": config["token"],
@@ -231,4 +250,5 @@ def seed(path):
         "SD_ATTACHMENT_NAME": config["attachment_name"],
         "SD_ATTACHMENT_MIME": config["attachment_mime"],
         "SD_ATTACHMENT_SHA256": config["attachment_sha256"],
+        **person,
     }

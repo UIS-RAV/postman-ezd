@@ -9,11 +9,11 @@ Każdy przebieg zapisu tworzy własne dane testowe. Najpierw przygotowuje próbk
 | 1 | POST SD `nowa-sprawa` | ID, znak, tytuł, JRWA i stanowisko | Potwierdzić zapis własnej sprawy przez odczyt. Próbka TR-55 została utworzona wcześniej. |
 | 2 | POST GEOINFO `dodaj-dokument-przychodzacy`, potem `dodaj-zarejestrowany-dokument-w-sprawie` | ID pisma, numer rejestracji, ID sprawy | Potwierdzić znak w odczycie SD i powiązanie z własną sprawą. Ścieżka użyta do przygotowania TR-55. |
 | 3 | POST SD `dodaj-zalacznik-do-dokumentu` | ID PDF, ID pisma, nazwa, MIME i SHA-256 oryginału | Potwierdzić przypisanie pliku do pisma. Ścieżka użyta do przygotowania TR-55. |
-| 4 | POST SD `dodaj-interesanta-do-dokumentu` | ID syntetycznego interesanta i ID pisma | Użyć kontrolowanych danych osoby fizycznej. Przygotować też drugie testowe pismo bez interesanta. Etap do automatyzacji. |
+| 4 | POST SD `dodaj-interesanta-do-dokumentu` | ID syntetycznego interesanta i ID pisma | Przypisać pojedynczą osobę fizyczną z danymi syntetycznymi. Osobny wariant pisma bez interesanta pozostaje do automatyzacji. |
 | 5 | GET SD `lista-spraw`, `szczegoly-sprawy` | Znak do wyszukania, ID do odczytu szczegółów | TC-4862 i TC-4863 są zautomatyzowane. |
 | 6 | GET SD `lista-dokumentow-w-sprawie`, `szczegoly-dokumentu` | ID sprawy, ID pisma, oczekiwany znak i tytuł | TC-4864 i TC-4865 zaliczone w TR-55. |
 | 7 | GET SD `lista-zalacznikow-w-dokumencie`, `wez-zalacznik` | ID pisma, ID i nazwa pliku, oczekiwane MIME i SHA-256 | TC-4866 i TC-4867 zaliczone w TR-55. Listę załączników odczytujemy osobną metodą. |
-| 8 | GET SD `lista-interesantow-w-dokumencie`, `wez-interesanta` | ID pisma i interesanta z etapu 4 | Zweryfikować dokładne powiązanie, dane osoby i brak powiązań dla pisma kontrolnego. Etap do automatyzacji. |
+| 8 | GET SD `lista-interesantow-w-dokumencie`, `wez-interesanta` | ID pisma i interesanta z etapu 4 | TC-4868 sprawdza dokładnie jedno powiązanie z oczekiwaną osobą. TC-4869 sprawdza ID, typ, imię, nazwisko i brak PESEL oraz NIP. |
 
 `nowy-dokument-w-sprawie` to osobna ścieżka zapisu SD. Sprawdzamy w niej utworzenie dokumentu i powiązanie ze sprawą. Do próby wymagającej numeru rejestracji używamy pisma przychodzącego z etapu 2. Próby zapisu nie tworzą nowej sprawy przez GEOINFO, gdy korzystają już z własnej sprawy utworzonej w etapie 1.
 
@@ -32,6 +32,6 @@ Każdy przebieg zapisu tworzy własne dane testowe. Najpierw przygotowuje próbk
 - **olcom2** służy do sprawdzania kontraktu metod. TR-55 korzystał ze sprawy `Fn.3125.989.2026.CM` i pisma `L.dz.2599.2026`. Te identyfikatory nie są wymaganiem dla innych instancji.
 - **Docelowa instancja** ma mieć jawny profil danych. Ustalamy role i stanowiska, klasy JRWA, dostępne rejestry i integracje oraz pliki i osoby syntetyczne. ID, znaki i oczekiwane powiązania nowo utworzonych obiektów zapisujemy w danych bieżącego przebiegu.
 - Przed zapisem potwierdzamy instancję i gotowość warunków wstępnych. Po niejednoznacznym wyniku zapisu najpierw sprawdzamy, czy obiekt już powstał. Brak danych lub dostępu zatrzymuje zależny blok z komunikatem o konkretnej metodzie i warunku.
-- Job API SD uruchomiony dla kompletu TC-4862–4867 najpierw tworzy sprawę, rejestruje pismo, dołącza je do sprawy i zapisuje PDF. Następnie przekazuje ID z odpowiedzi zapisu do sześciu odczytów. Węższy zestaw przypadków nadal używa przygotowanej próbki referencyjnej. Zasilenie interesantem pozostaje osobnym etapem.
+- Job API SD uruchomiony dla kompletu TC-4862–4867 najpierw tworzy sprawę, rejestruje pismo, dołącza je do sprawy i zapisuje PDF. Następnie przekazuje ID z odpowiedzi zapisu do odczytów. Gdy wybrano TC-4868 lub TC-4869, przygotowuje własną próbkę także przy samodzielnym uruchomieniu i dopisuje osobę do pisma po zapisaniu PDF. Inne niepełne zestawy korzystają z próbki referencyjnej.
 
 Pełny zakres wariantów poszczególnych metod jest w [macierzy regresji SD](regression-matrix.md).

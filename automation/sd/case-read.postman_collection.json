@@ -471,6 +471,143 @@
           }
         }
       ]
+    },
+    {
+      "name": "API-SD-INTERESANCI-001 – lista interesantow pisma",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/lista-interesantow-w-dokumencie?stanowisko_id={{sd_station}}&dokument_id={{sd_document_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "lista-interesantow-w-dokumencie"
+          ],
+          "query": [
+            {
+              "key": "stanowisko_id",
+              "value": "{{sd_station}}"
+            },
+            {
+              "key": "dokument_id",
+              "value": "{{sd_document_id}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Odczyt odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Odpowiedź ma kod biznesowy 200 i listę rekordów', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload).to.be.an('object');",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload.data).to.be.an('array');",
+              "});",
+              "pm.test('Odczyt zwraca dokładnie wskazaną osobę', () => {",
+              "  pm.expect(payload?.data).to.have.lengthOf(1);",
+              "  const row = payload.data[0];",
+              "  pm.expect(String(row.id)).to.equal(pm.environment.get('sd_person_id'));",
+              "  pm.expect(row.nazwa).to.equal(pm.environment.get('sd_person_name'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-SD-INTERESANT-001 – odczyt danych osoby fizycznej",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/wez-interesanta?stanowisko_id={{sd_station}}&interesant_id={{sd_person_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "wez-interesanta"
+          ],
+          "query": [
+            {
+              "key": "stanowisko_id",
+              "value": "{{sd_station}}"
+            },
+            {
+              "key": "interesant_id",
+              "value": "{{sd_person_id}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Odczyt odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Odpowiedź ma kod biznesowy 200 i listę rekordów', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload).to.be.an('object');",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload.data).to.be.an('array');",
+              "});",
+              "pm.test('Odczyt zwraca dokładnie wskazaną osobę', () => {",
+              "  pm.expect(payload?.data).to.have.lengthOf(1);",
+              "  const row = payload.data[0];",
+              "  pm.expect(String(row.interesant_id)).to.equal(pm.environment.get('sd_person_id'));",
+              "  pm.expect(row.interesant_typ).to.equal('osoba');",
+              "  pm.expect(row.interesant_imie).to.equal(pm.environment.get('sd_person_first_name'));",
+              "  pm.expect(row.interesant_nazwisko).to.equal(pm.environment.get('sd_person_last_name'));",
+              "  pm.expect(row.interesant_nazwa).to.equal(pm.environment.get('sd_person_name'));",
+              "  pm.expect(row.interesant_pesel).to.be.oneOf([null, '']);",
+              "  pm.expect(row.interesant_nip).to.be.oneOf([null, '']);",
+              "});"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
