@@ -10,7 +10,7 @@ import time
 
 from sd_fixture import (
     DEFAULT_CONFIG, ORIGIN, prepare, prepare_folders, prepare_person_cases, prepare_statements, seed,
-    verify_case_import,
+    verify_case_import, verify_case_transfer,
 )
 
 TARGET = ORIGIN
@@ -36,6 +36,8 @@ CASES = {
     4878: ("statement-types", "API-SD-OSWIADCZENIA-003"),
     4879: ("case-import", "API-SD-IMPORT-001"),
     4880: ("case-import-repeat", "API-SD-IMPORT-002"),
+    4881: ("case-transfer", "API-SD-PRZEKAZANIE-001"),
+    4882: ("case-transfer-invalid", "API-SD-PRZEKAZANIE-002"),
 }
 DOCUMENT_SUITE = {"list", "details", "documents", "document", "attachments", "attachment"}
 PERSON_MODES = {"people", "person"}
@@ -43,6 +45,7 @@ FOLDER_MODES = {"folders-all", "folders-filter", "folders-empty"}
 PERSON_CASE_MODES = {"person-cases", "person-cases-separated", "person-cases-empty"}
 STATEMENT_MODES = {"statement", "statement-empty", "statement-types"}
 IMPORT_MODES = {"case-import", "case-import-repeat"}
+TRANSFER_MODES = {"case-transfer", "case-transfer-invalid"}
 
 
 def execute(mode, case_id, fixture=None):
@@ -85,7 +88,7 @@ def main():
     folder_modes = modes & FOLDER_MODES
     person_case_modes = modes & PERSON_CASE_MODES
     statement_modes = modes & STATEMENT_MODES
-    document_modes = modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES - IMPORT_MODES
+    document_modes = modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES - IMPORT_MODES - TRANSFER_MODES
     include_person = bool(document_modes & PERSON_MODES)
     seed_fixture = include_person or DOCUMENT_SUITE <= document_modes
     try:
@@ -119,9 +122,12 @@ def main():
         if mode not in modes:
             continue
         started = time.monotonic()
-        if mode in IMPORT_MODES:
+        if mode in IMPORT_MODES | TRANSFER_MODES:
             try:
-                result = verify_case_import(args.config, repeat=mode == "case-import-repeat")
+                if mode in IMPORT_MODES:
+                    result = verify_case_import(args.config, repeat=mode == "case-import-repeat")
+                else:
+                    result = verify_case_transfer(args.config, invalid=mode == "case-transfer-invalid")
             except (OSError, ValueError) as error:
                 print(f"TC-{tc}: {error}", file=sys.stderr)
                 result = None

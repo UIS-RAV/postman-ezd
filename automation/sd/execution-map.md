@@ -2,6 +2,8 @@
 
 Każdy przebieg zapisu tworzy własne dane testowe. Najpierw przygotowuje próbkę, potem odczytuje dokładnie te obiekty, które utworzył. Testy odczytu można też uruchamiać samodzielnie na przygotowanej próbce referencyjnej.
 
+Bieżący zakres to testy dymne API. Dla każdej metody priorytetem jest podstawowa operacja i potwierdzenie jej efektu. Warianty brzegowe z macierzy pozostają zakresem późniejszej regresji.
+
 ## Sprawa, dokument, PDF i interesant
 
 | Kolejność | Metoda | Co przekazujemy dalej | Sprawdzenie i stan automatyzacji |
@@ -25,7 +27,7 @@ Każdy przebieg zapisu tworzy własne dane testowe. Najpierw przygotowuje próbk
 | Sprawy interesanta | Osoby z odrębnymi syntetycznymi identyfikatorami, każda przypisana do własnego pisma i sprawy | TC-4873 sprawdza jedną listę po ID i tytule. TC-4874 wykonuje dwa odczyty i wymaga dla każdej osoby dokładnie jej sprawy. TC-4875 sprawdza pustą wartość `data` dla nieistniejącej osoby. |
 | Oświadczenia | Trzy syntetyczne osoby, w tym dwie z preferowaną testową skrytką i własnymi dokumentami z szablonu OSW_1 | TC-4876 sprawdza zgodę, dokument i datę. TC-4877 sprawdza brak wpisu dla osoby bez oświadczenia. TC-4878 rozróżnia zgodę i rezygnację dwóch osób. Próbkę przechowujemy lokalnie obok konfiguracji instancji jako `olcom2-statements.json`, z zakresem `from` i `to`, polami `consent_pesel`, `consent_date`, `consent_document`, `withdrawal_pesel`, `withdrawal_date` i `absent_pesel`. |
 | Import sprawy | Własny znak dla historycznego roku, na podstawie klasy JRWA i komórki z danych referencyjnych | TC-4879 sprawdza odpowiedź zapisu, szczegóły i listę po znaku. TC-4880 ponawia identyczne żądanie, sprawdza komunikat o istniejącej sprawie oraz zachowanie jednego wiersza z pierwotnym ID i danymi. |
-| Przekazanie | Własna sprawa, kontrolowany odbiorca i aktywne stanowiska | `przekaz-sprawe-innemu-pracownikowi` → kontrola odbiorcy i widoczności. Zmiany stanu wykonujemy po kontrolach stanu wyjściowego. |
+| Przekazanie | Osobne sprawy i kontrolowany odbiorca w tej samej komórce co nadawca. Dane `source_manager_station`, `recipient_station` i `recipient_user_id` są w lokalnym pliku `olcom2-transfer.json`. | TC-4881 sprawdza bezpośrednią ścieżkę kierownika, tożsamość odbiorcy i listę jego stanowiska. TC-4882 oczekuje HTTP i kodu 500 dla błędnego użytkownika oraz potwierdza zachowanie pierwotnego prowadzącego i widoczności. |
 | Finanse | Własny dokument finansowy o znanym stanie | Zapis opisu → odczyt i porównanie → ustawienie statusu opłacenia → weryfikacja statusu. |
 | Integracje i potwierdzenia | Kontrolowane dane konkretnej integracji lub gotowa przesyłka ze znanym potwierdzeniem | Odczyty Radix, Arisco i potwierdzeń w niezależnych blokach. |
 

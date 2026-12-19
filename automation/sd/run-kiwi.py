@@ -29,6 +29,8 @@ CASES = {
     4878: ("statement-types", "API-SD-OSWIADCZENIA-003"),
     4879: ("case-import", "API-SD-IMPORT-001"),
     4880: ("case-import-repeat", "API-SD-IMPORT-002"),
+    4881: ("case-transfer", "API-SD-PRZEKAZANIE-001"),
+    4882: ("case-transfer-invalid", "API-SD-PRZEKAZANIE-002"),
 }
 
 
@@ -60,10 +62,11 @@ def execute_remote(host, selected):
             continue
         http, passed, total = (record.get(field) for field in ("http", "passed", "total"))
         expected = 6 if CASES[int(tc)][0] == "person-cases-separated" else 3
+        expected_http = 500 if CASES[int(tc)][0] == "case-transfer-invalid" else 200
         if (outcome not in {"PASS", "FAIL"} or
                 not all(type(value) is int for value in (http, passed, total)) or
                 not 100 <= http <= 599 or not 0 <= passed <= total or
-                (outcome == "PASS" and (http, passed, total) != (200, expected, expected))):
+                (outcome == "PASS" and (http, passed, total) != (expected_http, expected, expected))):
             raise ValueError("Nieprawidłowy wynik z Postmana.")
         duration = record.get("duration")
         if duration is not None and (type(duration) not in (int, float) or not math.isfinite(duration) or duration < 0):
