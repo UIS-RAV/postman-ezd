@@ -26,12 +26,12 @@ def postman(settings):
     return rows
 
 
-def browser(instance, station, role, cases):
+def browser(instance, station, role, cases, check_jrwa=None):
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", instance) or not re.fullmatch(r"[a-z0-9_]+", role):
         raise SystemExit("Niepoprawna instancja lub profil Playwright.")
     with tempfile.TemporaryDirectory(prefix="seed-close-") as tmp:
         manifest = Path(tmp) / "manifest.json"
-        manifest.write_text(json.dumps(dict(station=station, role=role, cases=cases)))
+        manifest.write_text(json.dumps(dict(station=station, role=role, cases=cases, check_jrwa=check_jrwa)))
         env = dict(os.environ, SD_INSTANCE=instance, BASE_URL=f"https://{instance}.dev.ezd",
                    SEED_MANIFEST=str(manifest), SEED_ARTIFACTS=tmp + "/output")
         proc = subprocess.run(["node", str(ROOT / "node_modules/@playwright/test/cli.js"), "test",

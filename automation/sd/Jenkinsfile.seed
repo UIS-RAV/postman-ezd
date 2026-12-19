@@ -15,8 +15,8 @@ def perform(boolean save, String suffix = '') {
   def report = (save ? 'seed-' : 'plan-') + env.BUILD_NUMBER + suffix
   withEnv(["REPORT=${report}", "APPLY=${save}"]) {
     try {
-      if (params.TOKEN_ID) {
-        withCredentials([string(credentialsId: params.TOKEN_ID, variable: 'BOUND_TOKEN')]) {
+      if (env.SEED_TOKEN_ID) {
+        withCredentials([string(credentialsId: env.SEED_TOKEN_ID, variable: 'BOUND_TOKEN')]) {
           executeSeed()
         }
       } else {
@@ -76,10 +76,23 @@ def standardList(String raw, int start, int count) {
   return subset.join(',')
 }
 
+def profiles = [:]
+node {
+  def lines = sh(returnStdout: true, script: '''ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 'python3 -B -u ~/ezd-work/api-sd-jenkins/seed_profiles.py list'
+''').trim()
+  for (String line : lines.readLines()) {
+    def fields = line.split(';', -1)
+    if (fields.size() != 6) { error('Niepoprawna lista profili.') }
+    profiles[fields[0]] = fields
+  }
+}
+def choicesList = ['Ręcznie'] + profiles.keySet().toList() + ['Odśwież listę']
+
 pipeline {
   agent none
   options { disableConcurrentBuilds(); skipDefaultCheckout() }
   parameters {
+    choice(name: 'PROFILE', choices: choicesList, description: 'Gotowy profil zastępuje ręczne ustawienia instancji, stanowiska, JRWA, roli i tokenu. Ręcznie zachowuje dotychczasowe pola. Odśwież listę nie zapisuje danych w eZD.')
     choice(name: 'MODE', choices: ['Podgląd', 'Zapis', 'Kreator', 'Standard'], description: 'Podgląd i Zapis działają od razu dla bieżącego roku. Kreator pozwala wybrać lata i zamykanie. Standard zapisuje na instancji z EZD_INSTANCE. Połowę spraw zamyka w poprzednich latach, pozostałe tworzy otwarte w bieżącym roku. Każdy zapis tworzy nową partię.')
     string(name: 'CASES', defaultValue: '1', trim: true, description: 'Liczba spraw łącznie (1–1000). W typowym wariancie zmieniasz tylko to pole.')
     string(name: 'EZD_INSTANCE', defaultValue: 'olcom2', trim: true, description: 'Instancja docelowa dla wszystkich trybów. Podaj nazwę bez https://, np. olcom2 lub olcom2.dev.ezd.')
@@ -98,12 +111,25 @@ pipeline {
     stage('Ustawienia') {
       steps {
         script {
-          def instance = params.EZD_INSTANCE.replaceFirst(/[.]dev[.]ezd$/, '')
+          if (params.PROFILE == 'Odśwież listę') {
+            currentBuild.description = 'Odświeżono listę profili'
+            return
+          }
+          def row = profiles[params.PROFILE]
+          if (!row && params.PROFILE != 'Ręcznie') { error('Nieaktualny profil. Otwórz formularz ponownie.') }
+          if (row && (params.TOKEN_ID || env.USER_TOKEN)) { error('Przy gotowym profilu pozostaw pola tokenu puste.') }
+          def instance = row ? row[1] : params.EZD_INSTANCE.replaceFirst(/[.]dev[.]ezd$/, '')
           if (!(instance ==~ /[a-z0-9][a-z0-9-]{0,62}/)) { error('Niepoprawna instancja.') }
-          if (params.TOKEN_ID && (!params.TOKEN_ID.startsWith("ezd-api-${instance}-") || !(params.TOKEN_ID ==~ /[a-zA-Z0-9_-]+/))) {
+          env.EZD_INSTANCE = instance
+          env.STATION = row ? row[2] : params.STATION
+          env.JRWA = row ? row[3] : params.JRWA
+          env.STANDARD_ROLE = row ? row[4] : params.STANDARD_ROLE
+          env.SEED_TOKEN_ID = row ? (row[5] == '-' ? '' : row[5]) : params.TOKEN_ID
+          if (env.SEED_TOKEN_ID && (!env.SEED_TOKEN_ID.startsWith("ezd-api-${instance}-") || !(env.SEED_TOKEN_ID ==~ /[a-zA-Z0-9_-]+/))) {
             error('Poświadczenie musi mieć prefiks ezd-api-<instancja>-.')
           }
-          if (params.TOKEN_ID && env.USER_TOKEN) { error('Wybierz tylko jedno źródło tokenu.') }
+          if (env.SEED_TOKEN_ID && env.USER_TOKEN) { error('Wybierz tylko jedno źródło tokenu.') }
+          echo "Cel: ${instance}.dev.ezd | stanowisko: ${env.STATION} | JRWA: ${env.JRWA}"
           env.YEARS = ''
           env.CLOSE = 'false'
           env.SAVE = (params.MODE == 'Zapis').toString()
@@ -112,7 +138,7 @@ pipeline {
       }
     }
     stage('Standard') {
-      when { beforeAgent true; expression { params.MODE == 'Standard' } }
+      when { beforeAgent true; expression { params.PROFILE != 'Odśwież listę' && params.MODE == 'Standard' } }
       agent any
       steps {
         script {
@@ -124,25 +150,25 @@ pipeline {
           int incoming = params.DKP.toInteger()
           int outgoing = params.OUTGOING == 'auto' ? total : params.OUTGOING.toInteger()
           int docs = incoming + outgoing
-          if (docs > 5000 || (params.JRWA && params.JRWA.split(',', -1).size() > total) ||
+          if (docs > 5000 || (env.JRWA && env.JRWA.split(',', -1).size() > total) ||
               (docs && params.TYPES.split(',', -1).size() > docs)) {
             error('Maksymalnie 5000 pism. Zaplanuj co najmniej jedną sprawę na klasę i jedno pismo na rodzaj.')
           }
           int archived = total.intdiv(2)
           int active = total - archived
           int year = sh(script: 'TZ=Europe/Warsaw date +%Y', returnStdout: true).trim().toInteger()
-          currentBuild.description = "${params.EZD_INSTANCE} | ${active} bieżących, ${archived} historycznych"
+          currentBuild.description = "${env.EZD_INSTANCE} | ${active} bieżących, ${archived} historycznych"
           int histIn = (incoming * archived).intdiv(total)
           int histOut = (outgoing * archived).intdiv(total)
           int histDocs = histIn + histOut
           def years = archived == 1 ? "${year-1}" : "${year-1},${year-2}"
           def history = ["CASES=${archived}", "YEARS=${years}", "CLOSE=true", "PERCENT=100", "END_DATE=auto",
-                         "ROLE=${params.STANDARD_ROLE}", "DKP=${histIn}", "OUTGOING=${histOut}",
-                         "JRWA=${standardList(params.JRWA, 0, archived)}",
+                         "ROLE=${env.STANDARD_ROLE}", "DKP=${histIn}", "OUTGOING=${histOut}",
+                         "JRWA=${standardList(env.JRWA, 0, archived)}",
                          "TYPES=${standardList(params.TYPES, 0, histDocs) ?: params.TYPES}"]
           def current = ["CASES=${active}", "YEARS=${year}", "CLOSE=false",
                          "DKP=${incoming-histIn}", "OUTGOING=${outgoing-histOut}",
-                         "JRWA=${standardList(params.JRWA, archived, active)}",
+                         "JRWA=${standardList(env.JRWA, archived, active)}",
                          "TYPES=${standardList(params.TYPES, histDocs, docs-histDocs) ?: params.TYPES}"]
           if (archived > 0) {
             withEnv(history) { perform(false, '-historyczne') }
@@ -156,7 +182,7 @@ pipeline {
       }
     }
     stage('Lata spraw') {
-      when { expression { params.MODE == 'Kreator' } }
+      when { expression { params.PROFILE != 'Odśwież listę' && params.MODE == 'Kreator' } }
       options { timeout(time: 20, unit: 'MINUTES') }
       steps {
         script {
@@ -177,7 +203,7 @@ pipeline {
           def dates = input id: 'Dates', message: 'Zamknięcie tylko nowych spraw tej partii', ok: 'Sprawdź plan', parameters: [
             string(name: 'PERCENT', defaultValue: '100', description: 'Od 1 do 100 procent. Pierwsze sprawy w kolejności tworzenia, zaokrąglenie w górę.'),
             string(name: 'END_DATE', defaultValue: 'auto', description: 'auto = 31 grudnia roku sprawy lub dzisiaj dla bieżącego roku. Własna data RRRR-MM-DD obowiązuje dla wszystkich zamykanych spraw.'),
-            string(name: 'ROLE', defaultValue: 'merytoryczny', description: 'Profil Playwright musi mieć aktywne stanowisko zgodne z API.')
+            string(name: 'ROLE', defaultValue: env.STANDARD_ROLE, description: 'Profil Playwright musi mieć aktywne stanowisko zgodne z API.')
           ]
           env.PERCENT = dates.PERCENT.trim()
           env.END_DATE = dates.END_DATE.trim()
@@ -186,7 +212,7 @@ pipeline {
       }
     }
     stage('Podgląd') {
-      when { beforeAgent true; expression { params.MODE in ['Podgląd', 'Kreator'] } }
+      when { beforeAgent true; expression { params.PROFILE != 'Odśwież listę' && params.MODE in ['Podgląd', 'Kreator'] } }
       agent any
       steps {
         script {
@@ -209,7 +235,7 @@ PY
       }
     }
     stage('Decyzja') {
-      when { expression { params.MODE == 'Kreator' } }
+      when { expression { params.PROFILE != 'Odśwież listę' && params.MODE == 'Kreator' } }
       options { timeout(time: 20, unit: 'MINUTES') }
       steps {
         script {

@@ -27,7 +27,7 @@ async function chooseDate(page, input, iso) {
 }
 
 test('Zasilanie — profil i zakończenie własnych spraw', async ({ browser }, info) => {
-  const { station, role, cases } = JSON.parse(fs.readFileSync(process.env.SEED_MANIFEST, 'utf8'));
+  const { station, role, cases, check_jrwa } = JSON.parse(fs.readFileSync(process.env.SEED_MANIFEST, 'utf8'));
   test.setTimeout(120000 + cases.length * 90000);
   const contexts = [];
   try {
@@ -36,6 +36,16 @@ test('Zasilanie — profil i zakończenie własnych spraw', async ({ browser }, 
     const origin = 'https://' + process.env.SD_INSTANCE + '.dev.ezd';
     expect(new URL(page.url()).origin).toBe(origin);
     expect((await sharingIdentity(page)).stationId, 'Profil musi mieć aktywne stanowisko użytkownika API').toBe(station);
+    if (check_jrwa) {
+      expect(cases).toHaveLength(0);
+      const available = await page.evaluate(async ({ station, code }) => {
+        const service = window.angular.element(document.body).injector().get('RequestService');
+        const result = await service.request('jrwa-new/get-jrwa-stanowiska',
+          { stanowiskoId: station, new_informant_case: false, dokumentId: null }, { cache: false });
+        return result.data.some(item => item.jrwa_symbol === code && item.jrwa_koncowa && item.jrwa_status === 'aktywny');
+      }, { station, code: check_jrwa });
+      expect(available, 'Brak aktywnej klasy końcowej JRWA ' + check_jrwa + ' na stanowisku ' + station).toBe(true);
+    }
     for (const c of cases) {
       expect(c.id).toMatch(/^[1-9]\d*$/);
       console.log('Zakończenie', c.symbol, c.close);
