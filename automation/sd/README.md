@@ -43,6 +43,7 @@ Wspólne wymagania to SD_TOKEN i SD_STATION.
 | attachment | SD_ATTACHMENT_ID, SD_ATTACHMENT_NAME, SD_ATTACHMENT_MIME, SD_ATTACHMENT_SHA256 | Zgodne metadane, rozmiar i SHA-256 bajtów odczytanych z Base64. |
 
 Plan sprawdzeń wszystkich metod znajduje się w [macierzy](regression-matrix.md).
+Opisy przypadków utrzymujemy według [szablonu kroków i oczekiwań Kiwi](kiwi-case-template.md).
 
 Przypadki Kiwi w [planie API-EZD](https://kiwitcms.e-instytucja.local/plan/71/):
 [TC-4862](https://kiwitcms.e-instytucja.local/case/4862/) dla list,
@@ -80,6 +81,13 @@ Ten wariant wykonuje odczyty i nie zmienia statusów w Kiwi. Opcja
 wynik. Domyślne połączenie SSH używa aliasu `postman`.
 Można wskazać inny sprawdzony alias przez `--postman-host`.
 Weryfikacja klucza hosta jest wymagana.
+
+Przypadki finansowe TC-4883 i TC-4884 uruchamiają przygotowanie faktury na serwerze
+Playwright. Przy aktualizacji skryptów zadania umieść obok `run-kiwi.py` także
+`finance-playwright.config.cjs` i `finance-smoke.spec.cjs`. Konfiguracja korzysta
+z istniejącej instalacji `/opt/ezd-playwright-ts`, jej profili testowych i
+formularza faktury papierowej. Do Postmana przekazuje wyłącznie ID i tytuł
+nowej faktury. Odczyt zapisanego opisu odbywa się w zalogowanej sesji eZD.
 
 Na Postmanie można uruchomić odczyty niezależnie od Kiwi:
 

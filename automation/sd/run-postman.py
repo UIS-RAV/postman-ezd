@@ -10,7 +10,7 @@ import time
 
 from sd_fixture import (
     DEFAULT_CONFIG, ORIGIN, prepare, prepare_folders, prepare_person_cases, prepare_statements, seed,
-    verify_case_import, verify_case_transfer,
+    verify_case_import, verify_case_transfer, verify_finance,
 )
 
 TARGET = ORIGIN
@@ -38,6 +38,8 @@ CASES = {
     4880: ("case-import-repeat", "API-SD-IMPORT-002"),
     4881: ("case-transfer", "API-SD-PRZEKAZANIE-001"),
     4882: ("case-transfer-invalid", "API-SD-PRZEKAZANIE-002"),
+    4883: ("finance-description", "API-SD-FINANSE-001"),
+    4884: ("finance-paid", "API-SD-FINANSE-002"),
 }
 DOCUMENT_SUITE = {"list", "details", "documents", "document", "attachments", "attachment"}
 PERSON_MODES = {"people", "person"}
@@ -46,6 +48,7 @@ PERSON_CASE_MODES = {"person-cases", "person-cases-separated", "person-cases-emp
 STATEMENT_MODES = {"statement", "statement-empty", "statement-types"}
 IMPORT_MODES = {"case-import", "case-import-repeat"}
 TRANSFER_MODES = {"case-transfer", "case-transfer-invalid"}
+FINANCE_MODES = {"finance-description", "finance-paid"}
 
 
 def execute(mode, case_id, fixture=None):
@@ -81,6 +84,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("modes", nargs="+", choices=[mode for mode, _ in CASES.values()])
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--finance-document-id", type=int)
+    parser.add_argument("--finance-document-title")
     args = parser.parse_args()
     modes = set(args.modes)
     if len(args.modes) != len(modes):
@@ -88,7 +93,11 @@ def main():
     folder_modes = modes & FOLDER_MODES
     person_case_modes = modes & PERSON_CASE_MODES
     statement_modes = modes & STATEMENT_MODES
-    document_modes = modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES - IMPORT_MODES - TRANSFER_MODES
+    finance_modes = modes & FINANCE_MODES
+    if finance_modes and (not args.finance_document_id or args.finance_document_id < 1
+                          or not args.finance_document_title):
+        parser.error("Próba finansowa wymaga ID i tytułu faktury utworzonej w bieżącym przebiegu.")
+    document_modes = modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES - IMPORT_MODES - TRANSFER_MODES - FINANCE_MODES
     include_person = bool(document_modes & PERSON_MODES)
     seed_fixture = include_person or DOCUMENT_SUITE <= document_modes
     try:
@@ -122,12 +131,14 @@ def main():
         if mode not in modes:
             continue
         started = time.monotonic()
-        if mode in IMPORT_MODES | TRANSFER_MODES:
+        if mode in IMPORT_MODES | TRANSFER_MODES | FINANCE_MODES:
             try:
                 if mode in IMPORT_MODES:
                     result = verify_case_import(args.config, repeat=mode == "case-import-repeat")
-                else:
+                elif mode in TRANSFER_MODES:
                     result = verify_case_transfer(args.config, invalid=mode == "case-transfer-invalid")
+                else:
+                    result = verify_finance(args.config, mode, args.finance_document_id, args.finance_document_title)
             except (OSError, ValueError) as error:
                 print(f"TC-{tc}: {error}", file=sys.stderr)
                 result = None
