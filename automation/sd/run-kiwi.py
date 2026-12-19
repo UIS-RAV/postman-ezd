@@ -27,6 +27,8 @@ CASES = {
     4876: ("statement", "API-SD-OSWIADCZENIA-001"),
     4877: ("statement-empty", "API-SD-OSWIADCZENIA-002"),
     4878: ("statement-types", "API-SD-OSWIADCZENIA-003"),
+    4879: ("case-import", "API-SD-IMPORT-001"),
+    4880: ("case-import-repeat", "API-SD-IMPORT-002"),
 }
 
 
@@ -70,6 +72,7 @@ def execute_remote(host, selected):
         if not isinstance(checks, list) or len(checks) > total or not all(
             isinstance(check, dict) and isinstance(check.get("endpoint"), str)
             and re.fullmatch(r"[a-z0-9-]{1,80}", check["endpoint"])
+            and check.get("method", "GET") in {"GET", "POST"}
             and isinstance(check.get("name"), str) and 0 < len(check["name"]) <= 200
             and check["name"].isprintable() and type(check.get("passed")) is bool
             for check in checks
@@ -96,8 +99,8 @@ def build_comment(run_id, tc, execution_id, case_id, outcome, http, passed, tota
     if duration is not None:
         lines.append(f"Czas wykonania: {duration:.1f} s")
     if checks:
-        lines += ["Sprawdzenia wykonane przez Newman"]
-        lines.extend(f'- {"PASS" if check["passed"] else "FAIL"} | GET /api.php/api/sd/{check["endpoint"]} | {check["name"]}'
+        lines += ["Sprawdzenia API"]
+        lines.extend(f'- {"PASS" if check["passed"] else "FAIL"} | {check.get("method", "GET")} /api.php/api/sd/{check["endpoint"]} | {check["name"]}'
                      for check in checks)
     if outcome == "PASS":
         lines.append("Test zakończony pomyślnie.")
