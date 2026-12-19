@@ -140,6 +140,26 @@ Koordynator czyta plan Kiwi 71 i uruchamia testy przez SSH na `postman-api`.
 - `RUN_ID` przyjmuje numer przebiegu. Do wykonania kwalifikują się zmapowane przypadki IDLE.
 - `EZD_INSTANCE` przyjmuje nazwę instancji bez końcówki `.dev.ezd`, domyślnie `olcom2`.
 - `WRITE_KIWI` włącza zapis wyników i komentarzy. Domyślnie jest wyłączony. W obu trybach operacje POST zapisują dane w eZD.
+- `REPLAY_ALL` pozwala powtórzyć wszystkie przypadki z TR, również zakończone. Domyślnie wyłączony. Włączenie razem z `WRITE_KIWI` zatrzymuje zadanie przed wykonaniem.
+- `PUBLISH_HOSTY` publikuje raport w trybie manualnym przez skrypt Playwright. Domyślnie wyłączony. Nie zmienia Nightly ani latest.
+
+### Allure
+
+Na serwerze Playwright w `~/ezd-work/api-sd-jenkins/` umieść `sd_allure.py` obok aktualnego
+`run-kiwi.py` i plików finansów. Wymagane są Allure CLI 2 na PATH, zapis do
+`/opt/allure-reports` i do publikacji skonfigurowany `/opt/ezd-playwright-ts/scripts/publish_allure_hosty.py`.
+Na Postmanie zaktualizuj pakiet API wraz z plikami `run-postman.py`, `sd_fixture.py` i
+`run-case-read.cjs`. Definicja zadania w Jenkinsie musi odpowiadać plikowi Jenkinsfile.
+
+Raport lokalny powstaje również po błędach asercji. Brak wyniku wybranego testu oznacza
+BROKEN. Błąd testów pozostawia czerwony wynik zadania nawet po udanej publikacji.
+Historia jest oddzielna dla każdego TR i instancji. Załącznik JSON zawiera nazwy parametrów,
+czas i status HTTP oraz dostępny kod biznesowy i liczbę elementów tablicy data.
+Nie zapisujemy wartości parametrów, nagłówków ani treści odpowiedzi.
+Konsola wypisuje `ALLURE_URL` i po publikacji `HOSTY_ALLURE_URL`.
+
+Próba pełna bez zmiany wyników Kiwi na olcom2 wymaga RUN_ID=53, EZD_INSTANCE=olcom2,
+REPLAY_ALL=true, WRITE_KIWI=false. Aby opublikować raport, ustaw PUBLISH_HOSTY=true.
 
 Na Postmanie przygotuj osobny `~/postman/api-tests/config/<instancja>.json`.
 Ustaw `base_url` na `https://<instancja>.dev.ezd` i wskaż właściwy token użytkownika,

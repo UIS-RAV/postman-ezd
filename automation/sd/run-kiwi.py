@@ -72,7 +72,7 @@ def execute_finance(host, selected):
         return json.loads(result.read_text(encoding="utf-8"))
 
 
-def execute_remote(host, selected):
+def execute_remote(host, selected, evidence=None):
     command = f'exec env SD_INSTANCE={INSTANCE} python3 "$HOME/postman/api-tests/current/run-postman.py"'
     remaining = [tc for tc in selected if tc not in FINANCE_CASES]
     finance = [tc for tc in selected if tc in FINANCE_CASES]
@@ -131,6 +131,8 @@ def execute_remote(host, selected):
         ):
             raise ValueError("Nieprawidłowy opis asercji z Postmana.")
         results[int(tc)] = (outcome, http, passed, total, duration, checks)
+    if evidence is not None:
+        evidence.update(records)
     return results
 
 
@@ -162,7 +164,9 @@ def build_comment(run_id, tc, execution_id, case_id, outcome, http, passed, tota
     return "\n".join(lines)
 
 
-def run(rpc, run_id, publish, host):
+def run(rpc, run_id, publish, host, *, report=None, replay=False):
+    if publish and replay:
+        raise ValueError("Powtórzenie całego TR wymaga wyłączenia zapisu do Kiwi.")
     test_runs = rpc.TestRun.filter({"id": run_id})
     if len(test_runs) != 1 or test_runs[0]["plan"] != PLAN_ID:
         raise ValueError(f"TR-{run_id} musi należeć do planu API-EZD #{PLAN_ID}.")
@@ -171,7 +175,7 @@ def run(rpc, run_id, publish, host):
     if not executions:
         print(f"TR-{run_id} nie zawiera wykonań.")
         return 2
-    selected = [execution for execution in executions if execution["status"] == IDLE]
+    selected = [execution for execution in executions if replay or execution["status"] == IDLE]
     mapped = [execution["case"] for execution in selected if execution["case"] in CASES]
     print(f"TR-{run_id}, {TARGET}, zapis do Kiwi: {publish}, wybrano {len(mapped)} z {len(executions)}.", flush=True)
     if not mapped:
@@ -180,7 +184,14 @@ def run(rpc, run_id, publish, host):
     if len(mapped) != len(set(mapped)):
         raise ValueError("Wybrany TR zawiera powtórzone wykonania tego samego przypadku API SD.")
 
-    results = execute_remote(host, mapped) if mapped else {}
+    if report is None:
+        results = execute_remote(host, mapped)
+    else:
+        evidence = {}
+        try:
+            results = execute_remote(host, mapped, evidence)
+        finally:
+            report(selected, evidence)
     exit_code = 0 if mapped else 2
     for execution in selected:
         tc = execution["case"]
