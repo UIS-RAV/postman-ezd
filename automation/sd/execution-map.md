@@ -8,7 +8,7 @@ Bieżący zakres to testy dymne API. Dla każdej metody priorytetem jest podstaw
 
 | Kolejność | Metoda | Co przekazujemy dalej | Sprawdzenie i stan automatyzacji |
 |---:|---|---|---|
-| 1 | POST SD `nowa-sprawa` | ID, znak, tytuł, JRWA i stanowisko | Potwierdzić zapis własnej sprawy przez odczyt. Próbka TR-55 została utworzona wcześniej. |
+| 1 | POST SD `nowa-sprawa` | ID, znak, tytuł, JRWA, termin i stanowisko | TC-4891 tworzy własną sprawę, porównuje dane w szczegółach i potwierdza jeden wpis o nadanym znaku na liście stanowiska. |
 | 2 | POST GEOINFO `dodaj-dokument-przychodzacy`, potem `dodaj-zarejestrowany-dokument-w-sprawie` | ID pisma, numer rejestracji, ID sprawy | Potwierdzić znak w odczycie SD i powiązanie z własną sprawą. Ścieżka użyta do przygotowania TR-55. |
 | 3 | POST SD `dodaj-zalacznik-do-dokumentu` | ID PDF, ID pisma, nazwa, MIME i SHA-256 oryginału | Potwierdzić przypisanie pliku do pisma. Ścieżka użyta do przygotowania TR-55. |
 | 4 | POST SD `dodaj-interesanta-do-dokumentu` | ID syntetycznego interesanta i ID pisma | Przypisać pojedynczą osobę fizyczną z danymi syntetycznymi. Osobny wariant pisma bez interesanta pozostaje do automatyzacji. |
