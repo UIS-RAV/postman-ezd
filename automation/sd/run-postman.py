@@ -11,7 +11,7 @@ import time
 from sd_fixture import (
     DEFAULT_CONFIG, ORIGIN, prepare, prepare_delivery, prepare_folders, prepare_integrations,
     prepare_person_cases, prepare_station_document, prepare_statements, seed,
-    verify_case_import, verify_case_transfer, verify_finance,
+    verify_case_create, verify_case_import, verify_case_transfer, verify_finance,
 )
 
 TARGET = ORIGIN
@@ -47,6 +47,7 @@ CASES = {
     4888: ("arisco-forms", "API-SD-ARISCO-001"),
     4889: ("arisco-documents", "API-SD-ARISCO-002"),
     4890: ("station-documents", "API-SD-DOKUMENTY-STANOWISKA-001"),
+    4891: ("case-create", "API-SD-NOWA-SPRAWA-001"),
 }
 DOCUMENT_SUITE = {"list", "details", "documents", "document", "attachments", "attachment"}
 PERSON_MODES = {"people", "person"}
@@ -109,7 +110,8 @@ def main():
     integration_modes = modes & INTEGRATION_MODES
     station_modes = modes & {"station-documents"}
     document_modes = (modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES - IMPORT_MODES
-                      - TRANSFER_MODES - FINANCE_MODES - delivery_modes - integration_modes - station_modes)
+                      - TRANSFER_MODES - FINANCE_MODES - delivery_modes - integration_modes - station_modes
+                      - {"case-create"})
     include_person = bool(document_modes & PERSON_MODES)
     seed_fixture = include_person or DOCUMENT_SUITE <= document_modes
     try:
@@ -149,9 +151,11 @@ def main():
         if mode not in modes:
             continue
         started = time.monotonic()
-        if mode in IMPORT_MODES | TRANSFER_MODES | FINANCE_MODES:
+        if mode in IMPORT_MODES | TRANSFER_MODES | FINANCE_MODES | {"case-create"}:
             try:
-                if mode in IMPORT_MODES:
+                if mode == "case-create":
+                    result = verify_case_create(args.config)
+                elif mode in IMPORT_MODES:
                     result = verify_case_import(args.config, repeat=mode == "case-import-repeat")
                 elif mode in TRANSFER_MODES:
                     result = verify_case_transfer(args.config, invalid=mode == "case-transfer-invalid")

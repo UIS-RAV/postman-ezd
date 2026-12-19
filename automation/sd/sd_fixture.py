@@ -449,6 +449,50 @@ def post_form(config, endpoint, fields):
         return response.code, body if isinstance(body, dict) else {}
 
 
+def verify_case_create(path):
+    config = read_config(path, False)
+    jrwa = config["jrwa"]
+    now = datetime.now(ZoneInfo("Europe/Warsaw"))
+    title = f'{config["case_title_prefix"]} - nowa sprawa {uuid4().hex[:12]}'
+    deadline = (now + timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S")
+    endpoint = "nowa-sprawa"
+    print(f"Tytuł kontrolny przed zapisem: {title}", file=sys.stderr)
+    http, body = post_form(config, endpoint, {
+        "stanowisko_id": config["station"], "symbol_jrwa": jrwa,
+        "tytul_sprawy": title, "termin_sprawy": deadline,
+    })
+    created = body.get("data")
+    checks = []
+
+    def check(method, api, name, passed):
+        checks.append({"method": method, "endpoint": api, "name": name, "passed": passed})
+        return passed
+
+    case_id = str(created.get("id", "")) if isinstance(created, dict) else ""
+    symbol = str(created.get("symbol", "")) if isinstance(created, dict) else ""
+    parts = symbol.split(".")
+    if check("POST", endpoint, "HTTP i kod 200, dodatnie ID, znak z podaną JRWA i bieżącym rokiem",
+             http == 200 and body.get("code") == 200 and case_id.isdecimal() and int(case_id) > 0
+             and len(parts) >= 4 and bool(parts[0]) and parts[1] == jrwa
+             and parts[2].isdecimal() and int(parts[2]) > 0 and parts[3] == str(now.year)):
+        print(f"Utworzona sprawa: {symbol}, ID {case_id}", file=sys.stderr)
+        get = client(config)
+        details = get("szczegoly-sprawy", sprawa_id=case_id, czy_lista_dokumentow="false",
+                      czy_szczegoly_interesantow="false", czy_tresc_zalacznikow="false")
+        expected = {"sprawa_id": case_id, "symbol": symbol, "tytul_sprawy": title,
+                    "jrwa_symbol": jrwa, "termin_sprawy": deadline, "stanowisko_id": config["station"]}
+        check("GET", "szczegoly-sprawy", "Zgodne ID, znak, tytuł, JRWA, termin i stanowisko",
+              isinstance(details, dict) and all(str(details.get(key)) == value for key, value in expected.items()))
+        rows = get("lista-spraw", symbol_sprawy=symbol)
+        matches = [row for row in rows if isinstance(row, dict) and row.get("symbol") == symbol] \
+            if isinstance(rows, list) else []
+        check("GET", "lista-spraw", "Dokładnie jeden rekord o nadanym znaku, ID i tytule",
+              len(matches) == 1 and str(matches[0].get("sprawa_id")) == case_id
+              and matches[0].get("sprawa_tytul") == title)
+    passed = sum(item["passed"] for item in checks)
+    return ("PASS" if passed == len(checks) == 3 else "FAIL", http, passed, len(checks), checks)
+
+
 def verify_case_import(path, repeat):
     config = read_config(path, False)
     get = client(config)
