@@ -6,11 +6,57 @@ import unittest
 from unittest.mock import Mock, patch
 
 import seed_data as seed
+import seed_job
 
 
 class SeedTests(unittest.TestCase):
     def schedule(self, cases=4, incoming=5, outgoing=2, years="2024,2025", classes="001,3125"):
         return seed.plan(cases, incoming, outgoing, years, classes, "pismo,wniosek", datetime(2026, 1, 1))
+
+    def test_titles_match_case_and_direction(self):
+        for code, topics in seed.SUBJECTS.items():
+            with self.subTest(code=code):
+                title, docs = seed.case_titles(code, [("DKP", "pismo"), ("OUT", "pismo"),
+                                                       ("OUT", "decyzja")], set())
+                subject = next(t for t in topics if title.endswith(t))
+                self.assertIn(docs[0], [f"{label} {subject}" for label in seed.INCOMING])
+                self.assertIn(docs[1], [f"{label} {subject}" for label in seed.OUTGOING])
+                self.assertTrue(docs[2].startswith("Decyzja ") and docs[2].endswith(subject))
+                for value in [title, *docs]:
+                    self.assertNotRegex(value, r"ZASILANIE|OUT|DKP|[0-9]{4}")
+
+    def test_title_rotation_and_fallback(self):
+        used = set()
+        for _ in range(10):
+            seed.case_titles("3125", [], used)
+        self.assertEqual(len(used), 10)
+        for group, subject in seed.GROUPS.items():
+            title, docs = seed.case_titles(group + "999", [("OUT", "pismo")] * 5, set())
+            self.assertTrue(title.endswith(subject))
+            self.assertTrue(all(d.endswith(subject) for d in docs))
+            self.assertEqual(len(set(docs[:4])), 4)
+        self.assertTrue(seed.case_titles("XYZ", [], set())[0])
+
+    def test_close_only_verified_batch(self):
+        settings = dict(CASES="1", CLOSE="true", PERCENT="100", ROLE="merytoryczny",
+                        EZD_INSTANCE="olcom2", APPLY="true")
+        meta = dict(batch="123456abcdef", title="Zwrot opłaty skarbowej", jrwa="3130")
+        created = dict(meta, created="case", id="42", symbol="Fn.3130.1.2024")
+        verified = dict(meta, case_id="42", verified=created["symbol"], close="2024-12-31")
+        for change in (dict(batch="abcdef123456"), dict(case_id="43"), dict(title="Inna"),
+                       dict(verified="Inny"), dict(jrwa="3125"), {}):
+            rows = [dict(station="st"), dict(batch=meta["batch"]), created,
+                    dict(verified, **change), dict(result="OK")]
+            with self.subTest(change=change), patch.object(seed_job, "browser") as browser, \
+                    patch.object(seed_job, "postman", side_effect=[rows, [dict(closed="42")]]):
+                if change:
+                    with self.assertRaises(SystemExit):
+                        seed_job.run(settings)
+                    browser.assert_not_called()
+                else:
+                    seed_job.run(settings)
+                    browser.assert_called_once_with("olcom2", "st", "merytoryczny",
+                                                    [dict(created, close=verified["close"])])
 
     def test_exact_totals_and_distribution(self):
         rows = self.schedule()

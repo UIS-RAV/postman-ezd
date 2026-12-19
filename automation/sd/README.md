@@ -194,10 +194,19 @@ Wybierz **Uruchom z parametrami**. Na olcom2 wystarczą MODE i CASES.
 Przy CASES=5 i pozostałych ustawieniach domyślnych powstanie pięć spraw w JRWA 3125.
 Dla każdej job wykona cztery operacje zapisu SD w kolejności:
 
-1. `nowa-sprawa` tworzy sprawę ze znacznikiem ZASILANIE i identyfikatorem partii.
+1. `nowa-sprawa` losuje temat według JRWA i tworzy sprawę z naturalnym tytułem.
 2. `nowy-dokument-w-sprawie` tworzy wychodzące pismo.
 3. `dodaj-zalacznik-do-dokumentu` dodaje PDF. Job porównuje zawartość po pobraniu.
 4. `dodaj-interesanta-do-dokumentu` dodaje osobę fizyczną. Dla każdego pisma job losuje imię i nazwisko niezależnie z list kolekcji TESTY WERSJI API SD. Losuje też miasto z kodem, ulicę z puli tego miasta, numer domu (1–200) i mieszkania (1–100). Dane są testowe, mogą się powtarzać i nie służą do wysyłki. Kod dotyczy miasta bez weryfikacji konkretnego budynku. Bez PESEL i NIP. Job sprawdza ID i nazwę na liście interesantów pisma, a następnie dane osoby i cały adres przez wez-interesanta.
+
+### Tytuły i identyfikacja
+
+Generator korzysta z 33 szczegółowych zestawów tematów i grup dwucyfrowych gminnego JRWA z olcom2.
+Dla nierozpoznanego prefiksu wybiera neutralny temat urzędowy. Przy innym wykazie znaczenie symboli może się różnić.
+Każde pismo dziedziczy temat sprawy. Formę tytułu określa rodzaj dokumentu, a dla zwykłego pisma kierunek DKP lub wychodzący.
+Tytuły mogą się powtarzać po wyczerpaniu puli. Numer partii, tytuły i JRWA znajdują się w CSV i JSONL.
+Przed zamknięciem job porównuje partię, ID, znak, klasę i tytuł z zapisów utworzenia i weryfikacji.
+Playwright sprawdza dodatkowo stanowisko, znak, tytuł i status w eZD.
 
 ### Zmiana próbki
 
@@ -222,7 +231,7 @@ Zamknięcie może więc poprzedzać techniczne utworzenie obiektów. Uwzględnij
 
 ### Wdrożenie
 
-Na Postmanie wykonaj ~/deploy.sh po scaleniu. Na Playwright umieść seed_job.py, seed-close.spec.cjs
+Przy przejściu na naturalne tytuły wstrzymaj zasilanie do aktualizacji wszystkich trzech elementów. Starszy seed_job.py wymagał identyfikatora partii w tytule. Na Postmanie wykonaj ~/deploy.sh po scaleniu. Na Playwright umieść seed_job.py, seed-close.spec.cjs
 i seed-playwright.config.cjs w ~/ezd-work/api-sd-jenkins/. W Jenkinsie użyj definicji Jenkinsfile.seed.
 Dla wywołań zewnętrznych MODE=Zapis zastępuje dawny parametr APPLY. Testy lokalne w automation/sd
 uruchom poleceniem python3 -m unittest test_seed_data.

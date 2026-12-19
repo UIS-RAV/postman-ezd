@@ -181,12 +181,110 @@ def add_person(post, get, did):
     return person
 
 
+# Genitive phrases shared by the case and its correspondence (municipal JRWA).
+SUBJECTS = {
+    "0000": ("organizacji pracy rady gminy", "harmonogramu dyżurów radnych"),
+    "0001": ("planu pracy rady gminy", "sprawozdania z działalności rady gminy"),
+    "0002": ("porządku obrad rady gminy", "terminu sesji rady gminy"),
+    "0003": ("interpelacji radnego w sprawie remontu drogi", "budowy chodnika zgłoszonej przez radnego"),
+    "0004": ("dyżurów przewodniczącego rady gminy", "spotkania z przewodniczącym rady gminy"),
+    "0005": ("budowy placu zabaw na prośbę mieszkańców", "spotkania mieszkańców z radą gminy"),
+    "0006": ("projektu uchwały budżetowej", "projektu uchwały w sprawie nazw ulic"),
+    "0007": ("publikacji uchwały rady gminy", "wykonania uchwały rady gminy"),
+    "0030": ("wyborów do młodzieżowej rady gminy", "zgłoszenia kandydatów do młodzieżowej rady gminy"),
+    "0032": ("wyborów do rady seniorów", "zgłoszenia kandydatów do rady seniorów"),
+    "0042": ("aktualizacji danych radnego", "zmiany adresu do korespondencji radnego"),
+    "0045": ("szkolenia radnych gminy", "udziału radnych w warsztatach samorządowych"),
+    "0147": ("przeglądu systemu zarządzania jakością", "audytu jakości obsługi mieszkańców"),
+    "1610": ("serwisu skanera kancelaryjnego", "wymiany czytnika kodów kreskowych"),
+    "1633": ("wypożyczenia akt z archiwum zakładowego", "udostępnienia dokumentacji archiwalnej"),
+    "3111": ("aktualizacji rejestru podatkowego", "korekty danych w ewidencji podatkowej"),
+    "3120": ("wymiaru podatku od nieruchomości", "korekty powierzchni budynku do celów podatkowych"),
+    "3121": ("zwolnienia z podatku rolnego", "przeliczenia podatku rolnego"),
+    "3122": ("wymiaru podatku leśnego", "korekty deklaracji na podatek leśny"),
+    "3123": ("łącznego zobowiązania podatkowego rolnika", "korekty nakazu płatniczego dla rolnika"),
+    "3124": ("podatku od środków transportowych", "korekty deklaracji podatkowej po sprzedaży pojazdu"),
+    "3125": ("rozłożenia podatku na raty", "zwrotu nadpłaty podatku", "odroczenia terminu płatności podatku",
+             "umorzenia zaległości podatkowej", "korekty rozliczenia podatku osoby fizycznej"),
+    "3126": ("podatku od spadku", "podatku od darowizny"),
+    "3127": ("łącznego zobowiązania podatkowego osoby niebędącej rolnikiem",),
+    "3130": ("zwrotu opłaty skarbowej", "zwolnienia z opłaty skarbowej"),
+    "3131": ("rozliczenia opłaty eksploatacyjnej", "korekty opłaty eksploatacyjnej"),
+    "3132": ("poboru opłaty targowej", "rozliczenia opłaty targowej"),
+    "3133": ("rozliczenia opłaty ewidencyjnej CEPiK",),
+    "5344": ("wydania dowodu osobistego", "wymiany dowodu osobistego", "utraty dowodu osobistego"),
+    "5345": ("udostępnienia danych z ewidencji ludności", "zaświadczenia o zameldowaniu"),
+    "5361": ("wydania zaświadczenia o braku przeszkód do zawarcia małżeństwa",),
+    "6131": ("zezwolenia na usunięcie drzewa", "usunięcia krzewów z terenu działki"),
+    "6232": ("ewidencji wytwarzanych odpadów", "sposobu gospodarowania odpadami"),
+}
+# Broader topics for other classes in the municipal schedule.
+GROUPS = {
+    "00": "prac organów gminy", "01": "organizacji gminy", "02": "udziału gminy w organizacjach",
+    "03": "współpracy z innymi jednostkami", "04": "dofinansowania projektu gminnego",
+    "05": "promocji gminy", "06": "realizacji programu gminnego", "07": "obsługi prawnej gminy",
+    "10": "udziału w posiedzeniu", "11": "prac zespołu urzędu", "12": "zbioru aktów normatywnych",
+    "13": "informatyzacji urzędu", "14": "udostępniania i ochrony informacji",
+    "15": "rozpatrzenia zgłoszenia mieszkańca", "16": "obiegu dokumentacji urzędu",
+    "17": "kontroli wewnętrznej", "20": "stosowania przepisów kadrowych", "21": "warunków zatrudnienia",
+    "22": "ewidencji pracowników", "23": "organizacji bezpiecznej pracy", "24": "szkolenia pracowników",
+    "25": "utrzymania obiektów gminnych", "26": "gospodarki materiałowej", "27": "zamówienia publicznego",
+    "30": "realizacji budżetu gminy", "31": "rozliczenia należności gminnych", "32": "rozliczeń księgowych",
+    "40": "działalności kulturalnej", "41": "ochrony zabytków", "42": "organizacji zajęć sportowych",
+    "43": "turystyki i wypoczynku", "44": "organizacji oświaty", "50": "organizacji prac komisji",
+    "51": "działalności organizacji pozarządowej", "52": "działalności pożytku publicznego",
+    "53": "obsługi spraw obywatelskich", "54": "dokumentacji pojazdów i kierowców",
+    "55": "bezpieczeństwa mieszkańców", "60": "ochrony środowiska", "61": "ochrony zasobów przyrody",
+    "62": "oddziaływania na środowisko", "63": "gospodarki wodnej", "64": "ochrony gruntów",
+    "65": "eksploatacji złóż", "66": "dokumentacji geodezyjnej", "67": "zagospodarowania przestrzennego",
+    "68": "gospodarowania nieruchomościami", "70": "usług komunalnych", "71": "zasobów mieszkaniowych",
+    "72": "organizacji komunikacji drogowej", "73": "wsparcia lokalnego rynku pracy",
+    "74": "ochrony praw konsumenta", "80": "ochrony zdrowia", "81": "pomocy społecznej",
+    "82": "świadczeń z pomocy społecznej", "83": "wypłaty świadczeń", "84": "rehabilitacji społecznej",
+}
+CASE_LABELS = ("Rozpatrzenie wniosku w sprawie", "Ustalenia dotyczące", "Zebranie informacji na temat",
+               "Weryfikacja dokumentacji dotyczącej")
+INCOMING = ("Wniosek w sprawie", "Uzupełnienie wniosku w sprawie", "Zapytanie w sprawie")
+OUTGOING = ("Odpowiedź na pismo w sprawie", "Wezwanie do uzupełnienia dokumentów w sprawie",
+            "Zawiadomienie w sprawie", "Informacja dotycząca")
+KINDS = {"wniosek": "Wniosek", "decyzja": "Decyzja", "postanowienie": "Postanowienie",
+         "zaswiadczenie": "Zaświadczenie", "wezwanie": "Wezwanie", "zawiadomienie": "Zawiadomienie",
+         "informacja": "Informacja", "protokol": "Protokół", "oswiadczenie": "Oświadczenie"}
+
+
+def draw_title(labels, subjects, used):
+    pool = [(f"{label} {subject}", subject) for subject in subjects for label in labels]
+    title, subject = choice([pair for pair in pool if pair[0] not in used] or pool)
+    used.add(title)
+    return title, subject
+
+
+def case_titles(code, items, used):
+    subjects = SUBJECTS.get(code)
+    if not subjects:
+        subjects = (GROUPS[code[:2]],) if code[:2] in GROUPS else (
+            "uzupełnienia dokumentacji", "sprostowania danych we wniosku",
+            "udostępnienia informacji", "przekazania dodatkowych wyjaśnień")
+    title, subject = draw_title(CASE_LABELS, subjects, used)
+    documents = []
+    seen = set()
+    for direction, kind in items:
+        label = KINDS.get(kind.lower())
+        if label:
+            labels = (label + " w sprawie", label + " w przedmiocie")
+        else:
+            labels = INCOMING if direction == "DKP" else OUTGOING
+        documents.append(draw_title(labels, [subject], seen)[0])
+    return title, documents
+
+
+
 def populate(config, rows, batch, apply, pdf, dates, party):
     from sd_fixture import ORIGIN, REQUESTS, client, writer
     get = client(config)
     post = writer(config)
     cases, docs = set(), set()
-    prefix = f"ZASILANIE {batch}"
+    used_titles = set()
     emit(instance=ORIGIN, batch=batch, apply=apply, pdf=pdf, party=party, cases=len(rows),
          documents=sum(len(items) for _, _, items in rows))
     for i, (day, code, items) in enumerate(rows, 1):
@@ -194,18 +292,17 @@ def populate(config, rows, batch, apply, pdf, dates, party):
         if not apply:
             emit(case=i, jrwa=code, date=day.isoformat(), documents=items, close=dates.get(i))
             continue
-        title = f"{prefix} {day.year} S{i:04}"
+        title, names = case_titles(code, items, used_titles)
         deadline = (day + timedelta(days=14)).isoformat() + " 12:00:00"
         case = post("sd", "nowa-sprawa", tytul_sprawy=title, symbol_jrwa=code,
                     rok=day.year, termin_sprawy=deadline)
         cid = identity(case, "id", cases)
-        emit(created="case", id=cid, symbol=case["symbol"], title=title)
+        emit(created="case", batch=batch, jrwa=code, id=cid, symbol=case["symbol"], title=title)
         details = get("szczegoly-sprawy", sprawa_id=cid, czy_lista_dokumentow="false", **FLAGS)
         require(details, sprawa_id=cid, symbol=case["symbol"], rok=day.year,
                 jrwa_symbol=code, stanowisko_id=config["station"], tytul_sprawy=title)
         expected = {}
-        for j, (direction, kind) in enumerate(items, 1):
-            name = f"{title} D{j:04} {direction} {kind}"
+        for (direction, kind), name in zip(items, names):
             fields = dict(dokument_tytul=name, typ_dokumentu=kind)
             if direction == "DKP":
                 doc = post("geoinfo", "dodaj-dokument-przychodzacy", **fields,
@@ -214,7 +311,7 @@ def populate(config, rows, batch, apply, pdf, dates, party):
                 doc = post("sd", "nowy-dokument-w-sprawie", sprawa_id=cid, **fields)
                 doc["symbol"] = doc.get("symbol_dokumentu")
             did = identity(doc, "dokument_id", docs)
-            emit(created=direction, id=did, symbol=doc["symbol"], title=name, case_id=cid)
+            emit(created=direction, batch=batch, id=did, symbol=doc["symbol"], title=name, case_id=cid)
             if direction == "DKP":
                 post("geoinfo", "dodaj-zarejestrowany-dokument-w-sprawie", returns_data=False,
                      sprawa_id=cid, dokument_id=did)
@@ -239,7 +336,7 @@ def populate(config, rows, batch, apply, pdf, dates, party):
                         raise ValueError(f"Dokument {did}: {field} oczekiwano {day}, odczytano {str(d.get(field))[:10]}.")
             emit(verified_document=did, pdf_id=fid, person_id=person, direction=direction, kind=kind, registered=d.get("data_rejestracji"),
                  received=d.get("data_wplywu"), document_date=d.get("dokument_data_na_dokumencie"))
-        emit(verified=case["symbol"], year=day.year, opened=details.get("data_zalozenia"), case_id=cid, documents=len(saved), close=dates.get(i))
+        emit(verified=case["symbol"], batch=batch, title=details["tytul_sprawy"], jrwa=code, year=day.year, opened=details.get("data_zalozenia"), case_id=cid, documents=len(saved), close=dates.get(i))
     emit(result="OK" if apply else "PREVIEW", cases=len(cases), documents=len(docs))
 
 
