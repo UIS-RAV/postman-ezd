@@ -1,3 +1,33 @@
+// Standalone inline jobs. Keep the catalogue reader identical (test_jenkins_instances.py).
+def instances = [:]
+node {
+  def catalog = sh(returnStdout: true, script: '''#!/bin/bash
+set -eu
+python3 - <<'PY'
+import json, re
+from pathlib import Path
+path = Path('/opt/jenkins-test-automation/current/config/ezd-instances.json')
+def unique(pairs):
+    if len(dict(pairs)) != len(pairs):
+        raise SystemExit('Powtórzony alias instancji.')
+    return dict(pairs)
+data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique)
+if not isinstance(data, dict) or not 1 <= len(data) <= 100:
+    raise SystemExit('Nieprawidłowy katalog instancji eZD.')
+for alias, url in data.items():
+    host = re.fullmatch(r'https://([a-z0-9][a-z0-9-]{0,62})[.]dev[.]ezd/?', str(url))
+    if not host or alias == 'default' or not re.fullmatch('[a-z][a-z0-9_-]{0,39}', alias):
+        raise SystemExit('Nieprawidłowy alias lub adres HTTPS w katalogu eZD.')
+    print(alias + ';' + host[1])
+PY
+''').trim()
+  for (String line : catalog.readLines()) {
+    def pair = line.split(';')
+    instances[pair[0]] = pair[1]
+  }
+}
+def aliases = instances.keySet().toList()
+
 def executeSeed() {
   sh '''#!/bin/bash
 set +x
@@ -83,7 +113,9 @@ node {
   for (String line : lines.readLines()) {
     def fields = line.split(';', -1)
     if (fields.size() != 6) { error('Niepoprawna lista profili.') }
-    profiles[fields[0]] = fields
+    for (String alias : aliases) {
+      if (instances[alias] == fields[1]) { profiles[alias + ' | ' + fields[0]] = fields }
+    }
   }
 }
 def choicesList = ['Ręcznie'] + profiles.keySet().toList() + ['Odśwież listę']
@@ -95,7 +127,7 @@ pipeline {
     choice(name: 'PROFILE', choices: choicesList, description: 'Gotowy profil zastępuje ręczne ustawienia instancji, stanowiska, JRWA, roli i tokenu. Ręcznie zachowuje dotychczasowe pola. Odśwież listę nie zapisuje danych w eZD.')
     choice(name: 'MODE', choices: ['Podgląd', 'Zapis', 'Kreator', 'Standard'], description: 'Podgląd i Zapis działają od razu dla bieżącego roku. Kreator pozwala wybrać lata i zamykanie. Standard zapisuje na instancji z EZD_INSTANCE. Połowę spraw zamyka w poprzednich latach, pozostałe tworzy otwarte w bieżącym roku. Każdy zapis tworzy nową partię.')
     string(name: 'CASES', defaultValue: '1', trim: true, description: 'Liczba spraw łącznie (1–1000). W typowym wariancie zmieniasz tylko to pole.')
-    string(name: 'EZD_INSTANCE', defaultValue: 'olcom2', trim: true, description: 'Instancja docelowa dla wszystkich trybów. Podaj nazwę bez https://, np. olcom2 lub olcom2.dev.ezd.')
+    choice(name: 'EZD_INSTANCE', choices: aliases, description: 'Dla opcji Ręcznie wybierz alias. Gotowy profil wskazuje własną instancję.')
     string(name: 'JRWA', defaultValue: '3125', trim: true, description: 'Jedna lub kilka klas po przecinku, np. 3125,5344. Sprawy rozdzielamy cyklicznie.')
     string(name: 'OUTGOING', defaultValue: 'auto', trim: true, description: 'auto = jedno pismo wychodzące w każdej sprawie. Liczba oznacza sumę dla całej partii. Bez wysyłki i DKW.')
     booleanParam(name: 'PDF', defaultValue: true, description: 'Do każdego dokumentu dodaj PDF i porównaj go z pobranym plikiem.')
@@ -118,8 +150,8 @@ pipeline {
           def row = profiles[params.PROFILE]
           if (!row && params.PROFILE != 'Ręcznie') { error('Nieaktualny profil. Otwórz formularz ponownie.') }
           if (row && (params.TOKEN_ID || env.USER_TOKEN)) { error('Przy gotowym profilu pozostaw pola tokenu puste.') }
-          def instance = row ? row[1] : params.EZD_INSTANCE.replaceFirst(/[.]dev[.]ezd$/, '')
-          if (!(instance ==~ /[a-z0-9][a-z0-9-]{0,62}/)) { error('Niepoprawna instancja.') }
+          def instance = row ? row[1] : instances[params.EZD_INSTANCE]
+          if (!instance || !(instance ==~ /[a-z0-9][a-z0-9-]{0,62}/)) { error('Niepoprawna instancja.') }
           env.EZD_INSTANCE = instance
           env.STATION = row ? row[2] : params.STATION
           env.JRWA = row ? row[3] : params.JRWA

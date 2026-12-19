@@ -1,3 +1,34 @@
+// Standalone inline jobs. Keep the catalogue reader identical (test_jenkins_instances.py).
+def instances = [:]
+node {
+  def catalog = sh(returnStdout: true, script: '''#!/bin/bash
+set -eu
+python3 - <<'PY'
+import json, re
+from pathlib import Path
+path = Path('/opt/jenkins-test-automation/current/config/ezd-instances.json')
+def unique(pairs):
+    if len(dict(pairs)) != len(pairs):
+        raise SystemExit('Powtórzony alias instancji.')
+    return dict(pairs)
+data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique)
+if not isinstance(data, dict) or not 1 <= len(data) <= 100:
+    raise SystemExit('Nieprawidłowy katalog instancji eZD.')
+for alias, url in data.items():
+    host = re.fullmatch(r'https://([a-z0-9][a-z0-9-]{0,62})[.]dev[.]ezd/?', str(url))
+    if not host or alias == 'default' or not re.fullmatch('[a-z][a-z0-9_-]{0,39}', alias):
+        raise SystemExit('Nieprawidłowy alias lub adres HTTPS w katalogu eZD.')
+    print(alias + ';' + host[1])
+PY
+''').trim()
+  for (String line : catalog.readLines()) {
+    def pair = line.split(';')
+    instances[pair[0]] = pair[1]
+  }
+}
+def aliases = instances.keySet().toList()
+
+def configured = []
 def profiles = [:]
 node {
   def lines = sh(returnStdout: true, script: '''ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 'python3 -B -u ~/ezd-work/api-sd-jenkins/seed_profiles.py list'
@@ -5,16 +36,27 @@ node {
   for (String line : lines.readLines()) {
     def fields = line.split(';', -1)
     if (fields.size() != 6) { error('Niepoprawna lista profili.') }
-    profiles[fields[0]] = fields
+    for (String alias : aliases) {
+      if (instances[alias] == fields[1]) {
+        profiles[alias + ' | ' + fields[0]] = fields
+        configured.add(alias)
+      }
+    }
   }
 }
-def choicesList = profiles.keySet().toList() + ['Odśwież listę']
+def choicesList = profiles.keySet().toList()
+for (String alias : aliases) {
+  if (!configured.contains(alias)) {
+    choicesList.add(alias + ' | ustaw stanowisko, JRWA i dostęp w API-PROFILE')
+  }
+}
+choicesList.add('Odśwież listę')
 
 pipeline {
   agent none
   options { disableConcurrentBuilds(); skipDefaultCheckout() }
   parameters {
-    choice(name: 'PROFILE', choices: choicesList, description: 'Wybierz profil (nazwa | instancja | stanowisko | JRWA). Dodawanie profili w API-PROFILE, konfiguracja ręczna w API-ZASILANIE. Odśwież listę nie tworzy spraw.')
+    choice(name: 'PROFILE', choices: choicesList, description: 'Wybierz profil (alias | nazwa | instancja | stanowisko | JRWA). Dodawanie profili w API-PROFILE, konfiguracja ręczna w API-ZASILANIE. Odśwież listę nie tworzy spraw.')
     string(name: 'CASES', defaultValue: '10', trim: true, description: 'Łączna liczba spraw (1–1000). Dla 10 powstanie 5 bieżących i 5 zakończonych z dwóch poprzednich lat. Buduj zapisuje dane bez dalszych pytań.')
   }
   stages {
@@ -27,7 +69,7 @@ pipeline {
           if (!row) { error('Brak aktualnego profilu. Sprawdź API-PROFILE i otwórz formularz ponownie.') }
           def target = row[1]
           def run = build job: 'API-ZASILANIE', wait: true, propagate: false, parameters: [
-            string(name: 'PROFILE', value: params.PROFILE), string(name: 'MODE', value: 'Standard'), string(name: 'CASES', value: params.CASES)
+            string(name: 'PROFILE', value: params.PROFILE), string(name: 'EZD_INSTANCE', value: params.PROFILE.split(' ')[0]), string(name: 'MODE', value: 'Standard'), string(name: 'CASES', value: params.CASES)
           ]
           currentBuild.description = "${target} | ${params.CASES} spraw | API-ZASILANIE #${run.number}"
           echo "Raporty CSV i JSONL w ${run.absoluteUrl}"

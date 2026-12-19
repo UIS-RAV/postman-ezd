@@ -138,7 +138,7 @@ odczytowe.
 Koordynator czyta plan Kiwi 71 i uruchamia testy przez SSH na `postman-api`.
 
 - `RUN_ID` przyjmuje numer przebiegu. Do wykonania kwalifikują się zmapowane przypadki IDLE.
-- `EZD_INSTANCE` przyjmuje nazwę instancji bez końcówki `.dev.ezd`, domyślnie `olcom2`.
+- `EZD_INSTANCE` wybiera alias ze wspólnej listy. Przed wywołaniem Postmana job zamienia np. `olcom2-dev` na `olcom2`.
 - `WRITE_KIWI` włącza zapis wyników i komentarzy. Domyślnie jest wyłączony. W obu trybach operacje POST zapisują dane w eZD.
 - `REPLAY_ALL` pozwala powtórzyć wszystkie przypadki z TR, również zakończone. Domyślnie wyłączony. Włączenie razem z `WRITE_KIWI` zatrzymuje zadanie przed wykonaniem.
 - `PUBLISH_HOSTY` publikuje raport w trybie manualnym przez skrypt Playwright. Domyślnie wyłączony. Nie zmienia Nightly ani latest.
@@ -158,7 +158,7 @@ czas i status HTTP oraz dostępny kod biznesowy i liczbę elementów tablicy dat
 Nie zapisujemy wartości parametrów, nagłówków ani treści odpowiedzi.
 Konsola wypisuje `ALLURE_URL` i po publikacji `HOSTY_ALLURE_URL`.
 
-Próba pełna bez zmiany wyników Kiwi na olcom2 wymaga RUN_ID=53, EZD_INSTANCE=olcom2,
+Próba pełna bez zmiany wyników Kiwi na olcom2 wymaga RUN_ID=53, EZD_INSTANCE=olcom2-dev,
 REPLAY_ALL=true, WRITE_KIWI=false. Aby opublikować raport, ustaw PUBLISH_HOSTY=true.
 
 Na Postmanie przygotuj osobny `~/postman/api-tests/config/<instancja>.json`.
@@ -172,6 +172,15 @@ dla odtwarzanej bazy opisuje [mapa wykonania](execution-map.md).
 [API-ZASILANIE](Jenkinsfile.seed) działa bez numeru TR. Korzysta z Jenkinsa, Playwright i Postmana.
 Nie zapisuje do Kiwi, nie wysyła korespondencji ani nie rejestruje wysyłki w DKW.
 
+### Wspólny katalog instancji i podgląd
+
+Wszystkie cztery joby API czytają na węźle Jenkinsa `/opt/jenkins-test-automation/current/config/ezd-instances.json`. Po zmianie katalogu uruchom **API-PROFILE → Odśwież listy** i przeładuj formularze. Joby aktualizują opcje także przy uruchomieniu. Odświeżenie nie uruchamia testów ani zasilania. Używaj adresów HTTPS w domenie dev.ezd bez ścieżki.
+
+- **API-PROFILE → Podgląd → Console Output** pokazuje wszystkie aliasy i adresy, zapisane ustawienia zasilania oraz źródło tokenu. Nie pobiera wartości tokenów, nie sprawdza ich ważności i nie zapisuje profili.
+- Alias wskazuje adres. Na przykład `rc-reo` oznacza `https://reorganizacja.dev.ezd`. Do nazw plików Postmana i ID poświadczeń używaj nazwy hosta bez domeny (tutaj `reorganizacja`).
+- Profil zasilania zapamiętuje stanowisko, JRWA, rolę i sposób dostępu dla danego hosta. STANDARD pokazuje też instancje bez tych ustawień. Ich wybór zatrzyma job przed zapisem. W API-ZASILANIE możesz podać ustawienia ręcznie.
+- API-SD-TR używa konfiguracji testów SD na Postmanie. Sam wpis w katalogu nie zapewnia dostępu API ani danych do testów.
+
 ### Profil w Jenkinsie
 
 1. W folderze Testy eZD dodaj poświadczenie typu **Secret text** dostępne dla jobów. W Secret wpisz token użytkownika SD. Nadaj ID w formacie `ezd-api-<instancja>-<użytkownik>`, np. `ezd-api-reorganizacja-pracownikreo1`. Jeśli Postman ma już konfigurację i token tej instancji, możesz pominąć ten krok.
@@ -180,7 +189,7 @@ Nie zapisuje do Kiwi, nie wysyła korespondencji ani nie rejestruje wysyłki w D
 | Pole | Przykład |
 |---|---|
 | PROFILE_NAME | reorganizacja-reo1 |
-| EZD_INSTANCE | reorganizacja.dev.ezd |
+| EZD_INSTANCE | rc-reo |
 | STATION | pracownik_refe_1 |
 | JRWA | 0000 |
 | STANDARD_ROLE | pracownikreo1 |
@@ -194,7 +203,7 @@ Przy instalacji umieść seed_profiles.py obok seed_job.py na Playwright i zaktu
 
 ### Szybka ścieżka
 
-W **API-ZASILANIE-STANDARD** wybierz zapisany PROFILE (nazwa | instancja | stanowisko | JRWA), wpisz CASES (łącznie 1–1000, domyślnie 10) i kliknij **Buduj**. Zapis rozpocznie się bez pytań. Skrót wywołuje API-ZASILANIE w trybie Standard. W Jenkinsie użyj Jenkinsfile.standard w tym samym folderze co job główny z Jenkinsfile.seed.
+W **API-ZASILANIE-STANDARD** wybierz zapisany PROFILE (alias | nazwa | instancja | stanowisko | JRWA), wpisz CASES (łącznie 1–1000, domyślnie 10) i kliknij **Buduj**. Zapis rozpocznie się bez pytań. Skrót wywołuje API-ZASILANIE w trybie Standard. W Jenkinsie użyj Jenkinsfile.standard w tym samym folderze co job główny z Jenkinsfile.seed.
 
 Dla 10 powstaje 5 spraw bieżących otwartych i 5 historycznych (3 z poprzedniego roku i 2 ze starszego), zamykanych 31 grudnia właściwego roku. Dla nieparzystej liczby dodatkowa sprawa jest bieżąca. CASES=1 daje jedną otwartą. Skrót korzysta z ustawień wybranego profilu. Opcja **Odśwież listę** aktualizuje formularz bez tworzenia spraw. Domyślnie jedno pismo wychodzące, PDF i losowy interesant z polskim adresem na sprawę. Daty rejestracji i pism są bieżące. Zamknięcie nie przenosi sprawy do archiwum.
 
@@ -233,7 +242,7 @@ Playwright sprawdza dodatkowo stanowisko, znak, tytuł i status w eZD.
 - CASES od 1 do 1000. OUTGOING=auto daje jedno pismo na sprawę. Liczba zamiast auto jest sumą na całą partię. Wartość 0 wyłącza pisma wychodzące.
 - DKP=0 domyślnie. Wartość dodatnia uruchamia GEOINFO dodaj-dokument-przychodzacy oraz dodaj-zarejestrowany-dokument-w-sprawie. Łącznie do 5000 dokumentów. PDF i PARTY dotyczą także DKP. Odznacz, aby pominąć daną operację.
 - JRWA i TYPES przyjmują listy rozdzielone przecinkami, np. 3125,5344 oraz pismo,wniosek. Pozycje są przydzielane cyklicznie. Podgląd nie gwarantuje praw zapisu ani dostępności rodzaju w słowniku.
-- EZD_INSTANCE to np. olcom2. STATION to ID stanowiska, domyślnie stanowisko testowe olcom2. Dla innego użytkownika dostosuj ID. Puste STATION lub JRWA korzysta z profilu Postmana przy użyciu jego tokenu.
+- EZD_INSTANCE to alias, np. olcom2-dev. STATION to ID stanowiska, domyślnie stanowisko testowe olcom2. Dla innego użytkownika dostosuj ID. Puste STATION lub JRWA korzysta z profilu Postmana przy użyciu jego tokenu.
 - Domyślnie oba pola tokenu są puste. Dla własnego tokenu wypełnij STATION oraz JRWA. Użyj TOKEN_ID poświadczenia Jenkins Secret text ezd-api-<instancja>-<użytkownik> albo pola hasłowego USER_TOKEN. Nie wpisuj sekretów do pól tekstowych. Postman wymaga dostępu do instancji i zaufanego CA.
 
 ### Kreator archiwum

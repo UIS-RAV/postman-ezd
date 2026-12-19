@@ -1,3 +1,33 @@
+// Standalone inline jobs. Keep the catalogue reader identical (test_jenkins_instances.py).
+def instances = [:]
+node {
+  def catalog = sh(returnStdout: true, script: '''#!/bin/bash
+set -eu
+python3 - <<'PY'
+import json, re
+from pathlib import Path
+path = Path('/opt/jenkins-test-automation/current/config/ezd-instances.json')
+def unique(pairs):
+    if len(dict(pairs)) != len(pairs):
+        raise SystemExit('Powtórzony alias instancji.')
+    return dict(pairs)
+data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique)
+if not isinstance(data, dict) or not 1 <= len(data) <= 100:
+    raise SystemExit('Nieprawidłowy katalog instancji eZD.')
+for alias, url in data.items():
+    host = re.fullmatch(r'https://([a-z0-9][a-z0-9-]{0,62})[.]dev[.]ezd/?', str(url))
+    if not host or alias == 'default' or not re.fullmatch('[a-z][a-z0-9_-]{0,39}', alias):
+        raise SystemExit('Nieprawidłowy alias lub adres HTTPS w katalogu eZD.')
+    print(alias + ';' + host[1])
+PY
+''').trim()
+  for (String line : catalog.readLines()) {
+    def pair = line.split(';')
+    instances[pair[0]] = pair[1]
+  }
+}
+def aliases = instances.keySet().toList()
+
 def onPlaywright(String action) {
   withEnv(["SD_ACTION=${action}"]) {
     sh '''
@@ -18,7 +48,7 @@ pipeline {
   options { disableConcurrentBuilds(); skipDefaultCheckout() }
   parameters {
     string(name: 'RUN_ID', defaultValue: '', trim: true, description: 'Numer Test Run z planu API-EZD. Domyślnie wykonuje przypadki IDLE.')
-    string(name: 'EZD_INSTANCE', defaultValue: 'olcom2', trim: true, description: 'Nazwa skonfigurowanej instancji bez .dev.ezd, np. olcom2.')
+    choice(name: 'EZD_INSTANCE', choices: aliases + ['Odśwież listę'], description: 'Wybierz alias z ezd-instances.json.')
     booleanParam(name: 'WRITE_KIWI', defaultValue: false, description: 'Zapisz wyniki i komentarze w Kiwi. Testy tworzą dane w eZD również przy wyłączonym zapisie wyników.')
     booleanParam(name: 'REPLAY_ALL', defaultValue: false, description: 'Powtórz cały TR niezależnie od statusów. Tylko bez zapisu do Kiwi.')
     booleanParam(name: 'PUBLISH_HOSTY', defaultValue: false, description: 'Opublikuj raport Allure na HOSTY w katalogu manual.')
@@ -27,6 +57,13 @@ pipeline {
     stage('Kontrola konfiguracji') {
       steps {
         script {
+          if (params.EZD_INSTANCE == 'Odśwież listę') {
+            currentBuild.description = 'Odświeżono listę instancji'
+            return
+          }
+          def host = instances[params.EZD_INSTANCE]
+          if (!host) { error('Nieaktualny alias instancji eZD.') }
+          env.EZD_INSTANCE = host
           if (params.WRITE_KIWI && params.REPLAY_ALL) { error('Powtórzenie całego TR wymaga wyłączenia zapisu do Kiwi.') }
           env.SD_BATCH = sh(returnStdout: true, script: 'date +BATCH-%Y%m%d-%H%M%S-%s%N').trim()
           onPlaywright('check')
@@ -34,6 +71,7 @@ pipeline {
       }
     }
     stage('Testy API SD') {
+      when { expression { params.EZD_INSTANCE != 'Odśwież listę' } }
       steps {
         catchError(buildResult: 'FAILURE', stageResult: 'FAILURE', catchInterruptions: false) {
           script { onPlaywright('run') }
@@ -41,6 +79,7 @@ pipeline {
       }
     }
     stage('Raport Allure') {
+      when { expression { params.EZD_INSTANCE != 'Odśwież listę' } }
       steps {
         script {
           onPlaywright('generate')
@@ -49,7 +88,7 @@ pipeline {
       }
     }
     stage('Publikacja Allure na HOSTY') {
-      when { expression { params.PUBLISH_HOSTY } }
+      when { expression { params.EZD_INSTANCE != 'Odśwież listę' && params.PUBLISH_HOSTY } }
       steps { script { onPlaywright('publish') } }
     }
   }
