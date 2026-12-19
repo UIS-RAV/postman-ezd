@@ -207,7 +207,7 @@ def prepare_folders(path, modes):
     }
 
 
-def seed(path, *, include_person=False):
+def seed(path, *, include_person=False, person_pesel=None):
     config = read_config(path, True)
     fixture = Path(config["attachment_fixture"]).expanduser()
     pdf = (fixture if fixture.is_absolute() else path.parent / fixture).read_bytes()
@@ -265,12 +265,15 @@ def seed(path, *, include_person=False):
         first_name = "Testowy"
         last_name = "Automat" + uuid4().hex[:12].upper()
         name = f"{first_name} {last_name}"
-        saved = post("sd", "dodaj-interesanta-do-dokumentu", dokument_id=document_id, **{
+        fields = {
             "interesant[typ]": "osoba",
             "interesant[imie]": first_name,
             "interesant[nazwisko]": last_name,
             "interesant[nazwa]": name,
-        })
+        }
+        if person_pesel is not None:
+            fields["interesant[pesel]"] = person_pesel
+        saved = post("sd", "dodaj-interesanta-do-dokumentu", dokument_id=document_id, **fields)
         if not nonempty_fields(saved, "interesant_id"):
             raise ValueError(f"Dokument {document_id}: zapis interesanta nie zwrócił ID.")
         person = {
@@ -296,3 +299,37 @@ def seed(path, *, include_person=False):
         "SD_ATTACHMENT_SHA256": config["attachment_sha256"],
         **person,
     }
+
+
+def prepare_person_cases(path, modes):
+    config = read_config(path, False)
+    get = client(config)
+    used = set()
+
+    def unused_pesel(*, check_cases=True):
+        # A future birth date keeps the generated value outside current personal data.
+        for _ in range(10):
+            date = datetime(2090, 1, 1) + timedelta(days=random.randrange(365))
+            digits = f"{date.year % 100:02d}{date.month + 20:02d}{date.day:02d}{random.randrange(10000):04d}"
+            checksum = -sum(int(digit) * weight for digit, weight in zip(digits, (1, 3, 7, 9, 1, 3, 7, 9, 1, 3))) % 10
+            value = digits + str(checksum)
+            if value not in used and (not check_cases or get("lista-spraw-interesanta", pesel=value) == ""):
+                used.add(value)
+                return value
+        raise ValueError("Nie udało się potwierdzić wolnego syntetycznego identyfikatora interesanta.")
+
+    variables = {"NODE_EXTRA_CA_CERTS": config["ca_cert"], "SD_TOKEN": config["token"],
+                 "SD_STATION": config["station"]}
+    if "person-cases-empty" in modes:
+        # Independent value. The actual test checks the response for this identifier.
+        variables["SD_PERSON_CASE_EMPTY_PESEL"] = unused_pesel(check_cases=False)
+    if modes & {"person-cases", "person-cases-separated"}:
+        for label in ("A", "B") if "person-cases-separated" in modes else ("A",):
+            pesel = unused_pesel()
+            sample = seed(path, include_person=True, person_pesel=pesel)
+            variables.update({
+                f"SD_PERSON_CASE_{label}_PESEL": pesel,
+                f"SD_PERSON_CASE_{label}_ID": sample["SD_CASE_ID"],
+                f"SD_PERSON_CASE_{label}_TITLE": sample["SD_CASE_TITLE"],
+            })
+    return variables

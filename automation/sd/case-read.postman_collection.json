@@ -822,6 +822,264 @@
           }
         }
       ]
+    },
+    {
+      "name": "API-SD-SPRAWY-INTERESANTA-001 – lista spraw osoby A",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/lista-spraw-interesanta?pesel={{sd_person_case_a_pesel}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "lista-spraw-interesanta"
+          ],
+          "query": [
+            {
+              "key": "pesel",
+              "value": "{{sd_person_case_a_pesel}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Lista spraw odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Odpowiedź ma kod biznesowy 200 i pole danych', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload).to.be.an('object');",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload).to.have.property('data');",
+              "});",
+              "if (payload?.code === 200) {",
+              "  pm.test('Lista odpowiada danym wskazanej osoby', () => {",
+              "    pm.expect(payload.data).to.be.an('array').with.lengthOf(1);",
+              "    pm.expect(String(payload.data[0].id)).to.equal(pm.environment.get('sd_person_case_a_id'));",
+              "    pm.expect(payload.data[0].tytul).to.equal(pm.environment.get('sd_person_case_a_title'));",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd odpowiedzi', () => pm.expect(payload?.code).not.to.equal(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-SD-SPRAWY-INTERESANTA-002 – rozdzielenie - osoba A",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/lista-spraw-interesanta?pesel={{sd_person_case_a_pesel}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "lista-spraw-interesanta"
+          ],
+          "query": [
+            {
+              "key": "pesel",
+              "value": "{{sd_person_case_a_pesel}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Lista spraw odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Odpowiedź ma kod biznesowy 200 i pole danych', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload).to.be.an('object');",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload).to.have.property('data');",
+              "});",
+              "if (payload?.code === 200) {",
+              "  pm.test('Lista odpowiada danym wskazanej osoby', () => {",
+              "    pm.expect(payload.data).to.be.an('array').with.lengthOf(1);",
+              "    pm.expect(String(payload.data[0].id)).to.equal(pm.environment.get('sd_person_case_a_id'));",
+              "    pm.expect(payload.data[0].tytul).to.equal(pm.environment.get('sd_person_case_a_title'));",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd odpowiedzi', () => pm.expect(payload?.code).not.to.equal(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-SD-SPRAWY-INTERESANTA-002 – rozdzielenie - osoba B",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/lista-spraw-interesanta?pesel={{sd_person_case_b_pesel}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "lista-spraw-interesanta"
+          ],
+          "query": [
+            {
+              "key": "pesel",
+              "value": "{{sd_person_case_b_pesel}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Lista spraw odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Odpowiedź ma kod biznesowy 200 i pole danych', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload).to.be.an('object');",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload).to.have.property('data');",
+              "});",
+              "if (payload?.code === 200) {",
+              "  pm.test('Lista odpowiada danym wskazanej osoby', () => {",
+              "    pm.expect(payload.data).to.be.an('array').with.lengthOf(1);",
+              "    pm.expect(String(payload.data[0].id)).to.equal(pm.environment.get('sd_person_case_b_id'));",
+              "    pm.expect(payload.data[0].tytul).to.equal(pm.environment.get('sd_person_case_b_title'));",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd odpowiedzi', () => pm.expect(payload?.code).not.to.equal(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-SD-SPRAWY-INTERESANTA-003 – brak spraw dla nieistniejacej osoby",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/lista-spraw-interesanta?pesel={{sd_person_case_empty_pesel}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "lista-spraw-interesanta"
+          ],
+          "query": [
+            {
+              "key": "pesel",
+              "value": "{{sd_person_case_empty_pesel}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Lista spraw odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Odpowiedź ma kod biznesowy 200 i pole danych', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload).to.be.an('object');",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload).to.have.property('data');",
+              "});",
+              "if (payload?.code === 200) {",
+              "  pm.test('Lista odpowiada danym wskazanej osoby', () => {",
+              "    pm.expect(payload.data).to.equal('');",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd odpowiedzi', () => pm.expect(payload?.code).not.to.equal(200));",
+              "}"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

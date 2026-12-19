@@ -31,6 +31,13 @@ const fixture = {
   sd_folder_year: '2026',
   sd_folder_expected: JSON.stringify([['24', 'FN.012.2.2026']]),
   sd_folder_missing: 'AUTO-SD-absent',
+  sd_person_case_a_pesel: 'synthetic-a',
+  sd_person_case_a_id: '31',
+  sd_person_case_a_title: 'Sprawa osoby A',
+  sd_person_case_b_pesel: 'synthetic-b',
+  sd_person_case_b_id: '32',
+  sd_person_case_b_title: 'Sprawa osoby B',
+  sd_person_case_empty_pesel: 'synthetic-absent',
 };
 const document = { dokument_id: 73, dokument_tytul: fixture.sd_document_title, symbol: fixture.sd_document_symbol };
 const attachment = { file_id: 91, file_name: fixture.sd_attachment_name };
@@ -40,6 +47,13 @@ const person = {
   interesant_pesel: null, interesant_nip: null,
 };
 const folder = { sprawa_id: 24, symbol: fixture.sd_folder_symbol, sprawa_tytul: fixture.sd_folder_title };
+const caseA = { id: 31, tytul: fixture.sd_person_case_a_title };
+const caseB = { id: 32, tytul: fixture.sd_person_case_b_title };
+const personCases = {
+  [fixture.sd_person_case_a_pesel]: [[caseA], [caseB]],
+  [fixture.sd_person_case_b_pesel]: [[caseB], [caseA]],
+  [fixture.sd_person_case_empty_pesel]: ['', [caseA]],
+};
 const responses = {
   'lista-spraw': [[{ sprawa_id: 42, symbol: fixture.sd_case_symbol, sprawa_tytul: fixture.sd_case_title }], []],
   'szczegoly-sprawy': [
@@ -67,8 +81,9 @@ const server = http.createServer((request, response) => {
   observed = { url, method: request.method, token: request.headers.ezdtoken };
   const endpoints = url.pathname.split('/');
   const endpoint = endpoints[endpoints.length - 1];
-  const variants = endpoint === 'lista-podteczek' && url.searchParams.has('symbol_podteczki')
-    ? [[], [folder]] : responses[endpoint];
+  const variants = endpoint === 'lista-spraw-interesanta' ? personCases[url.searchParams.get('pesel')]
+    : endpoint === 'lista-podteczek' && url.searchParams.has('symbol_podteczki') ? [[], [folder]]
+    : responses[endpoint];
   response.setHeader('content-type', 'application/json');
   response.end(JSON.stringify({
     code: mode === 'business-error' ? 400 : 200,
