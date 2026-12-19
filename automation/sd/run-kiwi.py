@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import re
 import subprocess
 
 PLAN_ID = 71
@@ -23,6 +24,9 @@ CASES = {
     4873: ("person-cases", "API-SD-SPRAWY-INTERESANTA-001"),
     4874: ("person-cases-separated", "API-SD-SPRAWY-INTERESANTA-002"),
     4875: ("person-cases-empty", "API-SD-SPRAWY-INTERESANTA-003"),
+    4876: ("statement", "API-SD-OSWIADCZENIA-001"),
+    4877: ("statement-empty", "API-SD-OSWIADCZENIA-002"),
+    4878: ("statement-types", "API-SD-OSWIADCZENIA-003"),
 }
 
 
@@ -62,11 +66,20 @@ def execute_remote(host, selected):
         duration = record.get("duration")
         if duration is not None and (type(duration) not in (int, float) or not math.isfinite(duration) or duration < 0):
             raise ValueError("Nieprawidłowy czas wykonania z Postmana.")
-        results[int(tc)] = (outcome, http, passed, total, duration)
+        checks = record.get("checks", [])
+        if not isinstance(checks, list) or len(checks) > total or not all(
+            isinstance(check, dict) and isinstance(check.get("endpoint"), str)
+            and re.fullmatch(r"[a-z0-9-]{1,80}", check["endpoint"])
+            and isinstance(check.get("name"), str) and 0 < len(check["name"]) <= 200
+            and check["name"].isprintable() and type(check.get("passed")) is bool
+            for check in checks
+        ):
+            raise ValueError("Nieprawidłowy opis asercji z Postmana.")
+        results[int(tc)] = (outcome, http, passed, total, duration, checks)
     return results
 
 
-def build_comment(run_id, tc, execution_id, case_id, outcome, http, passed, total, duration):
+def build_comment(run_id, tc, execution_id, case_id, outcome, http, passed, total, duration, checks=()):
     lines = [
         "[RAV / Postman SD]",
         f"Test Run ID: {run_id}",
@@ -78,13 +91,17 @@ def build_comment(run_id, tc, execution_id, case_id, outcome, http, passed, tota
     ]
     if outcome == "FAIL":
         step = "Odpowiedź HTTP" if http != 200 else "Asercje odpowiedzi"
-        lines += [f"Nieudany krok: {step}", "Diagnostyka:"]
+        lines.append(f"Nieudany krok: {step}")
     lines.append(f"HTTP {http}, asercje {passed}/{total}.")
     if duration is not None:
         lines.append(f"Czas wykonania: {duration:.1f} s")
+    if checks:
+        lines += ["Sprawdzenia wykonane przez Newman"]
+        lines.extend(f'- {"PASS" if check["passed"] else "FAIL"} | GET /api.php/api/sd/{check["endpoint"]} | {check["name"]}'
+                     for check in checks)
     if outcome == "PASS":
         lines.append("Test zakończony pomyślnie.")
-    else:
+    elif not any(not check["passed"] for check in checks):
         lines.append("Przyczyna: nieustalona automatycznie.")
     return "\n".join(lines)
 
@@ -118,7 +135,7 @@ def run(rpc, run_id, publish, host):
             print(f"TC-{tc}: zablokowany — sprawdź konfigurację, połączenie i dostęp API.")
             exit_code = max(exit_code, 2)
             continue
-        outcome, http, passed, total, duration = result
+        outcome, http, passed, total, duration, checks = result
         print(f"TC-{tc}: {outcome}, HTTP {http}, asercje {passed}/{total}.")
         if outcome == "FAIL":
             exit_code = max(exit_code, 1)
@@ -135,7 +152,8 @@ def run(rpc, run_id, publish, host):
         try:
             rpc.TestExecution.update(execution_id, {"status": PASSED if outcome == "PASS" else FAILED})
             rpc.TestExecution.add_comment(
-                execution_id, build_comment(run_id, tc, execution_id, case_id, outcome, http, passed, total, duration),
+                execution_id, build_comment(run_id, tc, execution_id, case_id, outcome, http, passed, total, duration,
+                                            checks),
             )
         except Exception:
             print(f"TC-{tc}: błąd zapisu wyniku. Sprawdź TE-{execution_id} przed ponowieniem.")

@@ -333,3 +333,33 @@ def prepare_person_cases(path, modes):
                 f"SD_PERSON_CASE_{label}_TITLE": sample["SD_CASE_TITLE"],
             })
     return variables
+
+
+def prepare_statements(path, modes):
+    config = read_config(path, False)
+    sample_path = path.with_name(path.stem + "-statements.json")
+    if not sample_path.is_file():
+        raise ValueError(f"Brak zweryfikowanej próbki oświadczeń ({sample_path.name}).")
+    sample = json.loads(sample_path.read_text(encoding="utf-8"))
+    keys = {"from", "to"}
+    if modes & {"statement", "statement-types"}:
+        keys.update(("consent_pesel", "consent_date", "consent_document"))
+    if "statement-types" in modes:
+        keys.update(("withdrawal_pesel", "withdrawal_date"))
+    if "statement-empty" in modes:
+        keys.add("absent_pesel")
+    if not nonempty_fields(sample, *keys):
+        raise ValueError("Próbka oświadczeń nie zawiera danych wymaganych przez wybrane przypadki.")
+    if any(not str(sample[key]).isdigit() or len(str(sample[key])) != 11
+           for key in keys if key.endswith("_pesel")):
+        raise ValueError("Próbka oświadczeń zawiera niepoprawny identyfikator testowy.")
+    if len({str(sample[key]) for key in keys if key.endswith("_pesel")}) != sum(
+        key.endswith("_pesel") for key in keys
+    ):
+        raise ValueError("Przypadki oświadczeń wymagają odrębnych osób testowych.")
+    return {
+        "NODE_EXTRA_CA_CERTS": config["ca_cert"],
+        "SD_TOKEN": config["token"],
+        "SD_STATION": config["station"],
+        **{f"SD_STATEMENT_{key.upper()}": str(sample[key]) for key in keys},
+    }

@@ -38,6 +38,14 @@ const fixture = {
   sd_person_case_b_id: '32',
   sd_person_case_b_title: 'Sprawa osoby B',
   sd_person_case_empty_pesel: 'synthetic-absent',
+  sd_statement_from: '2026-01-01',
+  sd_statement_to: '2026-01-31 23:59:59',
+  sd_statement_consent_pesel: 'synthetic-consent',
+  sd_statement_consent_date: '2026-01-02',
+  sd_statement_consent_document: '81',
+  sd_statement_withdrawal_pesel: 'synthetic-withdrawal',
+  sd_statement_withdrawal_date: '2026-01-03',
+  sd_statement_absent_pesel: 'synthetic-no-statement',
 };
 const document = { dokument_id: 73, dokument_tytul: fixture.sd_document_title, symbol: fixture.sd_document_symbol };
 const attachment = { file_id: 91, file_name: fixture.sd_attachment_name };
@@ -53,6 +61,20 @@ const personCases = {
   [fixture.sd_person_case_a_pesel]: [[caseA], [caseB]],
   [fixture.sd_person_case_b_pesel]: [[caseB], [caseA]],
   [fixture.sd_person_case_empty_pesel]: ['', [caseA]],
+};
+const statements = {
+  pesel: {
+    [fixture.sd_statement_consent_pesel]: { typ: 'zgoda', data: fixture.sd_statement_consent_date, dokument_id: 81 },
+    [fixture.sd_statement_withdrawal_pesel]: { typ: 'rezygnacja', data: fixture.sd_statement_withdrawal_date },
+  },
+  regon: [],
+};
+const wrongStatements = {
+  pesel: { ...statements.pesel,
+    [fixture.sd_statement_consent_pesel]: { typ: 'rezygnacja' },
+    [fixture.sd_statement_absent_pesel]: { typ: 'zgoda' },
+  },
+  regon: [],
 };
 const responses = {
   'lista-spraw': [[{ sprawa_id: 42, symbol: fixture.sd_case_symbol, sprawa_tytul: fixture.sd_case_title }], []],
@@ -71,6 +93,7 @@ const responses = {
   'wez-interesanta': [[person], [{ ...person, interesant_typ: 'firma' }]],
   'lista-wszystkich-podteczek': [[folder], [{ ...folder, sprawa_id: 25 }]],
   'lista-podteczek': [[folder], [{ ...folder, symbol: 'FN.015.2.2025' }]],
+  'get-oswiadczenia': [statements, wrongStatements],
 };
 const modes = ['ok', 'mismatch', 'business-error'];
 let mode;
