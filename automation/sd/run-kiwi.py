@@ -36,6 +36,7 @@ CASES = {
     4882: ("case-transfer-invalid", "API-SD-PRZEKAZANIE-002"),
     4883: ("finance-description", "API-SD-FINANSE-001"),
     4884: ("finance-paid", "API-SD-FINANSE-002"),
+    4885: ("delivery-confirmation", "API-SD-POTWIERDZENIE-001"),
 }
 FINANCE_CASES = {4883, 4884}
 

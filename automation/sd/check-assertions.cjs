@@ -46,6 +46,10 @@ const fixture = {
   sd_statement_withdrawal_pesel: 'synthetic-withdrawal',
   sd_statement_withdrawal_date: '2026-01-03',
   sd_statement_absent_pesel: 'synthetic-no-statement',
+  sd_delivery_document_id: '83',
+  sd_delivery_shipment_id: '102',
+  sd_delivery_rkw: 'Rkw.7.2026',
+  sd_delivery_confirmed_at: '2026-03-04 10:30:00',
 };
 const document = { dokument_id: 73, dokument_tytul: fixture.sd_document_title, symbol: fixture.sd_document_symbol };
 const attachment = { file_id: 91, file_name: fixture.sd_attachment_name };
@@ -76,6 +80,11 @@ const wrongStatements = {
   },
   regon: [],
 };
+const delivery = {
+  id: 83, kod_przesylki: '102', numer_rkw: fixture.sd_delivery_rkw,
+  data_potwierdzenia: fixture.sd_delivery_confirmed_at,
+  zwrotka_niedostarczona_data: '', zwrotka_niedostarczona_przyczyna_zwrotu: '',
+};
 const responses = {
   'lista-spraw': [[{ sprawa_id: 42, symbol: fixture.sd_case_symbol, sprawa_tytul: fixture.sd_case_title }], []],
   'szczegoly-sprawy': [
@@ -94,6 +103,10 @@ const responses = {
   'lista-wszystkich-podteczek': [[folder], [{ ...folder, sprawa_id: 25 }]],
   'lista-podteczek': [[folder], [{ ...folder, symbol: 'FN.015.2.2025' }]],
   'get-oswiadczenia': [statements, wrongStatements],
+  'potwierdzenia-dostarczenia': [
+    [delivery, { ...delivery, kod_przesylki: '103' }],
+    [{ ...delivery, data_potwierdzenia: '2026-03-05 10:30:00' }],
+  ],
 };
 const modes = ['ok', 'mismatch', 'business-error'];
 let mode;

@@ -9,7 +9,7 @@ import sys
 import time
 
 from sd_fixture import (
-    DEFAULT_CONFIG, ORIGIN, prepare, prepare_folders, prepare_person_cases, prepare_statements, seed,
+    DEFAULT_CONFIG, ORIGIN, prepare, prepare_delivery, prepare_folders, prepare_person_cases, prepare_statements, seed,
     verify_case_import, verify_case_transfer, verify_finance,
 )
 
@@ -40,6 +40,7 @@ CASES = {
     4882: ("case-transfer-invalid", "API-SD-PRZEKAZANIE-002"),
     4883: ("finance-description", "API-SD-FINANSE-001"),
     4884: ("finance-paid", "API-SD-FINANSE-002"),
+    4885: ("delivery-confirmation", "API-SD-POTWIERDZENIE-001"),
 }
 DOCUMENT_SUITE = {"list", "details", "documents", "document", "attachments", "attachment"}
 PERSON_MODES = {"people", "person"}
@@ -97,7 +98,8 @@ def main():
     if finance_modes and (not args.finance_document_id or args.finance_document_id < 1
                           or not args.finance_document_title):
         parser.error("Próba finansowa wymaga ID i tytułu faktury utworzonej w bieżącym przebiegu.")
-    document_modes = modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES - IMPORT_MODES - TRANSFER_MODES - FINANCE_MODES
+    delivery_modes = modes & {"delivery-confirmation"}
+    document_modes = modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES - IMPORT_MODES - TRANSFER_MODES - FINANCE_MODES - delivery_modes
     include_person = bool(document_modes & PERSON_MODES)
     seed_fixture = include_person or DOCUMENT_SUITE <= document_modes
     try:
@@ -106,6 +108,8 @@ def main():
             fixture.update(prepare_person_cases(args.config, person_case_modes))
         if statement_modes:
             fixture.update(prepare_statements(args.config, statement_modes))
+        if delivery_modes:
+            fixture.update(prepare_delivery(args.config))
         if document_modes:
             fixture.update(seed(args.config, include_person=include_person) if seed_fixture
                            else prepare(args.config, document_modes))

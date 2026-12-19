@@ -1311,6 +1311,80 @@
           }
         }
       ]
+    },
+    {
+      "name": "API-SD-POTWIERDZENIE-001 – potwierdzenie doreczenia znanej przesylki",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/potwierdzenia-dostarczenia?dokumenty[0]={{sd_delivery_document_id}}&shipments=1",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "potwierdzenia-dostarczenia"
+          ],
+          "query": [
+            {
+              "key": "dokumenty[0]",
+              "value": "{{sd_delivery_document_id}}"
+            },
+            {
+              "key": "shipments",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Potwierdzenia dostarczenia odpowiadają HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Kod biznesowy 200 oraz tablica przesyłek w data', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload.data).to.be.an('array');",
+              "});",
+              "if (payload?.code === 200 && Array.isArray(payload.data)) {",
+              "  pm.test('Jedna przesyłka ze zgodnym dokumentem, kodem, RKW i datą doręczenia', () => {",
+              "    const rows = payload.data.filter(row => String(row.id) === pm.environment.get('sd_delivery_document_id')",
+              "      && String(row.kod_przesylki) === pm.environment.get('sd_delivery_shipment_id'));",
+              "    pm.expect(rows).to.have.lengthOf(1);",
+              "    pm.expect(rows[0].numer_rkw).to.equal(pm.environment.get('sd_delivery_rkw'));",
+              "    pm.expect(rows[0].data_potwierdzenia).to.equal(pm.environment.get('sd_delivery_confirmed_at'));",
+              "    pm.expect(rows[0].zwrotka_niedostarczona_data).to.equal('');",
+              "    pm.expect(rows[0].zwrotka_niedostarczona_przyczyna_zwrotu).to.equal('');",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd biznesowy lub niepoprawne dane', () => {",
+              "    pm.expect(payload?.code !== 200 || !Array.isArray(payload?.data)).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
