@@ -1,0 +1,210 @@
+"""Create and read back a bounded set of synthetic cases and documents."""
+import base64
+import os
+from pathlib import Path
+from datetime import datetime, timedelta
+import json
+import re
+import sys
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+
+FLAGS = dict(czy_szczegoly_interesantow="false", czy_tresc_zalacznikow="false")
+
+
+def split(text):
+    values = [s.strip() for s in text.split(",")]
+    if not all(values) or len(values) != len(set(values)):
+        raise ValueError("Usuń puste lub powtórzone pozycje.")
+    return values
+
+
+def plan(cases, incoming, outgoing, years, classes, kinds, now):
+    if not 1 <= cases <= 1000 or min(incoming, outgoing) < 0 or incoming + outgoing > 5000:
+        raise ValueError("Podaj 1–1000 spraw i 0–5000 dokumentów łącznie.")
+    years = split(years) if years else [str(now.year)]
+    kinds = split(kinds)
+    classes = split(classes)
+    if any(not re.fullmatch(r"[0-9]{4}", y) or not 1900 <= int(y) <= now.year for y in years):
+        raise ValueError("Podaj lata od 1900 do bieżącego roku.")
+    if any(not re.fullmatch(r"[a-z0-9_-]{1,64}", k) for k in kinds):
+        raise ValueError("Podaj identyfikatory rodzajów ze słownika eZD.")
+    if any(not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", code) for code in classes):
+        raise ValueError("Niepoprawny symbol JRWA.")
+    if max(len(years), len(classes)) > cases or (incoming + outgoing and len(kinds) > incoming + outgoing):
+        raise ValueError("Za mało spraw lub dokumentów dla wszystkich podanych lat, klas lub rodzajów.")
+    result = []
+    # Rotate classes between full cycles, including when both lists have equal length.
+    from math import lcm
+    cycle = lcm(len(years), len(classes))
+    for i in range(cases):
+        year = int(years[i % len(years)])
+        day = now.date() if year == now.year else datetime(year, 6, 15).date()
+        code = classes[(i + i // cycle) % len(classes)]
+        result.append((day, code, []))
+    for i in range(incoming + outgoing):
+        result[i % cases][2].append(("DKP" if i < incoming else "OUT", kinds[i % len(kinds)]))
+    return result
+
+
+def require(row, **expected):
+    missing = [key for key, value in expected.items()
+               if not isinstance(row, dict) or str(row.get(key)) != str(value)]
+    if missing:
+        raise ValueError("Niezgodny odczyt pól: " + ", ".join(missing))
+
+
+def identity(row, key, seen):
+    value = str(row.get(key, ""))
+    if not re.fullmatch("[1-9][0-9]*", value) or value in seen or not row.get("symbol"):
+        raise ValueError("Brak znaku lub nieprawidłowe albo powtórzone ID.")
+    seen.add(value)
+    return value
+
+
+def emit(**event):
+    print(json.dumps(event, ensure_ascii=False), flush=True)
+
+
+def make_pdf(document_id):
+    """Minimal single-page PDF, unique to this synthetic document."""
+    text = f"BT /F1 14 Tf 50 750 Td (eZD - dokument testowy {document_id}) Tj ET\n"
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R "
+        "/Resources << /Font << /F1 5 0 R >> >> >>",
+        f"<< /Length {len(text)} >>\nstream\n{text}endstream",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    content = "%PDF-1.4\n"
+    offsets = ["0000000000 65535 f \n"]
+    for index, obj in enumerate(objects, 1):
+        offsets.append(f"{len(content):010} 00000 n \n")
+        content += f"{index} 0 obj\n{obj}\nendobj\n"
+    start = len(content)
+    content += f"xref\n0 {len(offsets)}\n" + "".join(offsets)
+    content += f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n"
+    return content.encode("ascii")
+
+
+def add_pdf(post, get, did):
+    content = base64.b64encode(make_pdf(did)).decode("ascii")
+    name = f"test-{did}.pdf"
+    saved = post("sd", "dodaj-zalacznik-do-dokumentu", dokument_id=did, file_name=name,
+                 file_mime="application/pdf", file_content=content)
+    require(saved, dokument_id=did)
+    fid = str(saved.get("file_id"))
+    if not fid.isdecimal() or int(fid) <= 0:
+        raise ValueError(f"Dokument {did}: brak ID załącznika.")
+    received = get("wez-zalacznik", zalacznik_id=fid)
+    require(received, file_content=content, file_name=name, file_mime="application/pdf", file_id=fid)
+    return fid
+
+
+def populate(config, rows, batch, apply, pdf):
+    from sd_fixture import ORIGIN, REQUESTS, client, writer
+    get = client(config)
+    post = writer(config)
+    cases, docs = set(), set()
+    prefix = f"ZASILANIE {batch}"
+    emit(instance=ORIGIN, batch=batch, apply=apply, pdf=pdf, cases=len(rows),
+         documents=sum(len(items) for _, _, items in rows))
+    for i, (day, code, items) in enumerate(rows, 1):
+        REQUESTS.clear()
+        if not apply:
+            emit(case=i, jrwa=code, date=day.isoformat(), documents=items)
+            continue
+        title = f"{prefix} {day.year} S{i:04}"
+        deadline = (day + timedelta(days=14)).isoformat() + " 12:00:00"
+        case = post("sd", "nowa-sprawa", tytul_sprawy=title, symbol_jrwa=code,
+                    rok=day.year, termin_sprawy=deadline)
+        cid = identity(case, "id", cases)
+        emit(created="case", id=cid, symbol=case["symbol"], title=title)
+        details = get("szczegoly-sprawy", sprawa_id=cid, czy_lista_dokumentow="false", **FLAGS)
+        require(details, sprawa_id=cid, symbol=case["symbol"], rok=day.year,
+                jrwa_symbol=code, stanowisko_id=config["station"], tytul_sprawy=title)
+        expected = {}
+        for j, (direction, kind) in enumerate(items, 1):
+            name = f"{title} D{j:04} {direction} {kind}"
+            fields = dict(dokument_tytul=name, typ_dokumentu=kind)
+            if direction == "DKP":
+                doc = post("geoinfo", "dodaj-dokument-przychodzacy", **fields,
+                           data_wplywu=day.isoformat(), data_widniejaca_na_pismie=day.isoformat())
+            else:
+                doc = post("sd", "nowy-dokument-w-sprawie", sprawa_id=cid, **fields)
+                doc["symbol"] = doc.get("symbol_dokumentu")
+            did = identity(doc, "dokument_id", docs)
+            emit(created=direction, id=did, symbol=doc["symbol"], title=name, case_id=cid)
+            if direction == "DKP":
+                post("geoinfo", "dodaj-zarejestrowany-dokument-w-sprawie", returns_data=False,
+                     sprawa_id=cid, dokument_id=did)
+            else:
+                require(doc, sprawa_id=cid)
+            fid = add_pdf(post, get, did) if pdf else ""
+            expected[did] = (name, kind, doc["symbol"], direction, fid)
+        saved = get("lista-dokumentow-w-sprawie", sprawa_id=cid, **FLAGS)
+        if not isinstance(saved, list) or len(saved) != len(expected) or {
+            str(d.get("dokument_id")) for d in saved
+        } != set(expected):
+            raise ValueError(f"Sprawa {cid}: niezgodna liczba lub ID dokumentów.")
+        for d in saved:
+            did = str(d["dokument_id"])
+            name, kind, symbol, direction, fid = expected[did]
+            require(d, dokument_rodzaj=kind, dokument_tytul=name)
+            if direction == "DKP":
+                require(d, symbol=symbol)
+                for field in ("data_wplywu", "dokument_data_na_dokumencie"):
+                    if str(d.get(field))[:10] != day.isoformat():
+                        raise ValueError(f"Dokument {did}: {field} oczekiwano {day}, odczytano {str(d.get(field))[:10]}.")
+            emit(verified_document=did, pdf_id=fid, direction=direction, kind=kind, registered=d.get("data_rejestracji"),
+                 received=d.get("data_wplywu"), document_date=d.get("dokument_data_na_dokumencie"))
+        emit(verified=case["symbol"], year=day.year, opened=details.get("data_zalozenia"), case_id=cid, documents=len(saved))
+    emit(result="OK" if apply else "PREVIEW", cases=len(cases), documents=len(docs))
+
+
+def configuration(settings, profile, read_config):
+    token = settings.get("TOKEN", "")
+    if token:
+        cfg = {"token": token, "ca_cert": None}
+        if (Path.home() / "rootCA.crt").is_file():
+            cfg["ca_cert"] = str(Path.home() / "rootCA.crt")
+        if profile.is_file():
+            ca = Path(json.loads(profile.read_text(encoding="utf-8"))["ca_cert"]).expanduser()
+            cfg["ca_cert"] = str(ca if ca.is_absolute() else profile.parent / ca)
+    else:
+        cfg = read_config(profile, False)
+    if not cfg["token"].isascii() or not cfg["token"].isprintable() or " " in cfg["token"]:
+        raise ValueError("Niepoprawny format tokenu użytkownika.")
+    for field, key in (("STATION", "station"), ("JRWA", "jrwa")):
+        value = settings[field].strip() or cfg.get(key, "")
+        if not value or (key == "station" and not re.fullmatch(r"[\w.-]{1,128}", value)):
+            raise ValueError(f"Uzupełnij poprawne {field}.")
+        cfg[key] = value
+    return cfg
+
+
+def main(settings):
+    instance = settings["EZD_INSTANCE"].strip().removesuffix(".dev.ezd")
+    os.environ["SD_INSTANCE"] = instance
+    from sd_fixture import DEFAULT_CONFIG, client, read_config
+
+    if settings["APPLY"] not in ("true", "false"):
+        raise ValueError("Nieprawidłowy tryb zapisu.")
+    cfg = configuration(settings, DEFAULT_CONFIG, read_config)
+    schedule = plan(int(settings["CASES"]), int(settings["DKP"]), int(settings["OUTGOING"]),
+                    settings["YEARS"].strip(), cfg["jrwa"], settings["TYPES"], datetime.now(ZoneInfo("Europe/Warsaw")))
+    emit(station=cfg["station"], source="Jenkins" if settings.get("TOKEN") else "Postman")
+    get = client(cfg)
+    for code in split(cfg["jrwa"]):
+        if not isinstance(get("lista-spraw", jrwa=code, symbol_sprawy="ZASILANIE-" + uuid4().hex), list):
+            raise ValueError("Nie udało się potwierdzić dostępu do listy spraw.")
+    populate(cfg, schedule, uuid4().hex[:12], settings["APPLY"] == "true", settings.get("PDF") == "true")
+
+
+if __name__ == "__main__":
+    try:
+        main(json.load(sys.stdin))
+    except (OSError, ValueError, KeyError) as error:
+        print(f"STOP: {error}. Przed ponowieniem sprawdź zapisane ID w raporcie.", file=sys.stderr)
+        sys.exit(2)

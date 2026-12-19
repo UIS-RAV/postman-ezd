@@ -1,0 +1,94 @@
+def executeSeed() {
+  sh '''#!/bin/bash
+set +x
+set -euo pipefail
+python3 - <<'PY' | ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 'ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes postman-api "python3 -B -u ~/postman/api-tests/current/seed_data.py"' | tee "seed-$BUILD_NUMBER.jsonl"
+import json, os
+payload = {key: os.environ.get(key, "") for key in ("EZD_INSTANCE","CASES","DKP","OUTGOING","YEARS","JRWA","STATION","TYPES","PDF","APPLY")}
+payload["TOKEN"] = os.environ.get("BOUND_TOKEN") or os.environ.get("USER_TOKEN", "")
+print(json.dumps(payload))
+PY
+'''
+}
+
+pipeline {
+  agent any
+  options { disableConcurrentBuilds(); skipDefaultCheckout() }
+  parameters {
+    string(name: 'EZD_INSTANCE', defaultValue: 'olcom2', trim: true, description: 'Instancja np. olcom2 lub olcom2.dev.ezd.')
+    string(name: 'STATION', defaultValue: '', trim: true, description: 'ID stanowiska użytkownika API. Puste pobiera z profilu Postmana.')
+    string(name: 'JRWA', defaultValue: '', trim: true, description: 'Symbole JRWA po przecinku, np. 3125,5344. Puste pobiera z profilu.')
+    string(name: 'YEARS', defaultValue: '', trim: true, description: 'Lata spraw po przecinku, np. 2024,2025,2026. Puste oznacza bieżący rok.')
+    string(name: 'CASES', defaultValue: '1', trim: true, description: 'Liczba spraw łącznie (1–1000).')
+    string(name: 'DKP', defaultValue: '1', trim: true, description: 'Liczba pism do zarejestrowania w DKP i dodania do spraw, łącznie.')
+    string(name: 'OUTGOING', defaultValue: '1', trim: true, description: 'Liczba pism wychodzących w sprawach, bez wysyłki i rejestracji DKW. Razem z DKP maks. 5000.')
+    string(name: 'TYPES', defaultValue: 'pismo', trim: true, description: 'Rodzaje dokumentów ze słownika, po przecinku, np. pismo,wniosek.')
+    string(name: 'TOKEN_ID', defaultValue: '', trim: true, description: 'Opcjonalne ID poświadczenia Secret text w Jenkinsie, np. ezd-api-olcom2-user1.')
+    password(name: 'USER_TOKEN', defaultValue: '', description: 'Token użytkownika zamiast TOKEN_ID. Oba puste używają profilu Postmana. Dla własnego tokenu uzupełnij STATION i JRWA.')
+    booleanParam(name: 'PDF', defaultValue: false, description: 'Dodaj do każdego dokumentu testowy PDF i sprawdź pobraną treść.')
+    booleanParam(name: 'APPLY', defaultValue: false, description: 'Zapisz w eZD. Domyślnie tylko odczyt i podgląd planu. Każdy zapis tworzy nową partię.')
+  }
+  stages {
+    stage('Konfiguracja') {
+      steps {
+        script {
+          def instance = params.EZD_INSTANCE.replaceFirst(/[.]dev[.]ezd$/, '')
+          if (!(instance ==~ /[a-z0-9][a-z0-9-]{0,62}/)) { error('Niepoprawna instancja.') }
+          if (params.TOKEN_ID && (!params.TOKEN_ID.startsWith("ezd-api-${instance}-") || !(params.TOKEN_ID ==~ /[a-zA-Z0-9_-]+/))) {
+            error('Poświadczenie musi mieć prefiks ezd-api-<instancja>-.')
+          }
+          if (params.TOKEN_ID && env.USER_TOKEN) { error('Wybierz tylko jedno źródło tokenu.') }
+          currentBuild.description = "${instance} | " + (params.APPLY ? 'Zapis' : 'Podgląd')
+        }
+      }
+    }
+    stage('Plan lub zapis i odczyt kontrolny') {
+      steps {
+        script {
+          if (params.TOKEN_ID) {
+            withCredentials([string(credentialsId: params.TOKEN_ID, variable: 'BOUND_TOKEN')]) {
+              executeSeed()
+            }
+          } else {
+            executeSeed()
+          }
+        }
+      }
+    }
+  }
+  post {
+    always {
+      archiveArtifacts artifacts: "seed-${env.BUILD_NUMBER}.jsonl", allowEmptyArchive: true
+      sh '''
+python3 - <<'PY'
+import os, csv, json, pathlib
+base = "seed-" + os.environ["BUILD_NUMBER"]
+source = pathlib.Path(base+".jsonl")
+if not source.is_file():
+    raise SystemExit(0)
+cases, docs = {}, {}
+with source.open() as stream:
+    for line in stream:
+        row = json.loads(line)
+        if row.get("created") == "case":
+            cases[row["id"]] = row
+        elif "created" in row:
+            docs[row["id"]] = row
+        elif "verified_document" in row:
+            docs[row["verified_document"]].update(row)
+        elif "verified" in row:
+            cases[row["case_id"]].update(row)
+if cases:
+    with open(base+".csv","w",encoding="utf-8-sig",newline="") as out:
+        writer = csv.writer(out,delimiter=";")
+        writer.writerow(["Sprawa","ID sprawy","Rok","Założono","Kierunek","Znak dokumentu","ID dokumentu","Rodzaj","Rejestracja","Wpływ","Data pisma","ID PDF","Kontrola sprawy"])
+        for c in cases.values():
+            for d in [x for x in docs.values() if x["case_id"] == c["id"]] or [{}]:
+                fields = [c["symbol"],c["id"],c.get("year"),c.get("opened"),d.get("created"),d.get("symbol"),d.get("id"),d.get("kind"),d.get("registered"),d.get("received"),d.get("document_date"),d.get("pdf_id"),"OK" if "verified" in c else "BRAK"]
+                writer.writerow(["'"+v if isinstance(v,str) and v.startswith(("=","+","-","@")) else v for v in fields])
+PY
+'''
+      archiveArtifacts artifacts: "seed-${env.BUILD_NUMBER}.csv", allowEmptyArchive: true
+    }
+  }
+}
