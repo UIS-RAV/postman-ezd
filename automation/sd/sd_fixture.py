@@ -208,12 +208,17 @@ def prepare_folders(path, modes):
     }
 
 
-def seed(path, *, include_person=False, person_pesel=None):
-    config = read_config(path, True)
+def read_pdf(path, config):
     fixture = Path(config["attachment_fixture"]).expanduser()
     pdf = (fixture if fixture.is_absolute() else path.parent / fixture).read_bytes()
     if not pdf.startswith(b"%PDF-") or hashlib.sha256(pdf).hexdigest() != config["attachment_sha256"]:
         raise ValueError("Przygotowanie danych: nieprawidłowy lub zmieniony PDF.")
+    return pdf
+
+
+def seed(path, *, include_person=False, person_pesel=None):
+    config = read_config(path, True)
+    pdf = read_pdf(path, config)
     opener = build_opener(NoRedirect(), HTTPSHandler(context=ssl.create_default_context(cafile=config["ca_cert"])))
 
     def post(service, endpoint, *, returns_data=True, **fields):
@@ -497,8 +502,7 @@ def verify_case_create(path):
     return ("PASS" if passed == len(checks) == 3 else "FAIL", http, passed, len(checks), checks)
 
 
-def verify_document_create(path):
-    config = read_config(path, False)
+def create_document_in_new_case(config):
     case_title = f'{config["case_title_prefix"]} - sprawa dokumentu {uuid4().hex[:12]}'
     now = datetime.now(ZoneInfo("Europe/Warsaw"))
     deadline = (now + timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S")
@@ -516,7 +520,13 @@ def verify_document_create(path):
         "stanowisko_id": config["station"], "sprawa_id": case_id,
         "dokument_tytul": title, "typ_dokumentu": "pismo",
     })
-    document = body.get("data")
+    return case_id, case_symbol, title, http, body.get("code"), body.get("data")
+
+
+def verify_document_create(path):
+    config = read_config(path, False)
+    case_id, case_symbol, title, http, code, document = create_document_in_new_case(config)
+    endpoint = "nowy-dokument-w-sprawie"
     checks = []
 
     def check(method, api, name, passed):
@@ -525,7 +535,7 @@ def verify_document_create(path):
 
     doc_id = str(document.get("dokument_id", "")) if isinstance(document, dict) else ""
     if check("POST", endpoint, "HTTP i kod 200, nadane ID i symbol dokumentu oraz zgodne ID sprawy",
-             http == 200 and body.get("code") == 200 and doc_id.isdecimal() and int(doc_id) > 0
+             http == 200 and code == 200 and doc_id.isdecimal() and int(doc_id) > 0
              and nonempty_fields(document, "symbol_dokumentu") and str(document.get("sprawa_id")) == case_id):
         print(f'Utworzony dokument: {document["symbol_dokumentu"]}, ID {doc_id}', file=sys.stderr)
         get = client(config)
@@ -541,6 +551,57 @@ def verify_document_create(path):
               isinstance(links, list) and len(links) == 1 and isinstance(links[0], dict)
               and str(links[0].get("sprawa_id")) == case_id and links[0].get("symbol") == case_symbol
               and str(details.get("dokument_id")) == doc_id and details.get("dokument_tytul") == title)
+    passed = sum(item["passed"] for item in checks)
+    return ("PASS" if passed == len(checks) == 3 else "FAIL", http, passed, len(checks), checks)
+
+
+def verify_pdf_upload(path):
+    config = read_config(path, True)
+    pdf = read_pdf(path, config)
+    if config["attachment_mime"] != "application/pdf":
+        raise ValueError("Próba PDF wymaga typu application/pdf.")
+    case_id, _, _, http, code, document = create_document_in_new_case(config)
+    if (http != 200 or code != 200 or not nonempty_fields(document, "dokument_id", "symbol_dokumentu")
+            or str(document.get("sprawa_id")) != case_id or not str(document["dokument_id"]).isdecimal()
+            or int(document["dokument_id"]) <= 0):
+        raise ValueError("nowy-dokument-w-sprawie: brak potwierdzenia zapisu pisma we własnej sprawie.")
+    doc_id = str(document["dokument_id"])
+    print(f'Pismo kontrolne: {document["symbol_dokumentu"]}, ID {doc_id}', file=sys.stderr)
+    name = config["attachment_name"]
+    endpoint = "dodaj-zalacznik-do-dokumentu"
+    http, body = post_form(config, endpoint, {
+        "stanowisko_id": config["station"], "dokument_id": doc_id,
+        "file_name": name, "file_mime": config["attachment_mime"],
+        "file_content": base64.b64encode(pdf).decode("ascii"),
+    })
+    saved = body.get("data")
+    file_id = str(saved.get("file_id", "")) if isinstance(saved, dict) else ""
+    checks = []
+
+    def check(method, api, label, passed):
+        checks.append({"method": method, "endpoint": api, "name": label, "passed": passed})
+        return passed
+
+    if check("POST", endpoint, "HTTP i kod 200, dodatnie ID pliku i zgodne ID pisma",
+             http == 200 and body.get("code") == 200 and file_id.isdecimal() and int(file_id) > 0
+             and str(saved.get("dokument_id")) == doc_id):
+        print(f"PDF kontrolny: ID {file_id}, rozmiar {len(pdf)} B", file=sys.stderr)
+        get = client(config)
+        rows = get("lista-zalacznikow-w-dokumencie", dokument_id=doc_id)
+        matches = [row for row in rows if isinstance(row, dict) and str(row.get("file_id")) == file_id] \
+            if isinstance(rows, list) else []
+        check("GET", "lista-zalacznikow-w-dokumencie", "Jeden wpis z nadanym ID i nazwą PDF na liście pisma",
+              len(matches) == 1 and matches[0].get("file_name") == name)
+        received = get("wez-zalacznik", zalacznik_id=file_id)
+        content = received.get("file_content") if isinstance(received, dict) else None
+        try:
+            decoded = base64.b64decode(content, validate=True) if isinstance(content, str) else None
+        except ValueError:
+            decoded = None
+        check("GET", "wez-zalacznik", "Zgodne ID, nazwa, MIME, rozmiar i wszystkie bajty oryginalnego PDF",
+              decoded == pdf and str(received.get("file_id")) == file_id and received.get("file_name") == name
+              and received.get("file_mime") == config["attachment_mime"]
+              and str(received.get("file_size")) == str(len(pdf)))
     passed = sum(item["passed"] for item in checks)
     return ("PASS" if passed == len(checks) == 3 else "FAIL", http, passed, len(checks), checks)
 
