@@ -21,9 +21,25 @@ const fixture = {
   sd_attachment_name: 'fixture.txt',
   sd_attachment_mime: 'text/plain',
   sd_attachment_sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+  sd_person_id: '19',
+  sd_person_first_name: 'Testowy',
+  sd_person_last_name: 'Automat',
+  sd_person_name: 'Testowy Automat',
+  sd_folder_id: '24',
+  sd_folder_symbol: 'FN.012.2.2026',
+  sd_folder_title: 'Podteczka kontrolna',
+  sd_folder_year: '2026',
+  sd_folder_expected: JSON.stringify([['24', 'FN.012.2.2026']]),
+  sd_folder_missing: 'AUTO-SD-absent',
 };
 const document = { dokument_id: 73, dokument_tytul: fixture.sd_document_title, symbol: fixture.sd_document_symbol };
 const attachment = { file_id: 91, file_name: fixture.sd_attachment_name };
+const person = {
+  interesant_id: 19, interesant_typ: 'osoba', interesant_imie: fixture.sd_person_first_name,
+  interesant_nazwisko: fixture.sd_person_last_name, interesant_nazwa: fixture.sd_person_name,
+  interesant_pesel: null, interesant_nip: null,
+};
+const folder = { sprawa_id: 24, symbol: fixture.sd_folder_symbol, sprawa_tytul: fixture.sd_folder_title };
 const responses = {
   'lista-spraw': [[{ sprawa_id: 42, symbol: fixture.sd_case_symbol, sprawa_tytul: fixture.sd_case_title }], []],
   'szczegoly-sprawy': [
@@ -37,6 +53,10 @@ const responses = {
     { ...attachment, file_mime: 'text/plain', file_size: bytes.length, file_content: bytes.toString('base64') },
     { ...attachment, file_mime: 'text/plain', file_size: bytes.length, file_content: Buffer.alloc(bytes.length).toString('base64') },
   ],
+  'lista-interesantow-w-dokumencie': [[{ id: 19, nazwa: fixture.sd_person_name }], []],
+  'wez-interesanta': [[person], [{ ...person, interesant_typ: 'firma' }]],
+  'lista-wszystkich-podteczek': [[folder], [{ ...folder, sprawa_id: 25 }]],
+  'lista-podteczek': [[folder], [{ ...folder, symbol: 'FN.015.2.2025' }]],
 };
 const modes = ['ok', 'mismatch', 'business-error'];
 let mode;
@@ -47,7 +67,8 @@ const server = http.createServer((request, response) => {
   observed = { url, method: request.method, token: request.headers.ezdtoken };
   const endpoints = url.pathname.split('/');
   const endpoint = endpoints[endpoints.length - 1];
-  const variants = responses[endpoint];
+  const variants = endpoint === 'lista-podteczek' && url.searchParams.has('symbol_podteczki')
+    ? [[], [folder]] : responses[endpoint];
   response.setHeader('content-type', 'application/json');
   response.end(JSON.stringify({
     code: mode === 'business-error' ? 400 : 200,

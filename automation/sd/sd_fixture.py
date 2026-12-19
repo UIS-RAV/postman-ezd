@@ -163,6 +163,50 @@ def prepare(path, modes):
     return select_fixture(config, modes, client(config))
 
 
+def prepare_folders(path, modes):
+    config = read_config(path, False)
+    variables = {
+        "NODE_EXTRA_CA_CERTS": config["ca_cert"],
+        "SD_TOKEN": config["token"],
+        "SD_STATION": config["station"],
+        "SD_FOLDER_MISSING": "AUTO-SD-" + uuid4().hex,
+    }
+    if modes == {"folders-empty"}:
+        return variables
+
+    # Use the unfiltered station list as the reference for local filtering.
+    rows = client(config)("lista-podteczek")
+    if not isinstance(rows, list) or not rows or not all(
+        nonempty_fields(row, "sprawa_id", "symbol", "sprawa_tytul") for row in rows
+    ):
+        raise ValueError("Brak poprawnej listy referencyjnej podteczek stanowiska.")
+    if "folders-filter" in modes:
+        def coordinates(row):
+            parts = row["symbol"].split(".")
+            return (parts[1], parts[-1]) if len(parts) >= 4 else (None, None)
+
+        jrwa = config["jrwa"]
+        years = {year for code, year in map(coordinates, rows)
+                 if code == jrwa and year.isdigit() and len(year) == 4}
+        candidates = years & {year for code, year in map(coordinates, rows)
+                              if code is not None and code != jrwa}
+        if len(years) < 2 or not candidates:
+            raise ValueError(f"Podteczki JRWA {jrwa}: wymagane dwa lata i inna klasa w wybranym roku.")
+        year = max(candidates)
+        expected = [[str(row["sprawa_id"]), row["symbol"]] for row in rows
+                    if coordinates(row) == (jrwa, year)]
+        variables.update(SD_JRWA=jrwa, SD_FOLDER_YEAR=year, SD_FOLDER_EXPECTED=json.dumps(expected))
+        anchor = next(row for row in rows if coordinates(row) == (jrwa, year))
+    else:
+        anchor = rows[0]
+    return {
+        **variables,
+        "SD_FOLDER_ID": str(anchor["sprawa_id"]),
+        "SD_FOLDER_SYMBOL": anchor["symbol"],
+        "SD_FOLDER_TITLE": anchor["sprawa_tytul"],
+    }
+
+
 def seed(path, *, include_person=False):
     config = read_config(path, True)
     fixture = Path(config["attachment_fixture"]).expanduser()

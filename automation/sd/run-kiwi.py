@@ -17,6 +17,9 @@ CASES = {
     4867: ("attachment", "API-SD-PLIK-001"),
     4868: ("people", "API-SD-INTERESANCI-001"),
     4869: ("person", "API-SD-INTERESANT-001"),
+    4870: ("folders-all", "API-SD-PODTECZKI-001"),
+    4871: ("folders-filter", "API-SD-PODTECZKI-002"),
+    4872: ("folders-empty", "API-SD-PODTECZKI-003"),
 }
 
 

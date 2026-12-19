@@ -13,6 +13,9 @@ const cases = {
   attachment: ['API-SD-PLIK-001', ['SD_ATTACHMENT_ID', 'SD_ATTACHMENT_NAME', 'SD_ATTACHMENT_MIME', 'SD_ATTACHMENT_SHA256']],
   people: ['API-SD-INTERESANCI-001', ['SD_DOCUMENT_ID', 'SD_PERSON_ID', 'SD_PERSON_NAME']],
   person: ['API-SD-INTERESANT-001', ['SD_PERSON_ID', 'SD_PERSON_FIRST_NAME', 'SD_PERSON_LAST_NAME', 'SD_PERSON_NAME']],
+  'folders-all': ['API-SD-PODTECZKI-001', ['SD_FOLDER_ID', 'SD_FOLDER_SYMBOL', 'SD_FOLDER_TITLE']],
+  'folders-filter': ['API-SD-PODTECZKI-002', ['SD_JRWA', 'SD_FOLDER_YEAR', 'SD_FOLDER_EXPECTED']],
+  'folders-empty': ['API-SD-PODTECZKI-003', ['SD_FOLDER_MISSING']],
 };
 const command = process.argv[2] || 'list';
 const json = process.argv[3] === '--json';
