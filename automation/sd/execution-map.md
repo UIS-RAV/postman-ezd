@@ -21,7 +21,7 @@ Każdy przebieg zapisu tworzy własne dane testowe. Najpierw przygotowuje próbk
 
 | Blok | Przygotowanie | Kolejność kontroli |
 |---|---|---|
-| Podteczki | Znane stanowisko i podteczki w kontrolowanych klasach JRWA oraz latach | `lista-wszystkich-podteczek` → `lista-podteczek` z filtrami → porównanie oczekiwanych ID i próba pustego wyniku. |
+| Podteczki | Lista referencyjna stanowiska bez filtrów, skonfigurowana JRWA w dwóch latach i inna klasa w wybranym roku | TC-4870 sprawdza listę wszystkich dostępnych podteczek i pozycję kontrolną. TC-4871 porównuje dokładny zbiór ID i symboli po JRWA i roku z lokalnie filtrowaną listą referencyjną. TC-4872 oczekuje pustej listy dla unikalnego nieistniejącego symbolu. |
 | Sprawy interesanta i oświadczenia | Syntetyczni interesanci, kontrolne sprawy i oświadczenie | `lista-spraw-interesanta` i `get-oswiadczenia`, każdy odczyt z własnym zestawem oczekiwanych danych. |
 | Import i przekazanie | Osobne sprawy, kontrolowany odbiorca i aktywne stanowiska | `importuj-sprawe` → weryfikacja powiązań. Osobno `przekaz-sprawe-innemu-pracownikowi` → kontrola odbiorcy i widoczności. Zmiany stanu wykonujemy po kontrolach stanu wyjściowego. |
 | Finanse | Własny dokument finansowy o znanym stanie | Zapis opisu → odczyt i porównanie → ustawienie statusu opłacenia → weryfikacja statusu. |

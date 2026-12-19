@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-from sd_fixture import DEFAULT_CONFIG, ORIGIN, prepare, seed
+from sd_fixture import DEFAULT_CONFIG, ORIGIN, prepare, prepare_folders, seed
 
 TARGET = ORIGIN
 RUNNER = Path(__file__).with_name("run-case-read.cjs")
@@ -22,9 +22,13 @@ CASES = {
     4867: ("attachment", "API-SD-PLIK-001"),
     4868: ("people", "API-SD-INTERESANCI-001"),
     4869: ("person", "API-SD-INTERESANT-001"),
+    4870: ("folders-all", "API-SD-PODTECZKI-001"),
+    4871: ("folders-filter", "API-SD-PODTECZKI-002"),
+    4872: ("folders-empty", "API-SD-PODTECZKI-003"),
 }
 DOCUMENT_SUITE = {"list", "details", "documents", "document", "attachments", "attachment"}
 PERSON_MODES = {"people", "person"}
+FOLDER_MODES = {"folders-all", "folders-filter", "folders-empty"}
 
 
 def execute(mode, case_id, fixture=None):
@@ -63,10 +67,15 @@ def main():
     modes = set(args.modes)
     if len(args.modes) != len(modes):
         parser.error("Każdy tryb można wykonać tylko raz.")
-    include_person = bool(modes & PERSON_MODES)
-    seed_fixture = include_person or DOCUMENT_SUITE <= modes
+    folder_modes = modes & FOLDER_MODES
+    document_modes = modes - FOLDER_MODES
+    include_person = bool(document_modes & PERSON_MODES)
+    seed_fixture = include_person or DOCUMENT_SUITE <= document_modes
     try:
-        fixture = seed(args.config, include_person=include_person) if seed_fixture else prepare(args.config, modes)
+        fixture = prepare_folders(args.config, folder_modes) if folder_modes else {}
+        if document_modes:
+            fixture.update(seed(args.config, include_person=include_person) if seed_fixture
+                           else prepare(args.config, document_modes))
     except (OSError, ValueError) as error:
         print(f"Przygotowanie próbki SD: {error}", file=sys.stderr)
         return 2
@@ -76,8 +85,11 @@ def main():
               f'PDF ID {fixture["SD_ATTACHMENT_ID"]}', file=sys.stderr)
         if include_person:
             print(f'Interesant testowy ID {fixture["SD_PERSON_ID"]}', file=sys.stderr)
-    else:
+    elif document_modes:
         print("Wylosowana sprawa kontrolna: " + fixture["SD_CASE_SYMBOL"], file=sys.stderr)
+    if "folders-filter" in folder_modes:
+        print(f'Podteczki kontrolne: JRWA {fixture["SD_JRWA"]}, rok {fixture["SD_FOLDER_YEAR"]}',
+              file=sys.stderr)
     results = {}
     for tc, (mode, case_id) in CASES.items():
         if mode not in modes:

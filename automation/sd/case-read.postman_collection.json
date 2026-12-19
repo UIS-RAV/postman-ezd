@@ -608,6 +608,220 @@
           }
         }
       ]
+    },
+    {
+      "name": "API-SD-PODTECZKI-001 – lista wszystkich dostępnych podteczek",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/lista-wszystkich-podteczek",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "lista-wszystkich-podteczek"
+          ],
+          "query": []
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Odczyt podteczek odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Odpowiedź ma kod biznesowy 200 i listę rekordów', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload).to.be.an('object');",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload.data).to.be.an('array');",
+              "});",
+              "if (payload?.code === 200 && Array.isArray(payload.data)) {",
+              "  pm.test('Lista podteczek odpowiada zakresowi przypadku', () => {",
+              "    const ids = payload.data.map(row => String(row.sprawa_id));",
+              "    pm.expect(new Set(ids).size).to.equal(ids.length);",
+              "    for (const row of payload.data) {",
+              "      pm.expect(String(row.sprawa_id)).to.match(/^\\d+$/);",
+              "      pm.expect(row.symbol).to.be.a('string').and.not.empty;",
+              "      pm.expect(row.sprawa_tytul).to.be.a('string');",
+              "    }",
+              "    const anchor = payload.data.find(row => String(row.sprawa_id) === pm.environment.get('sd_folder_id'));",
+              "    pm.expect(anchor?.symbol).to.equal(pm.environment.get('sd_folder_symbol'));",
+              "    pm.expect(anchor?.sprawa_tytul).to.equal(pm.environment.get('sd_folder_title'));",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd biznesowy lub niepoprawne dane', () => {",
+              "    pm.expect(payload?.code !== 200 || !Array.isArray(payload?.data)).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-SD-PODTECZKI-002 – filtrowanie podteczek po JRWA i roku",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/lista-podteczek?stanowisko_id={{sd_station}}&jrwa={{sd_jrwa}}&rok={{sd_folder_year}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "lista-podteczek"
+          ],
+          "query": [
+            {
+              "key": "stanowisko_id",
+              "value": "{{sd_station}}"
+            },
+            {
+              "key": "jrwa",
+              "value": "{{sd_jrwa}}"
+            },
+            {
+              "key": "rok",
+              "value": "{{sd_folder_year}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Odczyt podteczek odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Odpowiedź ma kod biznesowy 200 i listę rekordów', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload).to.be.an('object');",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload.data).to.be.an('array');",
+              "});",
+              "if (payload?.code === 200 && Array.isArray(payload.data)) {",
+              "  pm.test('Lista podteczek odpowiada zakresowi przypadku', () => {",
+              "    const expected = JSON.parse(pm.environment.get('sd_folder_expected'));",
+              "    pm.expect(expected).not.to.be.empty;",
+              "    const actual = payload.data.map(row => [String(row.sprawa_id), row.symbol]);",
+              "    pm.expect(actual.sort()).to.deep.equal(expected.sort());",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd biznesowy lub niepoprawne dane', () => {",
+              "    pm.expect(payload?.code !== 200 || !Array.isArray(payload?.data)).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-SD-PODTECZKI-003 – pusta lista dla nieistniejącej podteczki",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/lista-podteczek?stanowisko_id={{sd_station}}&symbol_podteczki={{sd_folder_missing}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "lista-podteczek"
+          ],
+          "query": [
+            {
+              "key": "stanowisko_id",
+              "value": "{{sd_station}}"
+            },
+            {
+              "key": "symbol_podteczki",
+              "value": "{{sd_folder_missing}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Odczyt podteczek odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Odpowiedź ma kod biznesowy 200 i listę rekordów', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload).to.be.an('object');",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload.data).to.be.an('array');",
+              "});",
+              "if (payload?.code === 200 && Array.isArray(payload.data)) {",
+              "  pm.test('Lista podteczek odpowiada zakresowi przypadku', () => {",
+              "    pm.expect(payload.data).to.deep.equal([]);",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd biznesowy lub niepoprawne dane', () => {",
+              "    pm.expect(payload?.code !== 200 || !Array.isArray(payload?.data)).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
