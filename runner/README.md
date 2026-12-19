@@ -65,10 +65,20 @@ wersji pomija instalację. Skrypt nie uruchamia testów na eZD i nie aktualizuje
 prunnera, kolekcji, środowisk ani tokenów. Przy zmianach samego instalatora
 lub deploy.sh powtórz instalację obu plików z sekcji powyżej.
 
-Wymagania na serwerze to Node.js 18 lub nowszy, npm i Git. Podczas wdrożenia npm
-instaluje wersję Newman z pliku blokady. Skrypt aktywuje wersję dopiero
-po lokalnych próbach kontrolnych na syntetycznych odpowiedziach HTTP.
-Pakiet działa z katalogu `~/postman/api-tests/current`. Poprzednią wersję
-można odtworzyć, wskazując w dowiązaniu `current` właściwy katalog pod
-`~/postman/api-tests/releases`. Do uruchomienia zainstalowanego pakietu
-GitHub ani rejestr npm nie są potrzebne.
+Wymagania na serwerze to Node.js 18 lub nowszy, npm i Git. Gdy package.json
+i package-lock.json pozostają identyczne i npm ls --all --offline potwierdzi
+spójność bibliotek, skrypt kopiuje node_modules z aktywnego wydania.
+Pierwsza instalacja, zmiana jednego z tych plików lub brak spójnego drzewa
+zależności wymagają npm ci. Każde nowe wydanie przechodzi kontrole offline.
+
+Po aktywacji pozostają bieżąca wersja i poprzednia, każda z własnymi bibliotekami.
+Ponowny deploy aktywnego SHA również sprząta starsze wersje, zostawiając obok
+aktywnej najnowszy katalog wydania według czasu modyfikacji.
+Podgląd --check niczego nie usuwa. Rotacja obejmuje wyłącznie rozpoznane
+katalogi ezd-sd-tests o nazwach pełnych SHA w ~/postman/api-tests/releases.
+
+Pakiet działa z katalogu ~/postman/api-tests/current. Aby wrócić do poprzedniego
+wydania, wskaż w dowiązaniu current zachowany katalog wydania.
+Do uruchomienia zainstalowanego pakietu GitHub ani rejestr npm nie są potrzebne.
+Testy instalatora na Linuksie uruchom w katalogu runner poleceniem
+`python3 -B -m unittest test_deploy`.

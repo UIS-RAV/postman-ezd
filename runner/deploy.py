@@ -4,6 +4,8 @@ import argparse
 import fcntl
 import hashlib
 import os
+import json
+import re
 from pathlib import Path
 import shutil
 import stat
@@ -99,6 +101,51 @@ def install(directory, commit, scripts, apply):
     print(f"Wdrożono {commit}. Kopia poprzednich plików: {backup}")
 
 
+def managed_release(path):
+    if not re.fullmatch(r"[0-9a-f]{40}", path.name) or path.is_symlink() or not path.is_dir():
+        return False
+    manifest = path / "package.json"
+    if manifest.is_symlink() or not (path / "check-assertions.cjs").is_file():
+        return False
+    try:
+        data = json.loads(manifest.read_bytes())
+        return isinstance(data, dict) and data.get("name") == "ezd-sd-tests"
+    except (OSError, ValueError):
+        return False
+
+
+def prune_releases(releases, active, previous):
+    if (releases.parent / "current").resolve() != active or not managed_release(active):
+        raise SystemExit("Nie potwierdzono aktywnej wersji. Pomijam rotację.")
+    older = [d for d in releases.iterdir() if d != active and managed_release(d)]
+    if not older:
+        return
+    # First run after upgrading the installer has no previous activation record.
+    keep = previous if previous in older else max(older, key=lambda d: d.stat().st_mtime_ns)
+    print(f"Poprzednia wersja API: {keep.name}")
+    for path in older:
+        if path != keep:
+            shutil.rmtree(path)
+            print(f"Usunięto stare wydanie API: {path.name}")
+
+
+def prepare_dependencies(active, prepared):
+    if active is not None and all(
+        (active / name).is_file() and (active / name).read_bytes() == (prepared / name).read_bytes()
+        for name in ("package.json", "package-lock.json")
+    ):
+        modules = active / "node_modules"
+        if modules.is_dir() and not modules.is_symlink() and (modules / "newman").is_dir():
+            if subprocess.run(["npm", "ls", "--all", "--offline"], cwd=active,
+                              stdout=subprocess.DEVNULL, timeout=60).returncode == 0:
+                print("Zależności bez zmian. Kopiuję lokalnie node_modules bez npm ci.", flush=True)
+                shutil.copytree(modules, prepared / "node_modules", symlinks=True)
+                return
+    print("Instaluję zależności pakietu API (npm ci).", flush=True)
+    subprocess.run(["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+                   cwd=prepared, check=True, timeout=300)
+
+
 def install_api(directory, commit, files, apply):
     package = directory / "api-tests"
     releases = package / "releases"
@@ -108,8 +155,13 @@ def install_api(directory, commit, files, apply):
         raise SystemExit("Ścieżka pakietu API nie może wskazywać poza katalog pakietu.")
     if current.exists() and not current.is_symlink():
         raise SystemExit(f"Oczekiwano dowiązania wersji: {current}")
-    if current.is_symlink() and current.resolve() == version and version.is_dir():
+    active = current.resolve() if current.is_symlink() else None
+    if active is not None and (active.parent != releases or not managed_release(active)):
+        raise SystemExit("Nieznany cel current. Sprawdź katalog aktywnego pakietu API.")
+    if active == version:
         print(f"Pakiet API jest już aktywny: {commit}.")
+        if apply:
+            prune_releases(releases, version, None)
         return
     if not apply:
         print(f"Podgląd pakietu API {commit}. Użyj --api --apply --commit {commit}.")
@@ -125,21 +177,17 @@ def install_api(directory, commit, files, apply):
                 (prepared / name).write_bytes(content)
             for script in prepared.glob("*.py"):
                 compile(script.read_bytes(), str(script), "exec")
-            subprocess.run(
-                ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
-                cwd=prepared,
-                check=True,
-                timeout=300,
-            )
+            prepare_dependencies(active, prepared)
             subprocess.run(["node", "check-assertions.cjs"], cwd=prepared, check=True, timeout=90)
             os.replace(prepared, version)
-        elif not version.is_dir():
+        elif not managed_release(version):
             raise SystemExit(f"Nieprawidłowa ścieżka wersji: {version}")
 
         link = stage / "current"
         link.symlink_to(version)
         os.replace(link, current)
     print(f"Pakiet API {commit} aktywny w {current}.")
+    prune_releases(releases, version, active)
 
 
 
