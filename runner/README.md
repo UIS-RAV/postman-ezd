@@ -32,6 +32,8 @@ ten sam dostęp Git przez HTTPS, którego używa git clone.
   trap 'rm -rf -- "$tmp"' EXIT
   git clone --quiet --depth 1 --branch main --no-checkout https://github.com/UIS-RAV/postman-ezd.git "$tmp"
   git -C "$tmp" show HEAD:runner/deploy.py > "$tmp/deploy-postman.py"
+  git -C "$tmp" show HEAD:deploy.sh > "$tmp/deploy.sh"
+  install -m 700 "$tmp/deploy.sh" "$HOME/deploy.sh"
   install -m 700 "$tmp/deploy-postman.py" "$HOME/deploy-postman.py"
 )
 python3 ~/deploy-postman.py
@@ -50,14 +52,18 @@ w miejsce pliku o tej samej nazwie w `~/postman`.
 
 ## Lokalny pakiet API na serwerze Postmana
 
-Po scaleniu zmian pobierz ponownie skrypt wdrożeniowy zgodnie z sekcją
-„Wdrożenie na serwerze”. Rozszerzenie jest dostępne w trybie `--api`:
+Po jednorazowej instalacji obu skryptów w katalogu domowym uruchom jako rav:
 
 ```sh
-python3 ~/deploy-postman.py --api
-# Po przejrzeniu podglądu wklej pełny SHA, który wypisał skrypt.
-python3 ~/deploy-postman.py --api --apply --commit PEŁNY_SHA
+~/deploy.sh --check  # opcjonalny podgląd
+~/deploy.sh          # wdrożenie API i kontrola aktywnej wersji
 ```
+
+Skrypt sam ustala SHA main. Jeśli main zmieni się przed pobraniem, instalator
+przerwie operację. Uruchom skrypt ponownie. Ponowne wywołanie dla aktywnej
+wersji pomija instalację. Skrypt nie uruchamia testów na eZD i nie aktualizuje
+prunnera, kolekcji, środowisk ani tokenów. Przy zmianach samego instalatora
+lub deploy.sh powtórz instalację obu plików z sekcji powyżej.
 
 Wymagania na serwerze to Node.js 18 lub nowszy, npm i Git. Podczas wdrożenia npm
 instaluje wersję Newman z pliku blokady. Skrypt aktywuje wersję dopiero
