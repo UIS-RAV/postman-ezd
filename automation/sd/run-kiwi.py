@@ -11,7 +11,10 @@ from tempfile import TemporaryDirectory
 
 PLAN_ID = 71
 IDLE, PASSED, FAILED = 1, 4, 5
-TARGET = "https://olcom2.dev.ezd"
+INSTANCE = os.environ.get("SD_INSTANCE", "olcom2")
+if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", INSTANCE):
+    raise ValueError("Niepoprawna nazwa instancji SD.")
+TARGET = f"https://{INSTANCE}.dev.ezd"
 CASES = {
     4862: ("list", "API-SD-LISTA-001"),
     4863: ("details", "API-SD-SZCZEGOLY-001"),
@@ -54,7 +57,7 @@ def execute_finance(host, selected):
     root = Path(os.environ.get("EZD_PLAYWRIGHT_ROOT", "/opt/ezd-playwright-ts"))
     with TemporaryDirectory(prefix="sd-finance-") as directory:
         result = Path(directory) / "result.json"
-        env = {**os.environ, "SD_FINANCE_WORKER_HOST": host,
+        env = {**os.environ, "SD_FINANCE_WORKER_HOST": host, "SD_INSTANCE": INSTANCE, "BASE_URL": TARGET,
                "SD_FINANCE_MODES": ",".join(CASES[tc][0] for tc in selected),
                "SD_FINANCE_RESULT": str(result), "SD_FINANCE_ARTIFACTS": str(Path(directory) / "artifacts")}
         process = subprocess.run(
@@ -70,7 +73,7 @@ def execute_finance(host, selected):
 
 
 def execute_remote(host, selected):
-    command = 'exec python3 "$HOME/postman/api-tests/current/run-postman.py"'
+    command = f'exec env SD_INSTANCE={INSTANCE} python3 "$HOME/postman/api-tests/current/run-postman.py"'
     remaining = [tc for tc in selected if tc not in FINANCE_CASES]
     finance = [tc for tc in selected if tc in FINANCE_CASES]
     command += " " + " ".join(CASES[tc][0] for tc in remaining)
@@ -88,7 +91,11 @@ def execute_remote(host, selected):
                 raise ValueError(f"Wykonanie API na Postmanie zakończyło się kodem {process.returncode}.")
             records = json.loads(process.stdout)
         if finance and isinstance(records, dict):
-            records.update(execute_finance(host, finance))
+            try:
+                records.update(execute_finance(host, finance))
+            except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                print(f"Finanse: {error}. Zachowano wyniki pozostałych metod.")
+                records.update({str(tc): {"outcome": "BLOCKED"} for tc in finance})
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ValueError(f"Nie udało się wykonać pakietu na Postmanie ({type(error).__name__}).") from None
     if not isinstance(records, dict) or set(records) != {str(tc) for tc in selected}:
@@ -166,6 +173,10 @@ def run(rpc, run_id, publish, host):
         return 2
     selected = [execution for execution in executions if execution["status"] == IDLE]
     mapped = [execution["case"] for execution in selected if execution["case"] in CASES]
+    print(f"TR-{run_id}, {TARGET}, zapis do Kiwi: {publish}, wybrano {len(mapped)} z {len(executions)}.", flush=True)
+    if not mapped:
+        print("Brak zmapowanych wykonań IDLE. Sprawdź skład TR i statusy w Kiwi.")
+        return 2
     if len(mapped) != len(set(mapped)):
         raise ValueError("Wybrany TR zawiera powtórzone wykonania tego samego przypadku API SD.")
 

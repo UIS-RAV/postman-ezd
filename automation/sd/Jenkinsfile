@@ -1,23 +1,46 @@
 pipeline {
-    agent { label 'playwright' }
-    options {
-        disableConcurrentBuilds()
+  agent any
+  options { disableConcurrentBuilds(); skipDefaultCheckout() }
+  parameters {
+    string(name: 'RUN_ID', defaultValue: '', trim: true, description: 'Numer Test Run z planu API-EZD. Wykonuje zmapowane przypadki IDLE.')
+    string(name: 'EZD_INSTANCE', defaultValue: 'olcom2', trim: true, description: 'Nazwa skonfigurowanej instancji bez .dev.ezd, np. olcom2.')
+    booleanParam(name: 'WRITE_KIWI', defaultValue: false, description: 'Zapisz wyniki i komentarze w Kiwi. Testy tworzą dane w eZD również przy wyłączonym zapisie wyników.')
+  }
+  stages {
+    stage('Kiwi → Postman → Kiwi') {
+      steps {
+        sh '''
+set -eu
+case "$RUN_ID" in ''|0|*[!0-9]*) echo "Podaj dodatni numer TR."; exit 2 ;; esac
+case "$EZD_INSTANCE" in ''|*[!a-z0-9-]*) echo "Niepoprawna nazwa instancji."; exit 2 ;; esac
+case "$WRITE_KIWI" in true|false) ;; *) exit 2 ;; esac
+ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 "/opt/ezd-playwright-ts/.venv-kiwi/bin/python - '$RUN_ID' '$EZD_INSTANCE' '$WRITE_KIWI'" <<'PYTHON'
+import os, runpy, subprocess, sys
+from pathlib import Path
+from tcms_api import TCMS
+
+run_id = int(sys.argv[1])
+instance = sys.argv[2]
+os.environ["SD_INSTANCE"] = instance
+runner = runpy.run_path(str(Path.home() / "ezd-work/api-sd-jenkins/run-kiwi.py"))
+if runner.get("INSTANCE") != instance:
+    raise SystemExit("Sprawdź wersję koordynatora API SD.")
+profile = subprocess.run(
+    ["ssh", "-n", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "postman-api",
+     f'exec env SD_INSTANCE={instance} python3 "$HOME/postman/api-tests/current/run-postman.py" --check-config'],
+    capture_output=True, text=True, timeout=20,
+)
+if profile.returncode or profile.stdout.strip() != runner["TARGET"]:
+    raise SystemExit(f"Postman nie potwierdził profilu {instance}. Sprawdź plik {instance}.json, base_url i token.")
+with open(os.devnull, "rb") as no_input:
+    os.dup2(no_input.fileno(), 0)
+try:
+    raise SystemExit(runner["run"](TCMS().exec, run_id, sys.argv[3] == "true", "postman-api"))
+except ValueError as error:
+    raise SystemExit(str(error))
+PYTHON
+'''
+      }
     }
-    parameters {
-        string(name: 'KIWI_TR', defaultValue: '', description: 'Numer Test Runu z planu API-EZD')
-    }
-    stages {
-        stage('API SD na Postmanie, wynik w Kiwi') {
-            steps {
-                sh '''
-                    set -eu
-                    case "${KIWI_TR:-}" in
-                        ''|*[!0-9]*) echo "Podaj dodatni numer TR w Kiwi."; exit 2 ;;
-                    esac
-                    exec /opt/ezd-playwright-ts/.venv-kiwi/bin/python \
-                        automation/sd/run-kiwi.py "$KIWI_TR" --publish
-                '''
-            }
-        }
-    }
+  }
 }

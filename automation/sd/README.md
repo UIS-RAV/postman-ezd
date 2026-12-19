@@ -20,8 +20,8 @@ NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt node automation/sd/run-ca
 ```
 
 Wymagane zmienne procesu to SD_TOKEN, SD_STATION, SD_JRWA i SD_CASE_SYMBOL.
-Token pobierz z istniejącego magazynu sekretów. Runner wysyła żądanie
-wyłącznie do olcom2.dev.ezd. Raport konsolowy podaje kod HTTP i wynik
+Token pobierz z istniejącego magazynu sekretów. Domyślna instancja to
+olcom2.dev.ezd. Raport konsolowy podaje kod HTTP i wynik
 asercji, bez nagłówków, parametrów i treści odpowiedzi.
 
 Mapowanie Kiwi i oznaczenie automatyzacji po potwierdzonym przebiegu
@@ -132,10 +132,17 @@ Kolejność kandydatów jest losowa, a przygotowanie przegląda najwyżej
 dziesięć spraw i łącznie dziesięć dokumentów. Wszystkie te żądania są
 odczytowe.
 
-Przykład zadania znajduje się w [Jenkinsfile](Jenkinsfile). Wskaż
-je w zadaniu Pipeline z SCM, a agentowi Playwright przypisz etykietę
-`playwright`. Agent musi móc odczytać istniejące ustawienia Kiwi
-konta wykonującego zadanie oraz połączyć się przez SSH z Postmanem
-pod aliasem `postman`. Postman nie wymaga osobnego klienta Kiwi.
-Jenkins podaje tylko `KIWI_TR`. Najpierw potwierdź odczyt bez
-`--publish` przy użyciu polecenia z wcześniejszej sekcji.
+## Uruchomienie z Jenkinsa
+
+[API-SD-TR](Jenkinsfile) wywołuje koordynator na serwerze Playwright.
+Koordynator czyta plan Kiwi 71 i uruchamia testy przez SSH na `postman-api`.
+
+- `RUN_ID` przyjmuje numer przebiegu. Do wykonania kwalifikują się zmapowane przypadki IDLE.
+- `EZD_INSTANCE` przyjmuje nazwę instancji bez końcówki `.dev.ezd`, domyślnie `olcom2`.
+- `WRITE_KIWI` włącza zapis wyników i komentarzy. Domyślnie jest wyłączony. W obu trybach operacje POST zapisują dane w eZD.
+
+Na Postmanie przygotuj osobny `~/postman/api-tests/config/<instancja>.json`.
+Ustaw `base_url` na `https://<instancja>.dev.ezd` i wskaż właściwy token użytkownika,
+CA oraz plik PDF. Profil olcom2 obsługuje również dotychczasową konfigurację bez `base_url`.
+Pliki referencyjne używają tego samego prefiksu co profil. Ich zawartość i wymagania
+dla odtwarzanej bazy opisuje [mapa wykonania](execution-map.md).

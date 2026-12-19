@@ -3,7 +3,9 @@
 const collection = require('./case-read.postman_collection.json');
 const newman = require('newman');
 
-const allowedInstance = 'https://olcom2.dev.ezd';
+const instance = process.env.SD_INSTANCE ?? 'olcom2';
+if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(instance)) throw new Error('Niepoprawna instancja SD');
+const allowedInstance = `https://${instance}.dev.ezd`;
 const cases = {
   list: ['API-SD-LISTA-001', ['SD_JRWA', 'SD_CASE_SYMBOL']],
   details: ['API-SD-SZCZEGOLY-001', ['SD_CASE_ID', 'SD_CASE_SYMBOL', 'SD_CASE_TITLE', 'SD_JRWA']],
@@ -57,7 +59,7 @@ const variables = ['SD_TOKEN', 'SD_STATION', ...required];
 collection.item = collection.item.filter(item => item.name.startsWith(caseId + ' '));
 const base = process.env.EZD_BASE_URL || allowedInstance;
 if (base !== allowedInstance) {
-  console.error('Ten pilot obsługuje wyłącznie https://olcom2.dev.ezd.');
+  console.error('Adres API nie odpowiada wybranemu profilowi.');
   process.exit(2);
 }
 const missing = variables.filter(key => !process.env[key]?.trim());
