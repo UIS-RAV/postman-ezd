@@ -123,6 +123,22 @@ for (const [integration, code] of [['radix', 'GKEP'], ['arisco', 'DEK_ODP']]) {
   responses[integration + '-lista-formularzy'] = [[form], [{ ...form, desc: 'Inny opis' }]];
   responses[integration + '-lista-dokumentow'] = [[document], [{ ...document, sprawa_id: 43 }]];
 }
+Object.assign(fixture, {
+  sd_station_doc_document_id: '83',
+  sd_station_doc_symbol: 'L.dz.45.2026',
+  sd_station_doc_title: 'Pismo próbne',
+  sd_station_doc_received_at: '2026-03-04T10:30:00+01:00',
+});
+const stationDocument = {
+  dokument_id: 83,
+  symbol: fixture.sd_station_doc_symbol,
+  dokument_tytul: Buffer.from(fixture.sd_station_doc_title, 'utf8').toString('base64'),
+  data_wplywu: '2026-03-04 10:30:00+01',
+};
+responses['lista-dokumentow-przekazanych-na-stanowisko'] = [
+  [stationDocument],
+  [{ ...stationDocument, data_wplywu: '2026-03-04 10:31:00+01' }],
+];
 const modes = ['ok', 'mismatch', 'business-error'];
 let mode;
 let observed;

@@ -388,6 +388,25 @@ def prepare_delivery(path):
     }
 
 
+def prepare_station_document(path):
+    config = read_config(path, False)
+    sample_path = path.with_name(path.stem + "-station-document.json")
+    if not sample_path.is_file():
+        raise ValueError(f"Brak wzorca dokumentu zadekretowanego na stanowisko ({sample_path.name}).")
+    sample = json.loads(sample_path.read_text(encoding="utf-8"))
+    keys = ("document_id", "symbol", "title", "received_at")
+    if not nonempty_fields(sample, *keys) or not str(sample["document_id"]).isdecimal():
+        raise ValueError("Brak poprawnego ID, znaku, tytułu lub daty wpływu dokumentu kontrolnego.")
+    if datetime.fromisoformat(sample["received_at"]).tzinfo is None:
+        raise ValueError("Data wpływu dokumentu kontrolnego wymaga wskazania strefy czasowej.")
+    return {
+        "NODE_EXTRA_CA_CERTS": config["ca_cert"],
+        "SD_TOKEN": config["token"],
+        "SD_STATION": config["station"],
+        **{f"SD_STATION_DOC_{key.upper()}": str(sample[key]) for key in keys},
+    }
+
+
 def prepare_integrations(path, modes):
     config = read_config(path, False)
     sample_path = path.with_name(path.stem + "-integrations.json")

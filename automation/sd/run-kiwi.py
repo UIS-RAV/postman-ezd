@@ -41,6 +41,7 @@ CASES = {
     4887: ("radix-documents", "API-SD-RADIX-002"),
     4888: ("arisco-forms", "API-SD-ARISCO-001"),
     4889: ("arisco-documents", "API-SD-ARISCO-002"),
+    4890: ("station-documents", "API-SD-DOKUMENTY-STANOWISKA-001"),
 }
 FINANCE_CASES = {4883, 4884}
 
