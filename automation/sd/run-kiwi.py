@@ -45,6 +45,7 @@ CASES = {
     4891: ("case-create", "API-SD-NOWA-SPRAWA-001"),
     4892: ("document-create", "API-SD-NOWY-DOKUMENT-001"),
     4893: ("pdf-upload", "API-SD-DODAJ-ZALACZNIK-001"),
+    4894: ("person-add", "API-SD-DODAJ-INTERESANTA-001"),
 }
 FINANCE_CASES = {4883, 4884}
 

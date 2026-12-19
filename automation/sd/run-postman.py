@@ -12,7 +12,7 @@ from sd_fixture import (
     DEFAULT_CONFIG, ORIGIN, prepare, prepare_delivery, prepare_folders, prepare_integrations,
     prepare_person_cases, prepare_station_document, prepare_statements, seed,
     verify_case_create, verify_case_import, verify_case_transfer, verify_document_create, verify_finance,
-    verify_pdf_upload,
+    verify_pdf_upload, verify_person_add,
 )
 
 TARGET = ORIGIN
@@ -51,9 +51,10 @@ CASES = {
     4891: ("case-create", "API-SD-NOWA-SPRAWA-001"),
     4892: ("document-create", "API-SD-NOWY-DOKUMENT-001"),
     4893: ("pdf-upload", "API-SD-DODAJ-ZALACZNIK-001"),
+    4894: ("person-add", "API-SD-DODAJ-INTERESANTA-001"),
 }
 DOCUMENT_SUITE = {"list", "details", "documents", "document", "attachments", "attachment"}
-CREATE_MODES = {"case-create", "document-create", "pdf-upload"}
+CREATE_MODES = {"case-create", "document-create", "pdf-upload", "person-add"}
 PERSON_MODES = {"people", "person"}
 FOLDER_MODES = {"folders-all", "folders-filter", "folders-empty"}
 PERSON_CASE_MODES = {"person-cases", "person-cases-separated", "person-cases-empty"}
@@ -163,6 +164,8 @@ def main():
                     result = verify_document_create(args.config)
                 elif mode == "pdf-upload":
                     result = verify_pdf_upload(args.config)
+                elif mode == "person-add":
+                    result = verify_person_add(args.config)
                 elif mode in IMPORT_MODES:
                     result = verify_case_import(args.config, repeat=mode == "case-import-repeat")
                 elif mode in TRANSFER_MODES:
