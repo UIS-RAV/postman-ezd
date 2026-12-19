@@ -101,11 +101,16 @@ def execute(mode, case_id, fixture=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("modes", nargs="*")
+    parser.add_argument("--invoice-data", action="store_true")
     parser.add_argument("--check-config", action="store_true")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--finance-document-id", type=int)
     parser.add_argument("--finance-document-title")
     args = parser.parse_args()
+    if args.invoice_data:
+        from seed_data import invoice_data
+        print(json.dumps(invoice_data()))
+        return 0
     if args.check_config:
         read_config(args.config, False)
         print(TARGET)

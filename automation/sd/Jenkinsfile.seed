@@ -36,6 +36,9 @@ python3 - <<'PY' | ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playw
 import json, os
 payload = {key: os.environ.get(key, "") for key in ("EZD_INSTANCE","CASES","DKP","OUTGOING","YEARS","JRWA","STATION","TYPES","PDF","APPLY","PARTY","CLOSE","END_DATE","ROLE","PERCENT")}
 payload["TOKEN"] = os.environ.get("BOUND_TOKEN") or os.environ.get("USER_TOKEN", "")
+if os.environ.get("USE_HISTORY_TITLES") == "true":
+    with open("seed-" + os.environ["BUILD_NUMBER"] + "-historyczne.jsonl", encoding="utf-8") as history:
+        payload["USED_TITLES"] = [r["title"] for r in map(json.loads, history) if r.get("created") == "case"]
 print(json.dumps(payload))
 PY
 '''
@@ -124,11 +127,11 @@ pipeline {
   agent none
   options { disableConcurrentBuilds(); skipDefaultCheckout() }
   parameters {
-    choice(name: 'PROFILE', choices: choicesList, description: 'Gotowy profil zastępuje ręczne ustawienia instancji, stanowiska, JRWA, roli i tokenu. Ręcznie zachowuje dotychczasowe pola. Odśwież listę nie zapisuje danych w eZD.')
+    choice(name: 'PROFILE', choices: choicesList, description: 'Profil ustawia instancję, stanowisko, rolę, token i domyślną JRWA. Ręcznie zachowuje dotychczasowe pola. Odśwież listę nie zapisuje danych w eZD.')
     choice(name: 'MODE', choices: ['Podgląd', 'Zapis', 'Kreator', 'Standard'], description: 'Podgląd i Zapis działają od razu dla bieżącego roku. Kreator pozwala wybrać lata i zamykanie. Standard zapisuje na instancji z EZD_INSTANCE. Połowę spraw zamyka w poprzednich latach, pozostałe tworzy otwarte w bieżącym roku. Każdy zapis tworzy nową partię.')
     string(name: 'CASES', defaultValue: '1', trim: true, description: 'Liczba spraw łącznie (1–1000). W typowym wariancie zmieniasz tylko to pole.')
     choice(name: 'EZD_INSTANCE', choices: aliases, description: 'Dla opcji Ręcznie wybierz alias. Gotowy profil wskazuje własną instancję.')
-    string(name: 'JRWA', defaultValue: '3125', trim: true, description: 'Jedna lub kilka klas po przecinku, np. 3125,5344. Sprawy rozdzielamy cyklicznie.')
+    string(name: 'JRWA', defaultValue: '', trim: true, description: 'Puste pole pobiera klasę z profilu. Standard z gotowym profilem przyjmuje jedną klasę na tę partię. Ręcznie można podać listę, np. 3125,5344.')
     string(name: 'OUTGOING', defaultValue: 'auto', trim: true, description: 'auto = jedno pismo wychodzące w każdej sprawie. Liczba oznacza sumę dla całej partii. Bez wysyłki i DKW.')
     booleanParam(name: 'PDF', defaultValue: true, description: 'Do każdego dokumentu dodaj PDF i porównaj go z pobranym plikiem.')
     booleanParam(name: 'PARTY', defaultValue: true, description: 'Dodaj do każdego dokumentu osobę fizyczną z fikcyjnym imieniem i nazwiskiem. Sprawdź powiązanie.')
@@ -155,6 +158,10 @@ pipeline {
           env.EZD_INSTANCE = instance
           env.STATION = row ? row[2] : params.STATION
           env.JRWA = row ? row[3] : params.JRWA
+          if (row && params.MODE == 'Standard' && params.JRWA) {
+            if (!(params.JRWA ==~ /[A-Za-z0-9_-]{1,32}/)) { error('Podaj jedną klasę JRWA dla profilu.') }
+            env.JRWA = params.JRWA
+          }
           env.STANDARD_ROLE = row ? row[4] : params.STANDARD_ROLE
           env.SEED_TOKEN_ID = row ? (row[5] == '-' ? '' : row[5]) : params.TOKEN_ID
           if (env.SEED_TOKEN_ID && (!env.SEED_TOKEN_ID.startsWith("ezd-api-${instance}-") || !(env.SEED_TOKEN_ID ==~ /[a-zA-Z0-9_-]+/))) {
@@ -175,6 +182,17 @@ pipeline {
       steps {
         script {
           if (!(params.CASES ==~ /[1-9][0-9]{0,2}|1000/)) { error('Podaj od 1 do 1000 spraw.') }
+          if (params.PROFILE != 'Ręcznie' && env.JRWA != profiles[params.PROFILE][3]) {
+            echo "Sprawdzam dostępność JRWA ${env.JRWA} przed zapisem obu partii."
+            sh '''#!/bin/bash
+set -euo pipefail
+python3 - <<'PY' | ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 'cd ~/ezd-work/api-sd-jenkins && python3 -B -c "import seed_job,json,sys; seed_job.browser(**json.load(sys.stdin))"'
+import json, os
+print(json.dumps(dict(instance=os.environ['EZD_INSTANCE'], station=os.environ['STATION'],
+                      role=os.environ['STANDARD_ROLE'], cases=[], check_jrwa=os.environ['JRWA'])))
+PY
+'''
+          }
           int total = params.CASES.toInteger()
           if (!(params.DKP ==~ /[0-9]{1,4}/) || !(params.OUTGOING ==~ /auto|[0-9]{1,4}/)) {
             error('Podaj liczbę pism DKP i wychodzących lub auto dla wychodzących.')
@@ -209,7 +227,7 @@ pipeline {
           if (archived > 0) {
             withEnv(history) { perform(true, '-historyczne') }
           }
-          withEnv(current) { perform(true, '-biezace') }
+          withEnv(current + ["USE_HISTORY_TITLES=${archived > 0}"]) { perform(true, '-biezace') }
         }
       }
     }

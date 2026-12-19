@@ -25,6 +25,42 @@ class SeedTests(unittest.TestCase):
                 for value in [title, *docs]:
                     self.assertNotRegex(value, r"ZASILANIE|OUT|DKP|[0-9]{4}")
 
+    def test_specific_jrwa_pairs(self):
+        for code, topics in seed.TOPICS.items():
+            used = set()
+            for _ in topics:
+                title, documents = seed.case_titles(code, [("DKP", "pismo"), ("OUT", "pismo")], used)
+                self.assertIn((title, *documents), topics)
+                self.assertEqual(len(set([title, *documents])), 3)
+                for text in [title, *documents]:
+                    self.assertNotRegex(text, "AUTO|ZASILANIE|[a-f0-9]{8}")
+            self.assertEqual(len(used), len(topics))
+
+    def test_standard_history_then_current(self):
+        for code in ("001", "3125", "5344"):
+            history = set()
+            for _ in range(5):
+                seed.case_titles(code, [], history)
+            current = set(history)
+            for _ in range(5):
+                seed.case_titles(code, [], current)
+            self.assertEqual(len(current), 10)
+
+    def test_gender_and_address(self):
+        for base, male, female in [("Wójcik", "Wójcik", "Wójcik"), ("Czarna", "Czarny", "Czarna"),
+                                   ("Rogowski", "Rogowski", "Rogowska"), ("Sawicki", "Sawicki", "Sawicka"),
+                                   ("Kania", "Kania", "Kania"), ("Brzeziński", "Brzeziński", "Brzezińska")]:
+            self.assertEqual(seed.surname(base, False), male)
+            self.assertEqual(seed.surname(base, True), female)
+        for digit, names in [("0", seed.FEMALE_NAMES), ("1", seed.MALE_NAMES)]:
+            data = seed.person_data("902101000" + digit + "0")
+            self.assertIn(data["imie"], names)
+            self.assertIn((data["miasto"], data["kod_pocztowy"], data["ulica"]),
+                          [(c, z, st) for c, z, streets in seed.ADDRESSES for st in streets])
+            self.assertTrue(data["nr_domu"].isdigit() and data["nr_mieszkania"].isdigit())
+            self.assertEqual(data["nazwa"], data["imie"] + " " + data["nazwisko"])
+        self.assertNotIn("pesel", seed.person_data())
+
     def test_title_rotation_and_fallback(self):
         used = set()
         for _ in range(10):
@@ -143,12 +179,12 @@ class SeedTests(unittest.TestCase):
 
     def test_pdf_readback(self):
         post = Mock(return_value={"dokument_id": 1, "file_id": 12})
-        get = Mock(return_value={"file_id": 12, "file_mime": "application/pdf", "file_name": "test-1.pdf",
-                                 "file_content": base64.b64encode(seed.make_pdf("1")).decode()})
-        self.assertEqual(seed.add_pdf(post, get, "1"), "12")
+        get = Mock(return_value={"file_id": 12, "file_mime": "application/pdf", "file_name": "Zalacznik do pisma.pdf",
+                                 "file_content": base64.b64encode(seed.make_pdf("Pismo")).decode()})
+        self.assertEqual(seed.add_pdf(post, get, "1", "Pismo"), "12")
         get.return_value["file_content"] = "changed"
         with self.assertRaises(ValueError):
-            seed.add_pdf(post, get, "1")
+            seed.add_pdf(post, get, "1", "Pismo")
 
 
 if __name__ == "__main__":
