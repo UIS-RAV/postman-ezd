@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-from sd_fixture import DEFAULT_CONFIG, ORIGIN, prepare, prepare_folders, seed
+from sd_fixture import DEFAULT_CONFIG, ORIGIN, prepare, prepare_folders, prepare_person_cases, seed
 
 TARGET = ORIGIN
 RUNNER = Path(__file__).with_name("run-case-read.cjs")
@@ -25,10 +25,14 @@ CASES = {
     4870: ("folders-all", "API-SD-PODTECZKI-001"),
     4871: ("folders-filter", "API-SD-PODTECZKI-002"),
     4872: ("folders-empty", "API-SD-PODTECZKI-003"),
+    4873: ("person-cases", "API-SD-SPRAWY-INTERESANTA-001"),
+    4874: ("person-cases-separated", "API-SD-SPRAWY-INTERESANTA-002"),
+    4875: ("person-cases-empty", "API-SD-SPRAWY-INTERESANTA-003"),
 }
 DOCUMENT_SUITE = {"list", "details", "documents", "document", "attachments", "attachment"}
 PERSON_MODES = {"people", "person"}
 FOLDER_MODES = {"folders-all", "folders-filter", "folders-empty"}
+PERSON_CASE_MODES = {"person-cases", "person-cases-separated", "person-cases-empty"}
 
 
 def execute(mode, case_id, fixture=None):
@@ -54,7 +58,8 @@ def execute(mode, case_id, fixture=None):
         return None
     if not 100 <= http <= 599 or not 0 <= passed <= total:
         return None
-    if status == "PASS" and (http != 200 or passed != 3 or total != 3):
+    expected = 6 if mode == "person-cases-separated" else 3
+    if status == "PASS" and (http != 200 or passed != expected or total != expected):
         return None
     return status, http, passed, total
 
@@ -68,11 +73,14 @@ def main():
     if len(args.modes) != len(modes):
         parser.error("Każdy tryb można wykonać tylko raz.")
     folder_modes = modes & FOLDER_MODES
-    document_modes = modes - FOLDER_MODES
+    person_case_modes = modes & PERSON_CASE_MODES
+    document_modes = modes - FOLDER_MODES - PERSON_CASE_MODES
     include_person = bool(document_modes & PERSON_MODES)
     seed_fixture = include_person or DOCUMENT_SUITE <= document_modes
     try:
         fixture = prepare_folders(args.config, folder_modes) if folder_modes else {}
+        if person_case_modes:
+            fixture.update(prepare_person_cases(args.config, person_case_modes))
         if document_modes:
             fixture.update(seed(args.config, include_person=include_person) if seed_fixture
                            else prepare(args.config, document_modes))
@@ -90,6 +98,9 @@ def main():
     if "folders-filter" in folder_modes:
         print(f'Podteczki kontrolne: JRWA {fixture["SD_JRWA"]}, rok {fixture["SD_FOLDER_YEAR"]}',
               file=sys.stderr)
+    if "person-cases-separated" in person_case_modes:
+        print(f'Sprawy kontrolne interesantów: ID {fixture["SD_PERSON_CASE_A_ID"]} '
+              f'i {fixture["SD_PERSON_CASE_B_ID"]}', file=sys.stderr)
     results = {}
     for tc, (mode, case_id) in CASES.items():
         if mode not in modes:

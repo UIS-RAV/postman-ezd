@@ -16,6 +16,12 @@ const cases = {
   'folders-all': ['API-SD-PODTECZKI-001', ['SD_FOLDER_ID', 'SD_FOLDER_SYMBOL', 'SD_FOLDER_TITLE']],
   'folders-filter': ['API-SD-PODTECZKI-002', ['SD_JRWA', 'SD_FOLDER_YEAR', 'SD_FOLDER_EXPECTED']],
   'folders-empty': ['API-SD-PODTECZKI-003', ['SD_FOLDER_MISSING']],
+  'person-cases': ['API-SD-SPRAWY-INTERESANTA-001', ['SD_PERSON_CASE_A_PESEL', 'SD_PERSON_CASE_A_ID', 'SD_PERSON_CASE_A_TITLE']],
+  'person-cases-separated': ['API-SD-SPRAWY-INTERESANTA-002', [
+    'SD_PERSON_CASE_A_PESEL', 'SD_PERSON_CASE_A_ID', 'SD_PERSON_CASE_A_TITLE',
+    'SD_PERSON_CASE_B_PESEL', 'SD_PERSON_CASE_B_ID', 'SD_PERSON_CASE_B_TITLE',
+  ]],
+  'person-cases-empty': ['API-SD-SPRAWY-INTERESANTA-003', ['SD_PERSON_CASE_EMPTY_PESEL']],
 };
 const command = process.argv[2] || 'list';
 const json = process.argv[3] === '--json';
@@ -54,9 +60,13 @@ newman.run({
 }, (error, summary) => {
   const run = summary?.run;
   const assertions = run?.stats?.assertions;
-  const status = run?.executions?.[0]?.response?.code;
-  const failed = error || !run || run.failures.length || assertions?.total !== 3;
-  const outcome = !status || error || [401, 403].includes(status) ? 'BLOCKED' : failed ? 'FAIL' : 'PASS';
+  const statuses = run?.executions?.map(execution => execution.response?.code) ?? [];
+  const status = statuses.find(code => code && code !== 200) ?? statuses[0];
+  const expectedRequests = command === 'person-cases-separated' ? 2 : 1;
+  const failed = error || !run || run.failures.length || assertions?.total !== 3 * expectedRequests;
+  const blocked = error || statuses.length !== expectedRequests ||
+    statuses.some(code => !code || [401, 403].includes(code));
+  const outcome = blocked ? 'BLOCKED' : failed ? 'FAIL' : 'PASS';
   const result = {
     caseId,
     outcome,

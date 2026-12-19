@@ -22,7 +22,8 @@ Każdy przebieg zapisu tworzy własne dane testowe. Najpierw przygotowuje próbk
 | Blok | Przygotowanie | Kolejność kontroli |
 |---|---|---|
 | Podteczki | Lista referencyjna stanowiska bez filtrów, skonfigurowana JRWA w dwóch latach i inna klasa w wybranym roku | TC-4870 sprawdza listę wszystkich dostępnych podteczek i pozycję kontrolną. TC-4871 porównuje dokładny zbiór ID i symboli po JRWA i roku z lokalnie filtrowaną listą referencyjną. TC-4872 oczekuje pustej listy dla unikalnego nieistniejącego symbolu. |
-| Sprawy interesanta i oświadczenia | Syntetyczni interesanci, kontrolne sprawy i oświadczenie | `lista-spraw-interesanta` i `get-oswiadczenia`, każdy odczyt z własnym zestawem oczekiwanych danych. |
+| Sprawy interesanta | Osoby z odrębnymi syntetycznymi identyfikatorami, każda przypisana do własnego pisma i sprawy | TC-4873 sprawdza jedną listę po ID i tytule. TC-4874 wykonuje dwa odczyty i wymaga dla każdej osoby dokładnie jej sprawy. TC-4875 sprawdza pustą wartość `data` dla nieistniejącej osoby. |
+| Oświadczenia | Kontrolny interesant i oświadczenie | `get-oswiadczenia` z własnym zestawem oczekiwanych danych. |
 | Import i przekazanie | Osobne sprawy, kontrolowany odbiorca i aktywne stanowiska | `importuj-sprawe` → weryfikacja powiązań. Osobno `przekaz-sprawe-innemu-pracownikowi` → kontrola odbiorcy i widoczności. Zmiany stanu wykonujemy po kontrolach stanu wyjściowego. |
 | Finanse | Własny dokument finansowy o znanym stanie | Zapis opisu → odczyt i porównanie → ustawienie statusu opłacenia → weryfikacja statusu. |
 | Integracje i potwierdzenia | Kontrolowane dane konkretnej integracji lub gotowa przesyłka ze znanym potwierdzeniem | Odczyty Radix, Arisco i potwierdzeń w niezależnych blokach. |
