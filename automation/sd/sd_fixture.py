@@ -366,6 +366,24 @@ def prepare_statements(path, modes):
     }
 
 
+def post_form(config, endpoint, fields):
+    opener = build_opener(NoRedirect(), HTTPSHandler(context=ssl.create_default_context(cafile=config["ca_cert"])))
+    request = Request(f"{ORIGIN}/api.php/api/sd/{endpoint}", data=urlencode(fields).encode(),
+                      headers={"Accept": "application/json", "ezdtoken": config["token"]})
+    try:
+        response = opener.open(request, timeout=35)
+    except HTTPError as error:
+        response = error
+    except (URLError, TimeoutError):
+        raise ValueError(f"{endpoint}: brak odpowiedzi. Sprawdź stan sprawy przed ponowieniem.") from None
+    with response:
+        try:
+            body = json.loads(response.read(MAX_RESPONSE + 1))
+        except ValueError:
+            body = None
+        return response.code, body if isinstance(body, dict) else {}
+
+
 def verify_case_import(path, repeat):
     config = read_config(path, False)
     get = client(config)
@@ -416,27 +434,12 @@ def verify_case_import(path, repeat):
     if matching():
         raise ValueError(f"Próba importu: znak {symbol} jest już zajęty. Pominięto zapis.")
 
-    opener = build_opener(NoRedirect(), HTTPSHandler(context=ssl.create_default_context(cafile=config["ca_cert"])))
-    request_data = urlencode({"stanowisko_id": config["station"], title_field: title,
-                              "symbol_jrwa": jrwa, "termin_sprawy": deadline,
-                              "numer_sprawy": number, "symbol_sprawy": symbol, "rok": year}).encode()
+    request_data = {"stanowisko_id": config["station"], title_field: title,
+                    "symbol_jrwa": jrwa, "termin_sprawy": deadline,
+                    "numer_sprawy": number, "symbol_sprawy": symbol, "rok": year}
 
     def submit():
-        request = Request(f"{ORIGIN}/api.php/api/sd/importuj-sprawe", data=request_data,
-                          headers={"Accept": "application/json", "ezdtoken": config["token"]})
-        try:
-            response = opener.open(request, timeout=35)
-        except HTTPError as error:
-            response = error
-        except (URLError, TimeoutError):
-            raise ValueError(f"importuj-sprawe: brak odpowiedzi dla znaku {symbol}. Najpierw sprawdź zapis.") from None
-        with response:
-            status = response.code
-            try:
-                body = json.loads(response.read(MAX_RESPONSE + 1))
-            except ValueError:
-                body = None
-        return status, body if isinstance(body, dict) else {}
+        return post_form(config, "importuj-sprawe", request_data)
 
     checks = []
 
@@ -485,3 +488,95 @@ def verify_case_import(path, repeat):
     check("GET", "lista-spraw", "Dokładnie jeden rekord, pierwotne ID i dane sprawy" if repeat
           else "Dokładnie jeden rekord o nadanym ID, znaku i tytule", unique)
     return result(http)
+
+
+def verify_case_transfer(path, invalid):
+    config = read_config(path, False)
+    receiver = json.loads(path.with_name(path.stem + "-transfer.json").read_text(encoding="utf-8"))
+    if not nonempty_fields(receiver, "source_manager_station", "recipient_station", "recipient_user_id"):
+        raise ValueError("Brak konfiguracji kierownika źródłowego lub odbiorcy przekazania.")
+    source = config["station"] if invalid else receiver["source_manager_station"]
+    target = receiver["recipient_station"]
+    target_user = receiver["recipient_user_id"]
+    if (not isinstance(source, str) or not isinstance(target, str) or source == target
+            or type(target_user) is not int or target_user <= 0):
+        raise ValueError("Przekazanie wymaga odrębnego stanowiska i poprawnego ID odbiorcy testowego.")
+    get = client(config)
+    now = datetime.now(ZoneInfo("Europe/Warsaw"))
+    title = f'{config["case_title_prefix"]} - przekazanie {uuid4().hex[:12]}'
+    http, created = post_form(config, "nowa-sprawa", {
+        "stanowisko_id": source, "tytul_sprawy": title, "symbol_jrwa": config["jrwa"],
+        "termin_sprawy": (now + timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S"),
+    })
+    case = created.get("data")
+    if http != 200 or created.get("code") != 200 or not nonempty_fields(case, "id", "symbol"):
+        raise ValueError("nowa-sprawa: brak potwierdzenia zapisu sprawy do przekazania.")
+    case_id, symbol = str(case["id"]), case["symbol"]
+    print(f"Sprawa kontrolna przekazania: {symbol}, ID {case_id}", file=sys.stderr)
+
+    def details(station, identifier):
+        return get("szczegoly-sprawy", stanowisko_id=station, sprawa_id=identifier,
+                   czy_lista_dokumentow="false", czy_szczegoly_interesantow="false", czy_tresc_zalacznikow="false")
+
+    def visible(station, sign):
+        rows = get("lista-spraw", stanowisko_id=station, symbol_sprawy=sign, ignoruj_status_sprawy=1)
+        if not isinstance(rows, list):
+            raise ValueError("lista-spraw: odpowiedź nie zawiera listy spraw stanowiska.")
+        return [row for row in rows if isinstance(row, dict) and row.get("sprawa_tytul") == title]
+
+    def exact_row(rows, identifier, sign):
+        return len(rows) == 1 and str(rows[0].get("sprawa_id")) == identifier and rows[0].get("symbol") == sign
+
+    before = details(source, case_id)
+    original_rows = visible(source, symbol)
+    base_symbol = ".".join(symbol.split(".")[:4])
+    if (not isinstance(before, dict) or before.get("stanowisko_id") != source
+            or not exact_row(original_rows, case_id, symbol) or visible(target, base_symbol)):
+        raise ValueError(f"Sprawa {case_id}: nie potwierdzono widoczności wyłącznie u nadawcy przed przekazaniem.")
+
+    endpoint = "przekaz-sprawe-innemu-pracownikowi"
+    http, response = post_form(config, endpoint, {
+        "sprawa_id": case_id, "stanowisko_przekazujace_id": source,
+        "przekazano_do_stanowisko_id": target,
+        "przekazano_do_user_id": 2147483647 if invalid else target_user,
+        "komentarz": "Automatyczna weryfikacja API SD",
+    })
+    checks = []
+
+    def check(method, name, passed, api=endpoint):
+        checks.append({"method": method, "endpoint": api, "name": name, "passed": passed})
+        return passed
+
+    if invalid:
+        check("POST", "HTTP i kod 500 z komunikatem o nieprawidłowym użytkowniku",
+              http == 500 and response.get("code") == 500 and response.get("message") ==
+              "Użytkownik podany w przekazano_do_user_id nie jest prawidłowy lub nie jest aktywny!")
+        after = details(source, case_id)
+        keys = ("sprawa_id", "symbol", "stanowisko_id", "tworca_id", "status", "tytul_sprawy")
+        check("GET", "Sprawa nadal ma ten sam ID, znak, prowadzącego, status i tytuł",
+              isinstance(after, dict) and all(after.get(key) == before.get(key) for key in keys),
+              "szczegoly-sprawy")
+        check("GET", "Sprawa widoczna u nadawcy, brak sprawy na stanowisku odbiorcy",
+              exact_row(visible(source, symbol), case_id, symbol) and not visible(target, base_symbol),
+              "lista-spraw")
+    else:
+        transferred = response.get("data")
+        if isinstance(transferred, dict) and transferred.get("success") is True:
+            transferred = transferred.get("resData")
+        if check("POST", "HTTP i kod 200 oraz potwierdzony znak i ID na stanowisku odbiorcy",
+                 http == 200 and response.get("code") == 200
+                 and nonempty_fields(transferred, "sprawa_id", "symbol", "stanowisko_id")
+                 and transferred["stanowisko_id"] == target):
+            taken_id, taken_symbol = str(transferred["sprawa_id"]), transferred["symbol"]
+            after = details(target, taken_id)
+            check("GET", "Zgodność odbiorcy, ID, znaku, tytułu i klasy JRWA po przejęciu",
+                  isinstance(after, dict) and str(after.get("sprawa_id")) == taken_id
+                  and after.get("symbol") == taken_symbol and after.get("stanowisko_id") == target
+                  and str(after.get("tworca_id")) == str(target_user) and after.get("tytul_sprawy") == title
+                  and after.get("jrwa_symbol") == config["jrwa"], "szczegoly-sprawy")
+            check("GET", "Dokładnie jeden wpis pod zwróconym ID i znakiem na liście stanowiska odbiorcy",
+                  exact_row(visible(target, taken_symbol), taken_id, taken_symbol), "lista-spraw")
+            print(f"Sprawa po przekazaniu: {taken_symbol}, ID {taken_id}", file=sys.stderr)
+    passed = sum(item["passed"] for item in checks)
+    # A rejected invalid recipient is the expected HTTP result of the negative case.
+    return ("PASS" if passed == len(checks) == 3 else "FAIL", http, passed, len(checks), checks)
