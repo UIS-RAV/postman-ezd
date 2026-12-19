@@ -30,7 +30,7 @@ Bieżący zakres to testy dymne API. Dla każdej metody priorytetem jest podstaw
 | Przekazanie | Osobne sprawy i kontrolowany odbiorca w tej samej komórce co nadawca. Dane `source_manager_station`, `recipient_station` i `recipient_user_id` są w lokalnym pliku `olcom2-transfer.json`. | TC-4881 sprawdza bezpośrednią ścieżkę kierownika, tożsamość odbiorcy i listę jego stanowiska. TC-4882 oczekuje HTTP i kodu 500 dla błędnego użytkownika oraz potwierdza zachowanie pierwotnego prowadzącego i widoczności. |
 | Finanse | Własna faktura papierowa z obiegiem, założona przez Playwright na olcom2 dla bieżącego uruchomienia | TC-4883 odczytuje obieg, zapisuje opis przez SD i porównuje tekst w szczegółach faktury w eZD. TC-4884 sprawdza brak etapu opłacenia, zapisuje status przez SD i potwierdza etap `4` ze statusem `1`. Standard kroków i oczekiwań jest w [szablonie Kiwi](kiwi-case-template.md). |
 | Potwierdzenia dostarczenia | Przesyłka testowa z niezależnie odczytaną zwrotką doręczenia w eZD. Dane `document_id`, `shipment_id`, `rkw` i `confirmed_at` zapisujemy lokalnie w `olcom2-delivery.json`. | TC-4885 używa `shipments=1`; sprawdza dokładnie jeden rekord własnej przesyłki, RKW, datę doręczenia z dokładnością do sekundy i brak zwrotki niedostarczenia. |
-| Integracje | Kontrolowane dane konkretnej integracji | Odczyty Radix i Arisco w niezależnych blokach. |
+| Radix i Arisco | Słownik oraz oznaczenie dokumentów zweryfikowane w eZD. Dane próbek są w lokalnym pliku `olcom2-integrations.json`. | TC-4886–4889 sprawdzają oba słowniki oraz listy dokumentów z kodem i dniem rejestracji. Odczyt porównuje ID i znaki dokumentu i sprawy oraz czas rejestracji. |
 
 ## Dane środowiskowe i uruchamianie
 

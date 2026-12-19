@@ -35,6 +35,14 @@ const cases = {
     'SD_DELIVERY_DOCUMENT_ID', 'SD_DELIVERY_SHIPMENT_ID', 'SD_DELIVERY_RKW', 'SD_DELIVERY_CONFIRMED_AT',
   ]],
 };
+for (const integration of ['radix', 'arisco']) {
+  const prefix = 'API-SD-' + integration.toUpperCase();
+  const variables = keys => keys.map(key => `SD_${integration.toUpperCase()}_${key}`);
+  cases[integration + '-forms'] = [prefix + '-001', variables(['CODE', 'DESCRIPTION'])];
+  cases[integration + '-documents'] = [prefix + '-002', variables([
+    'CODE', 'DAY', 'DOCUMENT_ID', 'DOCUMENT_SYMBOL', 'CASE_ID', 'CASE_SYMBOL', 'REGISTERED_AT',
+  ])];
+}
 const command = process.argv[2] || 'list';
 const json = process.argv[3] === '--json';
 if (!Object.hasOwn(cases, command) || process.argv.length > (json ? 4 : 3)) {

@@ -1385,6 +1385,316 @@
           }
         }
       ]
+    },
+    {
+      "name": "API-SD-RADIX-001 – lista formularzy",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/radix-lista-formularzy",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "radix-lista-formularzy"
+          ],
+          "query": []
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Lista odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Odpowiedź ma kod biznesowy 200 i tablicę data', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload.data).to.be.an('array');",
+              "});",
+              "if (payload?.code === 200 && Array.isArray(payload.data)) {",
+              "  pm.test('Unikalne kody i zgodny opis formularza kontrolnego', () => {",
+              "    const codes = payload.data.map(row => row.code);",
+              "    pm.expect(new Set(codes).size).to.equal(codes.length);",
+              "    for (const row of payload.data) {",
+              "      pm.expect(row.code).to.be.a('string');",
+              "      pm.expect(row.desc).to.be.a('string');",
+              "      pm.expect(row.code.trim()).not.to.equal('');",
+              "      pm.expect(row.desc.trim()).not.to.equal('');",
+              "    }",
+              "    const selected = payload.data.filter(row => row.code === pm.environment.get('sd_radix_code'));",
+              "    pm.expect(selected).to.have.lengthOf(1);",
+              "    pm.expect(selected[0].desc).to.equal(pm.environment.get('sd_radix_description'));",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd biznesowy lub niepoprawne dane', () => {",
+              "    pm.expect(payload?.code !== 200 || !Array.isArray(payload?.data)).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-SD-RADIX-002 – lista dokumentow",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/radix-lista-dokumentow?kod_formularza={{sd_radix_code}}&data_rejestracji_od={{sd_radix_day}}&data_rejestracji_do={{sd_radix_day}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "radix-lista-dokumentow"
+          ],
+          "query": [
+            {
+              "key": "kod_formularza",
+              "value": "{{sd_radix_code}}"
+            },
+            {
+              "key": "data_rejestracji_od",
+              "value": "{{sd_radix_day}}"
+            },
+            {
+              "key": "data_rejestracji_do",
+              "value": "{{sd_radix_day}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Lista odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Odpowiedź ma kod biznesowy 200 i tablicę data', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload.data).to.be.an('array');",
+              "});",
+              "if (payload?.code === 200 && Array.isArray(payload.data)) {",
+              "  pm.test('Zgodny formularz, dzień, dokument, sprawa i czas rejestracji', () => {",
+              "    const code = pm.environment.get('sd_radix_code');",
+              "    const day = pm.environment.get('sd_radix_day');",
+              "    for (const row of payload.data) {",
+              "      pm.expect(row.kod_formularza).to.equal(code);",
+              "      pm.expect(row.dokument_data_rejestracji).to.be.a('string');",
+              "      pm.expect(row.dokument_data_rejestracji.slice(0, 10)).to.equal(day);",
+              "    }",
+              "    const rows = payload.data.filter(row => String(row.dokument_id) === pm.environment.get('sd_radix_document_id'));",
+              "    pm.expect(rows).to.have.lengthOf(1);",
+              "    const row = rows[0];",
+              "    pm.expect(row.dokument_symbol).to.equal(pm.environment.get('sd_radix_document_symbol'));",
+              "    pm.expect(String(row.sprawa_id)).to.equal(pm.environment.get('sd_radix_case_id'));",
+              "    pm.expect(row.sprawa_symbol).to.equal(pm.environment.get('sd_radix_case_symbol'));",
+              "    const actual = row.dokument_data_rejestracji.replace(' ', 'T').replace(/([+-]\\d{2})$/, '$1:00');",
+              "    pm.expect(Date.parse(actual)).to.equal(Date.parse(pm.environment.get('sd_radix_registered_at')));",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd biznesowy lub niepoprawne dane', () => {",
+              "    pm.expect(payload?.code !== 200 || !Array.isArray(payload?.data)).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-SD-ARISCO-001 – lista formularzy",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/arisco-lista-formularzy",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "arisco-lista-formularzy"
+          ],
+          "query": []
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Lista odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Odpowiedź ma kod biznesowy 200 i tablicę data', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload.data).to.be.an('array');",
+              "});",
+              "if (payload?.code === 200 && Array.isArray(payload.data)) {",
+              "  pm.test('Unikalne kody i zgodny opis formularza kontrolnego', () => {",
+              "    const codes = payload.data.map(row => row.code);",
+              "    pm.expect(new Set(codes).size).to.equal(codes.length);",
+              "    for (const row of payload.data) {",
+              "      pm.expect(row.code).to.be.a('string');",
+              "      pm.expect(row.desc).to.be.a('string');",
+              "      pm.expect(row.code.trim()).not.to.equal('');",
+              "      pm.expect(row.desc.trim()).not.to.equal('');",
+              "    }",
+              "    const selected = payload.data.filter(row => row.code === pm.environment.get('sd_arisco_code'));",
+              "    pm.expect(selected).to.have.lengthOf(1);",
+              "    pm.expect(selected[0].desc).to.equal(pm.environment.get('sd_arisco_description'));",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd biznesowy lub niepoprawne dane', () => {",
+              "    pm.expect(payload?.code !== 200 || !Array.isArray(payload?.data)).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-SD-ARISCO-002 – lista dokumentow",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/arisco-lista-dokumentow?kod_formularza={{sd_arisco_code}}&data_rejestracji_od={{sd_arisco_day}}&data_rejestracji_do={{sd_arisco_day}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "arisco-lista-dokumentow"
+          ],
+          "query": [
+            {
+              "key": "kod_formularza",
+              "value": "{{sd_arisco_code}}"
+            },
+            {
+              "key": "data_rejestracji_od",
+              "value": "{{sd_arisco_day}}"
+            },
+            {
+              "key": "data_rejestracji_do",
+              "value": "{{sd_arisco_day}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Lista odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Odpowiedź ma kod biznesowy 200 i tablicę data', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  pm.expect(payload.data).to.be.an('array');",
+              "});",
+              "if (payload?.code === 200 && Array.isArray(payload.data)) {",
+              "  pm.test('Zgodny formularz, dzień, dokument, sprawa i czas rejestracji', () => {",
+              "    const code = pm.environment.get('sd_arisco_code');",
+              "    const day = pm.environment.get('sd_arisco_day');",
+              "    for (const row of payload.data) {",
+              "      pm.expect(row.kod_formularza).to.equal(code);",
+              "      pm.expect(row.dokument_data_rejestracji).to.be.a('string');",
+              "      pm.expect(row.dokument_data_rejestracji.slice(0, 10)).to.equal(day);",
+              "    }",
+              "    const rows = payload.data.filter(row => String(row.dokument_id) === pm.environment.get('sd_arisco_document_id'));",
+              "    pm.expect(rows).to.have.lengthOf(1);",
+              "    const row = rows[0];",
+              "    pm.expect(row.dokument_symbol).to.equal(pm.environment.get('sd_arisco_document_symbol'));",
+              "    pm.expect(String(row.sprawa_id)).to.equal(pm.environment.get('sd_arisco_case_id'));",
+              "    pm.expect(row.sprawa_symbol).to.equal(pm.environment.get('sd_arisco_case_symbol'));",
+              "    const actual = row.dokument_data_rejestracji.replace(' ', 'T').replace(/([+-]\\d{2})$/, '$1:00');",
+              "    pm.expect(Date.parse(actual)).to.equal(Date.parse(pm.environment.get('sd_arisco_registered_at')));",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd biznesowy lub niepoprawne dane', () => {",
+              "    pm.expect(payload?.code !== 200 || !Array.isArray(payload?.data)).to.equal(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
