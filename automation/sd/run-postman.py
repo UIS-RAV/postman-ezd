@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-from sd_fixture import DEFAULT_CONFIG, ORIGIN, prepare
+from sd_fixture import DEFAULT_CONFIG, ORIGIN, prepare, seed
 
 TARGET = ORIGIN
 RUNNER = Path(__file__).with_name("run-case-read.cjs")
@@ -59,12 +59,18 @@ def main():
     modes = set(args.modes)
     if len(args.modes) != len(modes):
         parser.error("Każdy tryb można wykonać tylko raz.")
+    full_suite = modes == {mode for mode, _ in CASES.values()}
     try:
-        fixture = prepare(args.config, modes)
+        fixture = seed(args.config) if full_suite else prepare(args.config, modes)
     except (OSError, ValueError) as error:
         print(f"Przygotowanie próbki SD: {error}", file=sys.stderr)
         return 2
-    print("Wylosowana sprawa kontrolna: " + fixture["SD_CASE_SYMBOL"], file=sys.stderr)
+    if full_suite:
+        print(f'Utworzona próbka SD: sprawa {fixture["SD_CASE_SYMBOL"]} (ID {fixture["SD_CASE_ID"]}), '
+              f'pismo {fixture["SD_DOCUMENT_SYMBOL"]} (ID {fixture["SD_DOCUMENT_ID"]}), '
+              f'PDF ID {fixture["SD_ATTACHMENT_ID"]}', file=sys.stderr)
+    else:
+        print("Wylosowana sprawa kontrolna: " + fixture["SD_CASE_SYMBOL"], file=sys.stderr)
     results = {}
     for tc, (mode, case_id) in CASES.items():
         if mode not in modes:

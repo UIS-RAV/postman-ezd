@@ -1,12 +1,16 @@
+import base64
 import hashlib
 import json
 import random
 import ssl
 import stat
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
+from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 ORIGIN = "https://olcom2.dev.ezd"
 DEFAULT_CONFIG = Path.home() / "postman/api-tests/config/olcom2.json"
@@ -157,3 +161,74 @@ def prepare(path, modes):
     needs_attachment = bool({"attachments", "attachment"} & modes)
     config = read_config(path, needs_attachment)
     return select_fixture(config, modes, client(config))
+
+
+def seed(path):
+    config = read_config(path, True)
+    fixture = Path(config["attachment_fixture"]).expanduser()
+    pdf = (fixture if fixture.is_absolute() else path.parent / fixture).read_bytes()
+    if not pdf.startswith(b"%PDF-") or hashlib.sha256(pdf).hexdigest() != config["attachment_sha256"]:
+        raise ValueError("Przygotowanie danych: nieprawidłowy lub zmieniony PDF.")
+    opener = build_opener(NoRedirect(), HTTPSHandler(context=ssl.create_default_context(cafile=config["ca_cert"])))
+
+    def post(service, endpoint, *, returns_data=True, **fields):
+        fields = {"stanowisko_id": config["station"], **fields}
+        content_type = "application/x-www-form-urlencoded"
+        data = urlencode(fields).encode()
+        if service == "geoinfo":
+            boundary = uuid4().hex
+            content_type = f"multipart/form-data; boundary={boundary}"
+            data = ("".join(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'
+                            for key, value in fields.items()) + f"--{boundary}--\r\n").encode()
+        request = Request(f"{ORIGIN}/api.php/api/{service}/{endpoint}", data=data,
+                          headers={"Accept": "application/json", "Content-Type": content_type,
+                                   "ezdtoken": config["token"]})
+        try:
+            with opener.open(request, timeout=35) as response:
+                body = json.loads(response.read(MAX_RESPONSE + 1))
+        except (URLError, TimeoutError, ValueError) as error:
+            status = getattr(error, "code", "brak potwierdzenia")
+            raise ValueError(f"{endpoint}: {status}. Sprawdź zapis przed ponowieniem.") from None
+        if not isinstance(body, dict) or body.get("code") != 200:
+            raise ValueError(f"{endpoint}: brak potwierdzenia zapisu przez API.")
+        if returns_data and not isinstance(body.get("data"), dict):
+            raise ValueError(f"{endpoint}: brak danych zapisanego obiektu.")
+        return body.get("data")
+
+    now = datetime.now(ZoneInfo("Europe/Warsaw"))
+    title = f'{config["case_title_prefix"]} - API SD {uuid4().hex[:12]}'
+    case = post("sd", "nowa-sprawa", tytul_sprawy=title, symbol_jrwa=config["jrwa"],
+                termin_sprawy=(now + timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S"))
+    if not nonempty_fields(case, "id", "symbol"):
+        raise ValueError("nowa-sprawa: brak ID lub znaku utworzonej sprawy.")
+    case_id = str(case["id"])
+    document_title = title + " - pismo przychodzace"
+    document = post("geoinfo", "dodaj-dokument-przychodzacy", dokument_tytul=document_title,
+                    typ_dokumentu="pismo", data_wplywu=now.date().isoformat(),
+                    data_widniejaca_na_pismie=now.date().isoformat())
+    if not nonempty_fields(document, "dokument_id", "symbol"):
+        raise ValueError(f"Sprawa {case_id}: rejestracja pisma nie zwróciła ID lub znaku.")
+    document_id = str(document["dokument_id"])
+    post("geoinfo", "dodaj-zarejestrowany-dokument-w-sprawie", returns_data=False,
+         sprawa_id=case_id, dokument_id=document_id)
+    attachment = post("sd", "dodaj-zalacznik-do-dokumentu", dokument_id=document_id,
+                      file_name=config["attachment_name"], file_mime=config["attachment_mime"],
+                      file_content=base64.b64encode(pdf).decode("ascii"))
+    if not nonempty_fields(attachment, "file_id", "dokument_id") or str(attachment["dokument_id"]) != document_id:
+        raise ValueError(f"Dokument {document_id}: brak potwierdzenia ID i przypisania PDF.")
+    return {
+        "NODE_EXTRA_CA_CERTS": config["ca_cert"],
+        "SD_TOKEN": config["token"],
+        "SD_STATION": config["station"],
+        "SD_JRWA": config["jrwa"],
+        "SD_CASE_ID": case_id,
+        "SD_CASE_SYMBOL": str(case["symbol"]),
+        "SD_CASE_TITLE": title,
+        "SD_DOCUMENT_ID": document_id,
+        "SD_DOCUMENT_SYMBOL": str(document["symbol"]),
+        "SD_DOCUMENT_TITLE": document_title,
+        "SD_ATTACHMENT_ID": str(attachment["file_id"]),
+        "SD_ATTACHMENT_NAME": config["attachment_name"],
+        "SD_ATTACHMENT_MIME": config["attachment_mime"],
+        "SD_ATTACHMENT_SHA256": config["attachment_sha256"],
+    }
