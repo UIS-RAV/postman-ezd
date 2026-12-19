@@ -1,6 +1,8 @@
 import base64
 import hashlib
 import json
+import os
+import re
 import random
 import ssl
 import stat
@@ -13,8 +15,11 @@ from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_ope
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-ORIGIN = "https://olcom2.dev.ezd"
-DEFAULT_CONFIG = Path.home() / "postman/api-tests/config/olcom2.json"
+INSTANCE = os.environ.get("SD_INSTANCE", "olcom2")
+if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", INSTANCE):
+    raise ValueError("Niepoprawna nazwa instancji SD.")
+ORIGIN = f"https://{INSTANCE}.dev.ezd"
+DEFAULT_CONFIG = Path.home() / f"postman/api-tests/config/{INSTANCE}.json"
 MAX_CASES = 10
 MAX_DOCUMENTS = 10
 MAX_RESPONSE = 16 * 1024 * 1024
@@ -32,10 +37,12 @@ def read_config(path, needs_attachment):
     if needs_attachment:
         required += ["attachment_name", "attachment_mime", "attachment_fixture"]
     if not isinstance(config, dict):
-        raise ValueError("Konfiguracja olcom2 musi być obiektem JSON.")
+        raise ValueError(f"Konfiguracja {INSTANCE} musi być obiektem JSON.")
+    if config.get("base_url", "https://olcom2.dev.ezd") != ORIGIN:
+        raise ValueError(f"Adres profilu nie odpowiada instancji {ORIGIN}.")
     missing = [key for key in required if not isinstance(config.get(key), str) or not config[key].strip()]
     if missing:
-        raise ValueError("Brak pól w konfiguracji olcom2: " + ", ".join(missing))
+        raise ValueError(f"Brak pól w konfiguracji {INSTANCE}: " + ", ".join(missing))
     if len(config["case_title_prefix"].strip()) < 4:
         raise ValueError("Ustaw jednoznaczny prefiks tytułu spraw testowych (co najmniej 4 znaki).")
     config = {key: config[key].strip() for key in required}

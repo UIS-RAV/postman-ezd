@@ -4,6 +4,21 @@ Każdy przebieg zapisu tworzy własne dane testowe. Najpierw przygotowuje próbk
 
 Bieżący zakres to testy dymne API. Dla każdej metody priorytetem jest podstawowa operacja i potwierdzenie jej efektu. Warianty brzegowe z macierzy pozostają zakresem późniejszej regresji.
 
+## Pełny przebieg po odtworzeniu bazy
+
+Numer TR określa zakres. Kolejność wykonywania wynika z mapy runnera. Przed startem należy zakończyć odtwarzanie bazy i wybrać jej profil. Sam job nie odtwarza bazy.
+
+| Etap | Przypadki | Dane i zależności |
+|---|---|---|
+| 1. Profil i dane referencyjne | TC-4870–4872, 4876–4878, 4885–4890 | Zapewnij podteczki z różnych lat, osoby z oświadczeniami, zwrotkę, formularze i dokumenty integracji oraz pismo zadekretowane na stanowisko. Po odtworzeniu sprawdź zgodność ID z plikami profilu. |
+| 2. Przygotowanie spraw | TC-4873–4875, 4862–4869 | Runner zakłada osobne sprawy dwóch osób, następnie własną sprawę z zarejestrowanym pismem, PDF i osobą. Do odczytów przekazuje ID z bieżącego zapisu. |
+| 3. Odczyty | TC-4862–4878 | Porównanie spraw, dokumentów, PDF, osób, podteczek i oświadczeń z przygotowanymi danymi. |
+| 4. Import i przekazania | TC-4879–4882 | Import korzysta z historycznego roku podteczki i wzorca bieżącego znaku. Przekazania wymagają obsadzonego stanowiska kierownika i odbiorcy z tej samej komórki. |
+| 5. Dane referencyjne i zapisy | TC-4885–4894 | Odczyty zwrotki, integracji i dokumentu na stanowisku. Każdy z czterech testów zapisu tworzy własną sprawę. |
+| 6. Finanse | TC-4883–4884 | Playwright tworzy fakturę. Kancelaria musi mieć dostęp do rejestracji, a w obiegu muszą być dostępne osoby na stanowiskach kierownika JST, merytorycznego i skarbnika. Sprawdzamy opis, następnie status opłacenia. |
+
+Jeśli przygotowanie faktury się nie powiedzie, koordynator zachowuje wyniki pozostałych metod. Przy włączonym zapisie do Kiwi po usunięciu przeszkody ponów ten sam TR, aby wykonać pozostałe przypadki IDLE.
+
 ## Sprawa, dokument, PDF i interesant
 
 | Kolejność | Metoda | Co przekazujemy dalej | Sprawdzenie i stan automatyzacji |

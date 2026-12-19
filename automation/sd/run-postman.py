@@ -12,7 +12,7 @@ from sd_fixture import (
     DEFAULT_CONFIG, ORIGIN, prepare, prepare_delivery, prepare_folders, prepare_integrations,
     prepare_person_cases, prepare_station_document, prepare_statements, seed,
     verify_case_create, verify_case_import, verify_case_transfer, verify_document_create, verify_finance,
-    verify_pdf_upload, verify_person_add,
+    read_config, verify_pdf_upload, verify_person_add,
 )
 
 TARGET = ORIGIN
@@ -96,11 +96,18 @@ def execute(mode, case_id, fixture=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("modes", nargs="+", choices=[mode for mode, _ in CASES.values()])
+    parser.add_argument("modes", nargs="*")
+    parser.add_argument("--check-config", action="store_true")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--finance-document-id", type=int)
     parser.add_argument("--finance-document-title")
     args = parser.parse_args()
+    if args.check_config:
+        read_config(args.config, False)
+        print(TARGET)
+        return 0
+    if not args.modes or not set(args.modes) <= {mode for mode, _ in CASES.values()}:
+        parser.error("Wybierz przynajmniej jeden test z mapy API SD.")
     modes = set(args.modes)
     if len(args.modes) != len(modes):
         parser.error("Każdy tryb można wykonać tylko raz.")

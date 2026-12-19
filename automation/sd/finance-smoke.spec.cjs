@@ -15,8 +15,14 @@ test('API SD: przygotowanie własnej faktury i weryfikacja finansowa', async ({ 
   expect(modes.length).toBeGreaterThan(0);
   expect(modes.every(mode => ['finance-description', 'finance-paid'].includes(mode))).toBe(true);
   const contexts = [];
+  const instance = process.env.SD_INSTANCE ?? 'olcom2';
+  expect(instance).toMatch(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/);
   try {
-    const login = async role => (await closureActor(browser, info, role, contexts)).page;
+    const login = async role => {
+      const { page } = await closureActor(browser, info, role, contexts);
+      expect(new URL(page.url()).origin).toBe(`https://${instance}.dev.ezd`);
+      return page;
+    };
     const office = await login('kancelaria');
     const supervisor = await login('kierownik_jst');
     const nadzor = await sharingIdentity(supervisor);
@@ -29,7 +35,7 @@ test('API SD: przygotowanie własnej faktury i weryfikacja finansowa', async ({ 
     expect(invoice.data.title).toMatch(/^Faktura papierowa [a-f0-9]{8}$/);
     console.log(`Własna faktura testowa: ${invoice.number}, ID ${invoice.id}`);
 
-    const command = 'exec python3 "$HOME/postman/api-tests/current/run-postman.py" '
+    const command = `exec env SD_INSTANCE=${instance} python3 "$HOME/postman/api-tests/current/run-postman.py" `
       + modes.join(' ') + ` --finance-document-id ${invoice.id} --finance-document-title '${invoice.data.title}'`;
     const { stdout, stderr } = await runCommand('ssh', [
       '-n', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10',

@@ -12,7 +12,7 @@ module.exports = {
   reporter: 'line',
   outputDir: process.env.SD_FINANCE_ARTIFACTS,
   use: {
-    baseURL: 'https://olcom2.dev.ezd',
+    baseURL: `https://${process.env.SD_INSTANCE ?? 'olcom2'}.dev.ezd`,
     browserName: 'chromium',
     trace: 'off',
     screenshot: 'off',
