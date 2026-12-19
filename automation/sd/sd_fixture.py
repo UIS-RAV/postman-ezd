@@ -16,6 +16,12 @@ from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_ope
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
+from seed_data import INVOICE_SERVICES, add_person, case_titles, check_person, person_data, person_form
+
+# One run-postman process handles one run. Never rely on a unique title.
+_used_titles = set()
+_reference_cases = set()
+
 INSTANCE = os.environ.get("SD_INSTANCE", "olcom2")
 if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", INSTANCE):
     raise ValueError("Niepoprawna nazwa instancji SD.")
@@ -282,13 +288,13 @@ def seed(path, *, include_person=False, person_pesel=None):
     pdf = read_pdf(path, config)
     post = writer(config)
     now = datetime.now(ZoneInfo("Europe/Warsaw"))
-    title = f'{config["case_title_prefix"]} - API SD {uuid4().hex[:12]}'
+    title, (document_title,) = case_titles(config["jrwa"], [("DKP", "pismo")], _used_titles)
     case = post("sd", "nowa-sprawa", tytul_sprawy=title, symbol_jrwa=config["jrwa"],
                 termin_sprawy=(now + timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S"))
     if not nonempty_fields(case, "id", "symbol"):
         raise ValueError("nowa-sprawa: brak ID lub znaku utworzonej sprawy.")
     case_id = str(case["id"])
-    document_title = title + " - pismo przychodzace"
+    _reference_cases.add((config["station"], case_id, str(case["symbol"])))
     document = post("geoinfo", "dodaj-dokument-przychodzacy", dokument_tytul=document_title,
                     typ_dokumentu="pismo", data_wplywu=now.date().isoformat(),
                     data_widniejaca_na_pismie=now.date().isoformat())
@@ -304,25 +310,13 @@ def seed(path, *, include_person=False, person_pesel=None):
         raise ValueError(f"Dokument {document_id}: brak potwierdzenia ID i przypisania PDF.")
     person = {}
     if include_person:
-        first_name = "Testowy"
-        last_name = "Automat" + uuid4().hex[:12].upper()
-        name = f"{first_name} {last_name}"
-        fields = {
-            "interesant[typ]": "osoba",
-            "interesant[imie]": first_name,
-            "interesant[nazwisko]": last_name,
-            "interesant[nazwa]": name,
-        }
-        if person_pesel is not None:
-            fields["interesant[pesel]"] = person_pesel
-        saved = post("sd", "dodaj-interesanta-do-dokumentu", dokument_id=document_id, **fields)
-        if not nonempty_fields(saved, "interesant_id"):
-            raise ValueError(f"Dokument {document_id}: zapis interesanta nie zwrócił ID.")
+        fields = person_data(person_pesel)
+        person_id = add_person(post, client(config), document_id, fields)
         person = {
-            "SD_PERSON_ID": str(saved["interesant_id"]),
-            "SD_PERSON_FIRST_NAME": first_name,
-            "SD_PERSON_LAST_NAME": last_name,
-            "SD_PERSON_NAME": name,
+            "SD_PERSON_ID": person_id,
+            "SD_PERSON_FIRST_NAME": fields["imie"],
+            "SD_PERSON_LAST_NAME": fields["nazwisko"],
+            "SD_PERSON_NAME": fields["nazwa"],
         }
     return {
         "NODE_EXTRA_CA_CERTS": config["ca_cert"],
@@ -504,7 +498,7 @@ def verify_case_create(path):
     config = read_config(path, False)
     jrwa = config["jrwa"]
     now = datetime.now(ZoneInfo("Europe/Warsaw"))
-    title = f'{config["case_title_prefix"]} - nowa sprawa {uuid4().hex[:12]}'
+    title, _ = case_titles(config["jrwa"], [], _used_titles)
     deadline = (now + timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S")
     endpoint = "nowa-sprawa"
     http, body = post_new_case(config, title, deadline)
@@ -541,7 +535,7 @@ def verify_case_create(path):
 
 
 def create_document_in_new_case(config):
-    case_title = f'{config["case_title_prefix"]} - sprawa dokumentu {uuid4().hex[:12]}'
+    case_title, (title,) = case_titles(config["jrwa"], [("OUT", "pismo")], _used_titles)
     now = datetime.now(ZoneInfo("Europe/Warsaw"))
     deadline = (now + timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S")
     http, body = post_new_case(config, case_title, deadline)
@@ -552,7 +546,6 @@ def create_document_in_new_case(config):
     case_id, case_symbol = str(case["id"]), case["symbol"]
     print(f"Sprawa kontrolna dokumentu: {case_symbol}, ID {case_id}", file=sys.stderr)
 
-    title = case_title + " - pismo"
     endpoint = "nowy-dokument-w-sprawie"
     http, body = post_form(config, endpoint, {
         "stanowisko_id": config["station"], "sprawa_id": case_id,
@@ -607,14 +600,11 @@ def create_control_document(config):
 def verify_person_add(path):
     config = read_config(path, False)
     doc_id = create_control_document(config)
-    first = "Testowy"
-    last = "Automat" + uuid4().hex[:12].upper()
-    name = f"{first} {last}"
+    fields = person_data()
+    name = fields["nazwa"]
     endpoint = "dodaj-interesanta-do-dokumentu"
     http, body = post_form(config, endpoint, {
-        "stanowisko_id": config["station"], "dokument_id": doc_id,
-        "interesant[typ]": "osoba", "interesant[imie]": first,
-        "interesant[nazwisko]": last, "interesant[nazwa]": name,
+        "stanowisko_id": config["station"], "dokument_id": doc_id, **person_form(fields),
     })
     saved = body.get("data")
     person_id = str(saved.get("interesant_id", "")) if isinstance(saved, dict) else ""
@@ -635,12 +625,14 @@ def verify_person_add(path):
               and str(rows[0].get("id")) == person_id and rows[0].get("nazwa") == name)
         people = get("wez-interesanta", interesant_id=person_id)
         person = people[0] if isinstance(people, list) and len(people) == 1 else None
-        expected = {"interesant_typ": "osoba", "interesant_imie": first,
-                    "interesant_nazwisko": last, "interesant_nazwa": name}
-        check("GET", "wez-interesanta", "Jedna osoba o zgodnym ID, typie, imieniu, nazwisku i nazwie, bez PESEL i NIP",
-              isinstance(person, dict) and str(person.get("interesant_id")) == person_id
-              and all(person.get(key) == value for key, value in expected.items())
-              and all(key in person and person[key] in (None, "") for key in ("interesant_pesel", "interesant_nip")))
+        try:
+            check_person(people, person_id, fields)
+            correct = True
+        except ValueError as error:
+            print(str(error), file=sys.stderr)
+            correct = False
+        check("GET", "wez-interesanta", "Zgodne ID, typ, imię, nazwisko, nazwa i pełny adres, bez PESEL i NIP",
+              correct and all(key in person and person[key] in (None, "") for key in ("interesant_pesel", "interesant_nip")))
     passed = sum(item["passed"] for item in checks)
     return ("PASS" if passed == len(checks) == 3 else "FAIL", http, passed, len(checks), checks)
 
@@ -716,7 +708,8 @@ def verify_case_import(path, repeat):
     patterns = set()
     for row in own_cases:
         parts = str(row.get("symbol", "")).split(".")
-        if (str(row.get("sprawa_tytul", "")).startswith(config["case_title_prefix"])
+        reference_key = (config["station"], str(row.get("sprawa_id")), str(row.get("symbol")))
+        if ((reference_key in _reference_cases or str(row.get("sprawa_tytul", "")).startswith(config["case_title_prefix"]))
                 and len(parts) in (4, 5) and parts[1] == jrwa and parts[3] == str(now.year)):
             patterns.add((parts[0], tuple(parts[4:])))
     if len(patterns) != 1:
@@ -725,7 +718,7 @@ def verify_case_import(path, repeat):
     number = random.randrange(10_000, 100_000)
     base_symbol = f"{unit}.{jrwa}.{number}.{year}"
     symbol = ".".join((base_symbol, *initials))
-    title = f'{config["case_title_prefix"]} - import {uuid4().hex[:12]}'
+    title, _ = case_titles(config["jrwa"], [], _used_titles)
     deadline = datetime(year, 12, 31, 12).strftime("%Y-%m-%d %H:%M:%S")
     title_field = "tytul_sprawy"
 
@@ -809,7 +802,7 @@ def verify_case_transfer(path, invalid):
         raise ValueError("Przekazanie wymaga odrębnego stanowiska i poprawnego ID odbiorcy testowego.")
     get = client(config)
     now = datetime.now(ZoneInfo("Europe/Warsaw"))
-    title = f'{config["case_title_prefix"]} - przekazanie {uuid4().hex[:12]}'
+    title, _ = case_titles(config["jrwa"], [], _used_titles)
     http, created = post_form(config, "nowa-sprawa", {
         "stanowisko_id": source, "tytul_sprawy": title, "symbol_jrwa": config["jrwa"],
         "termin_sprawy": (now + timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S"),
@@ -828,10 +821,12 @@ def verify_case_transfer(path, invalid):
         rows = get("lista-spraw", stanowisko_id=station, symbol_sprawy=sign, ignoruj_status_sprawy=1)
         if not isinstance(rows, list):
             raise ValueError("lista-spraw: odpowiedź nie zawiera listy spraw stanowiska.")
-        return [row for row in rows if isinstance(row, dict) and row.get("sprawa_tytul") == title]
+        return [row for row in rows if isinstance(row, dict) and
+                (str(row.get("sprawa_id")) == case_id or row.get("symbol") == sign or
+                 str(row.get("symbol", "")).startswith(sign + "."))]
 
     def exact_row(rows, identifier, sign):
-        return len(rows) == 1 and str(rows[0].get("sprawa_id")) == identifier and rows[0].get("symbol") == sign
+        return len(rows) == 1 and str(rows[0].get("sprawa_id")) == identifier and rows[0].get("symbol") == sign and rows[0].get("sprawa_tytul") == title
 
     before = details(source, case_id)
     original_rows = visible(source, symbol)
@@ -845,7 +840,7 @@ def verify_case_transfer(path, invalid):
         "sprawa_id": case_id, "stanowisko_przekazujace_id": source,
         "przekazano_do_stanowisko_id": target,
         "przekazano_do_user_id": 2147483647 if invalid else target_user,
-        "komentarz": "Automatyczna weryfikacja API SD",
+        "komentarz": "Przekazuję sprawę do dalszego prowadzenia.",
     })
     checks = []
 
@@ -893,8 +888,11 @@ def verify_finance(path, mode, document_id, title):
     get = client(config)
     document = get("szczegoly-dokumentu", dokument_id=document_id,
                    czy_szczegoly_interesantow="false", czy_tresc_zalacznikow="false")
+    subject, _, number = title.partition(" – ")
     if (not isinstance(document, dict) or str(document.get("dokument_id")) != str(document_id)
-            or document.get("dokument_tytul") != title or not title.startswith("Faktura papierowa ")):
+            or document.get("dokument_tytul") != title
+            or subject not in {"Faktura za " + service for service in INVOICE_SERVICES}
+            or not re.fullmatch(r"FV/[0-9]{5}/[0-9]{2}/[0-9]{4}", number)):
         raise ValueError(f"Dokument {document_id}: nie potwierdzono tożsamości własnej faktury testowej.")
 
     read_endpoint = "opisy-dokumentu-finansowego"
@@ -919,7 +917,7 @@ def verify_finance(path, mode, document_id, title):
         endpoint = "ustaw-opis-dokumentu-finansowego"
         check("GET", read_endpoint, "Odczyt obiegu zwraca ID właściwej faktury", True)
         http, response = post_form(config, endpoint, {
-            "dokument_id": document_id, "opis": f"Opis testowy SD - faktura {document_id}",
+            "dokument_id": document_id, "opis": f"Potwierdzono zgodność z zamówieniem. {title}",
         })
     else:
         endpoint = "ustaw-dokument-finansowy-status-oplacony"
@@ -927,7 +925,7 @@ def verify_finance(path, mode, document_id, title):
         if paid(before):
             return "FAIL", 200, 0, 1, checks
         http, response = post_form(config, endpoint, {
-            "dokument_id": document_id, "komentarz": f"Test API SD - status opłacony, faktura {document_id}",
+            "dokument_id": document_id, "komentarz": "Należność uregulowano przelewem.",
         })
 
     check("POST", endpoint, "Zapis potwierdzony przez HTTP i kod biznesowy 200",

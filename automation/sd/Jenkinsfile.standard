@@ -57,6 +57,7 @@ pipeline {
   options { disableConcurrentBuilds(); skipDefaultCheckout() }
   parameters {
     choice(name: 'PROFILE', choices: choicesList, description: 'Wybierz profil (alias | nazwa | instancja | stanowisko | JRWA). Dodawanie profili w API-PROFILE, konfiguracja ręczna w API-ZASILANIE. Odśwież listę nie tworzy spraw.')
+    string(name: 'JRWA', defaultValue: '', trim: true, description: 'Opcjonalnie jedna klasa, np. 5344. Puste pole zachowuje JRWA z profilu. Zmiana dotyczy tylko tej partii.')
     string(name: 'CASES', defaultValue: '10', trim: true, description: 'Łączna liczba spraw (1–1000). Dla 10 powstanie 5 bieżących i 5 zakończonych z dwóch poprzednich lat. Buduj zapisuje dane bez dalszych pytań.')
   }
   stages {
@@ -68,10 +69,12 @@ pipeline {
           def row = profiles[params.PROFILE]
           if (!row) { error('Brak aktualnego profilu. Sprawdź API-PROFILE i otwórz formularz ponownie.') }
           def target = row[1]
+          def code = params.JRWA?.trim() ?: row[3]
+          if (!(code ==~ /[A-Za-z0-9_-]{1,32}/)) { error('Wpisz jedną klasę JRWA lub zostaw pole puste.') }
           def run = build job: 'API-ZASILANIE', wait: true, propagate: false, parameters: [
-            string(name: 'PROFILE', value: params.PROFILE), string(name: 'EZD_INSTANCE', value: params.PROFILE.split(' ')[0]), string(name: 'MODE', value: 'Standard'), string(name: 'CASES', value: params.CASES)
+            string(name: 'PROFILE', value: params.PROFILE), string(name: 'EZD_INSTANCE', value: params.PROFILE.split(' ')[0]), string(name: 'MODE', value: 'Standard'), string(name: 'JRWA', value: code), string(name: 'CASES', value: params.CASES)
           ]
-          currentBuild.description = "${target} | ${params.CASES} spraw | API-ZASILANIE #${run.number}"
+          currentBuild.description = "${target} | JRWA ${code} | ${params.CASES} spraw | API-ZASILANIE #${run.number}"
           echo "Raporty CSV i JSONL w ${run.absoluteUrl}"
           if (run.result != 'SUCCESS') { error("Sprawdź API-ZASILANIE #${run.number} przed ponowieniem.") }
         }

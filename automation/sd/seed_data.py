@@ -67,9 +67,12 @@ def emit(**event):
     print(json.dumps(event, ensure_ascii=False), flush=True)
 
 
-def make_pdf(document_id):
-    """Minimal single-page PDF, unique to this synthetic document."""
-    text = f"BT /F1 14 Tf 50 750 Td (eZD - dokument testowy {document_id}) Tj ET\n"
+def make_pdf(title):
+    """Single-page PDF with a readable subject instead of an internal ID."""
+    import unicodedata
+    plain = unicodedata.normalize("NFKD", title.replace("ł", "l").replace("Ł", "L")).encode("ascii", "ignore").decode()
+    plain = re.sub(r"[^a-zA-Z0-9 ,.-]", "", plain)[:74]
+    text = f"BT /F1 10 Tf 50 750 Td (Zalacznik: {plain}) Tj ET\n"
     objects = [
         "<< /Type /Catalog /Pages 2 0 R >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -89,9 +92,9 @@ def make_pdf(document_id):
     return content.encode("ascii")
 
 
-def add_pdf(post, get, did):
-    content = base64.b64encode(make_pdf(did)).decode("ascii")
-    name = f"test-{did}.pdf"
+def add_pdf(post, get, did, title):
+    content = base64.b64encode(make_pdf(title)).decode("ascii")
+    name = "Zalacznik do pisma.pdf"
     saved = post("sd", "dodaj-zalacznik-do-dokumentu", dokument_id=did, file_name=name,
                  file_mime="application/pdf", file_content=content)
     require(saved, dokument_id=did)
@@ -104,13 +107,15 @@ def add_pdf(post, get, did):
 
 
 # Pools from TESTY WERSJI API SD, including repeated entries to preserve weighting.
-FIRST_NAMES = (
+MALE_NAMES = (
     "Jan", "Piotr", "Krzysztof", "Michał", "Tomasz", "Paweł", "Andrzej",
     "Marcin", "Mateusz", "Jakub", "Łukasz", "Adam", "Marek", "Grzegorz",
     "Dariusz", "Rafał", "Kamil", "Patryk", "Damian", "Bartosz",
     "Wojciech", "Maciej", "Szymon", "Mikołaj", "Karol", "Sebastian",
     "Artur", "Norbert", "Przemysław", "Daniel", "Robert", "Tadeusz",
     "Jerzy", "Henryk", "Zbigniew", "Jacek", "Ryszard", "Cezary",
+)
+FEMALE_NAMES = (
     "Anna", "Katarzyna", "Agnieszka", "Magdalena", "Ewa", "Joanna",
     "Małgorzata", "Monika", "Aleksandra", "Natalia", "Paulina",
     "Karolina", "Patrycja", "Marta", "Justyna", "Weronika",
@@ -118,6 +123,7 @@ FIRST_NAMES = (
     "Maria", "Hanna", "Oliwia", "Wiktoria", "Laura", "Alicja",
     "Antonina", "Gabriela", "Lena", "Dominika", "Sylwia",
 )
+FIRST_NAMES = MALE_NAMES + FEMALE_NAMES
 LAST_NAMES = (
     "Nowak", "Kowalski", "Wiśniewski", "Wójcik", "Kowalczyk",
     "Kamiński", "Lewandowski", "Zieliński", "Szymański", "Woźniak",
@@ -149,16 +155,49 @@ ADDRESSES = (
 )
 
 
-def add_person(post, get, did):
-    first, last = choice(FIRST_NAMES), choice(LAST_NAMES)
+def surname(base, female):
+    if base == "Czarna":
+        return "Czarna" if female else "Czarny"
+    if female and base.endswith(("ski", "cki", "dzki")):
+        return base[:-1] + "a"
+    return base
+
+
+def person_data(pesel=None):
+    names = FIRST_NAMES if not pesel else (MALE_NAMES if int(pesel[9]) % 2 else FEMALE_NAMES)
+    first = choice(names)
+    last = surname(choice(LAST_NAMES), first in FEMALE_NAMES)
     name = f"{first} {last}"
     city, code, streets = choice(ADDRESSES)
     street = choice(streets)
     house, flat = str(randint(1, 200)), str(randint(1, 100))
     fields = dict(typ="osoba", imie=first, nazwisko=last, nazwa=name, miasto=city,
                   kod_pocztowy=code, ulica=street, nr_domu=house, nr_mieszkania=flat)
-    saved = post("sd", "dodaj-interesanta-do-dokumentu", dokument_id=did,
-                 **{f"interesant[{key}]": value for key, value in fields.items()})
+    if pesel:
+        fields["pesel"] = pesel
+    return fields
+
+
+def person_form(fields):
+    return {f"interesant[{key}]": value for key, value in fields.items()}
+
+
+def check_person(people, person, fields):
+    if not isinstance(people, list) or len(people) != 1:
+        raise ValueError(f"Dokument: brak jednoznacznych danych interesanta {person}.")
+    require(people[0], interesant_id=person, interesant_typ="osoba", interesant_imie=fields["imie"],
+            interesant_nazwisko=fields["nazwisko"], interesant_nazwa=fields["nazwa"])
+    addresses = people[0].get("interesantAdres")
+    if not isinstance(addresses, list) or len(addresses) != 1:
+        raise ValueError(f"Interesant {person}: oczekiwano jednego adresu.")
+    require(addresses[0], interesant_id=person, interesant_adres_miasto=fields["miasto"],
+            interesant_adres_kod_pocztowy=fields["kod_pocztowy"], interesant_adres_ulica=fields["ulica"],
+            interesant_adres_nrdomu=fields["nr_domu"], interesant_adres_nrmieszkania=fields["nr_mieszkania"])
+
+
+def add_person(post, get, did, fields=None):
+    fields = fields or person_data()
+    saved = post("sd", "dodaj-interesanta-do-dokumentu", dokument_id=did, **person_form(fields))
     require(saved, dokument_id=did)
     person = str(saved.get("interesant_id"))
     if not person.isdecimal() or int(person) <= 0:
@@ -166,18 +205,8 @@ def add_person(post, get, did):
     rows = get("lista-interesantow-w-dokumencie", dokument_id=did)
     if not isinstance(rows, list) or len(rows) != 1:
         raise ValueError(f"Dokument {did}: oczekiwano jednego interesanta.")
-    require(rows[0], id=person, nazwa=name)
-    people = get("wez-interesanta", interesant_id=person)
-    if not isinstance(people, list) or len(people) != 1:
-        raise ValueError(f"Dokument {did}: brak jednoznacznych danych interesanta {person}.")
-    require(people[0], interesant_id=person, interesant_typ="osoba", interesant_imie=first,
-            interesant_nazwisko=last, interesant_nazwa=name)
-    addresses = people[0].get("interesantAdres")
-    if not isinstance(addresses, list) or len(addresses) != 1:
-        raise ValueError(f"Dokument {did}: oczekiwano jednego adresu interesanta {person}.")
-    require(addresses[0], interesant_id=person, interesant_adres_miasto=city,
-            interesant_adres_kod_pocztowy=code, interesant_adres_ulica=street,
-            interesant_adres_nrdomu=house, interesant_adres_nrmieszkania=flat)
+    require(rows[0], id=person, nazwa=fields["nazwa"])
+    check_person(get("wez-interesanta", interesant_id=person), person, fields)
     return person
 
 
@@ -204,15 +233,12 @@ SUBJECTS = {
     "3122": ("wymiaru podatku leśnego", "korekty deklaracji na podatek leśny"),
     "3123": ("łącznego zobowiązania podatkowego rolnika", "korekty nakazu płatniczego dla rolnika"),
     "3124": ("podatku od środków transportowych", "korekty deklaracji podatkowej po sprzedaży pojazdu"),
-    "3125": ("rozłożenia podatku na raty", "zwrotu nadpłaty podatku", "odroczenia terminu płatności podatku",
-             "umorzenia zaległości podatkowej", "korekty rozliczenia podatku osoby fizycznej"),
     "3126": ("podatku od spadku", "podatku od darowizny"),
     "3127": ("łącznego zobowiązania podatkowego osoby niebędącej rolnikiem",),
     "3130": ("zwrotu opłaty skarbowej", "zwolnienia z opłaty skarbowej"),
     "3131": ("rozliczenia opłaty eksploatacyjnej", "korekty opłaty eksploatacyjnej"),
     "3132": ("poboru opłaty targowej", "rozliczenia opłaty targowej"),
     "3133": ("rozliczenia opłaty ewidencyjnej CEPiK",),
-    "5344": ("wydania dowodu osobistego", "wymiany dowodu osobistego", "utraty dowodu osobistego"),
     "5345": ("udostępnienia danych z ewidencji ludności", "zaświadczenia o zameldowaniu"),
     "5361": ("wydania zaświadczenia o braku przeszkód do zawarcia małżeństwa",),
     "6131": ("zezwolenia na usunięcie drzewa", "usunięcia krzewów z terenu działki"),
@@ -259,7 +285,78 @@ def draw_title(labels, subjects, used):
     return title, subject
 
 
+INVOICE_SERVICES = (
+    "dostawę papieru do drukarek", "przegląd instalacji elektrycznej",
+    "serwis urządzeń biurowych", "wymianę oświetlenia w sali obrad",
+    "dostawę materiałów biurowych", "naprawę kserokopiarki",
+)
+
+
+def invoice_data():
+    now = datetime.now(ZoneInfo("Europe/Warsaw"))
+    number = f"FV/{randint(10000, 99999)}/{now:%m/%Y}"
+    return dict(number=number, title=f"Faktura za {choice(INVOICE_SERVICES)} – {number}")
+
+
+# Case subject, incoming correspondence, outgoing correspondence.
+TOPICS = {
+    "3125": (
+        ("Zwrot nadpłaty podatku od nieruchomości", "Wniosek o zwrot nadpłaty podatku od nieruchomości", "Zawiadomienie o zwrocie nadpłaty podatku od nieruchomości"),
+        ("Rozłożenie zaległości podatkowej na raty", "Wniosek o rozłożenie zaległości podatkowej na raty", "Propozycja harmonogramu spłaty zaległości podatkowej"),
+        ("Korekta powierzchni użytkowej budynku mieszkalnego", "Informacja o zmianie powierzchni użytkowej budynku", "Wezwanie do przedłożenia pomiarów powierzchni budynku"),
+        ("Odroczenie terminu płatności podatku rolnego", "Prośba o odroczenie płatności podatku rolnego", "Zawiadomienie o nowym terminie płatności podatku rolnego"),
+        ("Umorzenie odsetek od zaległości podatkowej", "Wniosek o umorzenie odsetek za zwłokę", "Wezwanie do uzupełnienia wniosku o umorzenie odsetek"),
+        ("Zaliczenie nadpłaty na poczet przyszłych rat podatku", "Dyspozycja zaliczenia nadpłaty na kolejną ratę podatku", "Potwierdzenie rozliczenia nadpłaty na poczet kolejnych rat"),
+        ("Zmiana wymiaru podatku po sprzedaży mieszkania", "Zgłoszenie sprzedaży lokalu mieszkalnego", "Informacja o zmianie wymiaru podatku po sprzedaży lokalu"),
+        ("Zwolnienie budynku gospodarczego z podatku od nieruchomości", "Wniosek o zwolnienie budynku gospodarczego z podatku", "Wezwanie do udokumentowania sposobu użytkowania budynku gospodarczego"),
+        ("Ustalenie wysokości podatku leśnego po nabyciu gruntu", "Informacja o nabyciu działki leśnej", "Zawiadomienie o wysokości podatku leśnego"),
+        ("Wyjaśnienie rozbieżności w rozliczeniu podatku od nieruchomości", "Kopia potwierdzenia wpłaty raty podatku od nieruchomości", "Wyjaśnienie sposobu zaksięgowania wpłaty podatku od nieruchomości"),
+        ("Zmiana podatnika po nabyciu spadku", "Zgłoszenie nabycia nieruchomości w drodze spadku", "Wezwanie do przedstawienia dokumentów potwierdzających nabycie spadku"),
+        ("Korekta udziałów współwłaścicieli nieruchomości", "Zgłoszenie zmiany udziałów we współwłasności działki", "Potwierdzenie aktualizacji udziałów w ewidencji podatkowej"),
+    ),
+    "001": (
+        ("Przygotowanie sesji poświęconej raportowi o stanie gminy", "Zgłoszenie udziału mieszkańca w debacie nad raportem", "Potwierdzenie udziału w debacie nad raportem o stanie gminy"),
+        ("Rozpatrzenie zmian w budżecie na sesji rady gminy", "Projekt zmian w budżecie gminy", "Przekazanie materiałów na sesję w sprawie zmian budżetowych"),
+        ("Udostępnienie nagrania z sesji rady gminy", "Prośba o dostęp do nagrania obrad rady gminy", "Informacja o publikacji nagrania z sesji rady"),
+        ("Organizacja wspólnego posiedzenia komisji rady", "Propozycje tematów wspólnego posiedzenia komisji", "Zaproszenie na wspólne posiedzenie komisji rady"),
+        ("Zmiana miejsca obrad rady gminy", "Wniosek o przeniesienie obrad do sali konferencyjnej", "Zawiadomienie o zmianie miejsca sesji rady gminy"),
+        ("Ustalenie porządku obrad sesji rady gminy", "Wniosek o rozszerzenie porządku obrad", "Zawiadomienie o zmianie porządku obrad sesji rady gminy"),
+        ("Organizacja sesji budżetowej rady gminy", "Projekt budżetu do rozpatrzenia na sesji rady", "Zaproszenie na sesję budżetową rady gminy"),
+        ("Przyjęcie protokołu z sesji rady gminy", "Uwagi radnego do protokołu z sesji", "Odpowiedź na uwagi do protokołu z sesji"),
+        ("Zwołanie nadzwyczajnej sesji rady gminy", "Wniosek radnych o zwołanie sesji nadzwyczajnej", "Zawiadomienie o terminie sesji nadzwyczajnej"),
+        ("Uzgodnienie terminarza posiedzeń rady gminy", "Propozycja terminów posiedzeń rady gminy", "Harmonogram posiedzeń rady gminy"),
+    ),
+    "5344": (
+        ("Wymiana dowodu osobistego po upływie terminu ważności", "Wniosek o wydanie dowodu w związku z upływem terminu ważności", "Informacja o terminie odbioru dowodu osobistego"),
+        ("Wydanie dowodu osobistego dziecku", "Wniosek rodzica o wydanie dowodu osobistego dziecku", "Informacja o zasadach odbioru dowodu dziecka"),
+        ("Zawieszenie certyfikatów dowodu osobistego", "Zgłoszenie zawieszenia certyfikatów dowodu osobistego", "Potwierdzenie zawieszenia certyfikatów dowodu osobistego"),
+        ("Cofnięcie zawieszenia certyfikatów dowodu osobistego", "Zgłoszenie odnalezienia dowodu osobistego", "Potwierdzenie cofnięcia zawieszenia certyfikatów"),
+        ("Wymiana uszkodzonego dowodu osobistego", "Zgłoszenie uszkodzenia dowodu osobistego", "Informacja o wymianie uszkodzonego dokumentu"),
+        ("Przyjęcie wniosku o dowód osobisty w miejscu pobytu", "Prośba o wizytę urzędnika w miejscu pobytu", "Uzgodnienie terminu przyjęcia wniosku poza urzędem"),
+        ("Odbiór dowodu osobistego przez pełnomocnika", "Pełnomocnictwo do odbioru dowodu osobistego", "Informacja o warunkach odbioru dowodu przez pełnomocnika"),
+        ("Wymiana dowodu osobistego po zmianie nazwiska", "Wniosek o wymianę dowodu po zmianie nazwiska", "Zawiadomienie o możliwości odbioru nowego dowodu osobistego"),
+        ("Zgłoszenie utraty dowodu osobistego", "Zawiadomienie o utracie dowodu osobistego", "Potwierdzenie zgłoszenia utraty dowodu osobistego"),
+        ("Wydanie pierwszego dowodu osobistego", "Wniosek o wydanie pierwszego dowodu osobistego", "Wezwanie do uzupełnienia fotografii do dowodu osobistego"),
+    ),
+}
+
+
 def case_titles(code, items, used):
+    if code in TOPICS:
+        pool = TOPICS[code]
+        title, incoming, outgoing = choice([row for row in pool if row[0] not in used] or pool)
+        used.add(title)
+        documents = []
+        for direction, kind in items:
+            subject = incoming if direction == "DKP" else outgoing
+            label = KINDS.get(kind.lower())
+            if label and not subject.startswith(label + " "):
+                subject = f"{label} – {title[0].lower()}{title[1:]}"
+            if subject in documents:
+                subject = ("Uzupełnienie pisma" if direction == "DKP" else "Dodatkowe wyjaśnienia") + " – " + subject
+            documents.append(subject)
+        return title, documents
+
     subjects = SUBJECTS.get(code)
     if not subjects:
         subjects = (GROUPS[code[:2]],) if code[:2] in GROUPS else (
@@ -279,12 +376,12 @@ def case_titles(code, items, used):
 
 
 
-def populate(config, rows, batch, apply, pdf, dates, party):
+def populate(config, rows, batch, apply, pdf, dates, party, previous_titles=()):
     from sd_fixture import ORIGIN, REQUESTS, client, writer
     get = client(config)
     post = writer(config)
     cases, docs = set(), set()
-    used_titles = set()
+    used_titles = set(previous_titles)
     emit(instance=ORIGIN, batch=batch, apply=apply, pdf=pdf, party=party, cases=len(rows),
          documents=sum(len(items) for _, _, items in rows))
     for i, (day, code, items) in enumerate(rows, 1):
@@ -317,7 +414,7 @@ def populate(config, rows, batch, apply, pdf, dates, party):
                      sprawa_id=cid, dokument_id=did)
             else:
                 require(doc, sprawa_id=cid)
-            fid = add_pdf(post, get, did) if pdf else ""
+            fid = add_pdf(post, get, did, name) if pdf else ""
             person = add_person(post, get, did) if party else ""
             expected[did] = (name, kind, doc["symbol"], direction, fid, person)
         saved = get("lista-dokumentow-w-sprawie", sprawa_id=cid, **FLAGS)
@@ -418,7 +515,7 @@ def main(settings):
         if not isinstance(get("lista-spraw", jrwa=code, symbol_sprawy="ZASILANIE-" + uuid4().hex), list):
             raise ValueError("Nie udało się potwierdzić dostępu do listy spraw.")
     populate(cfg, schedule, uuid4().hex[:12], settings["APPLY"] == "true", settings.get("PDF") == "true", dates,
-             settings.get("PARTY") == "true")
+             settings.get("PARTY") == "true", settings.get("USED_TITLES", ()))
 
 
 if __name__ == "__main__":

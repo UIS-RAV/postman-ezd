@@ -197,13 +197,15 @@ Wszystkie cztery joby API czytają na węźle Jenkinsa `/opt/jenkins-test-automa
 
 3. Ustaw ACTION na **Sprawdź**. Job sprawdzi odczyt API, logowanie istniejącym profilem Playwright, stanowisko oraz dostępność klasy końcowej. Nie utworzy spraw. Podgląd nie potwierdza praw zapisu.
 4. **Zapisz** powtarza kontrolę i po sukcesie zapisuje profil. REPLACE zezwala na zastąpienie istniejącego wpisu. Playwright przechowuje ustawienia i ID poświadczenia w `~/.config/rav-playwright/seed-profiles/` bez wartości tokenu.
-5. Job automatycznie odświeża obie listy bez zasilania. Przeładuj formularz i wybierz PROFILE. Jeśli odświeżanie nie zakończyło się pomyślnie, użyj **Odśwież listy** w API-PROFILE. Profil ma pierwszeństwo przed ręczną instancją, stanowiskiem, JRWA i STANDARD_ROLE. Pola tokenu w jobie zasilającym pozostaw puste. Konfiguracja **Ręcznie** jest dostępna tylko w API-ZASILANIE.
+5. Job automatycznie odświeża obie listy bez zasilania. Przeładuj formularz i wybierz PROFILE. Jeśli odświeżanie nie zakończyło się pomyślnie, użyj **Odśwież listy** w API-PROFILE. Profil określa instancję, stanowisko, domyślną JRWA i STANDARD_ROLE. Pola tokenu w jobie zasilającym pozostaw puste. Konfiguracja **Ręcznie** jest dostępna tylko w API-ZASILANIE.
 
 Przy instalacji umieść seed_profiles.py obok seed_job.py na Playwright i zaktualizuj seed-close.spec.cjs. W tym samym folderze Jenkins skonfiguruj trzy joby z Jenkinsfile.profile, Jenkinsfile.seed i Jenkinsfile.standard.
 
 ### Szybka ścieżka
 
-W **API-ZASILANIE-STANDARD** wybierz zapisany PROFILE (alias | nazwa | instancja | stanowisko | JRWA), wpisz CASES (łącznie 1–1000, domyślnie 10) i kliknij **Buduj**. Zapis rozpocznie się bez pytań. Skrót wywołuje API-ZASILANIE w trybie Standard. W Jenkinsie użyj Jenkinsfile.standard w tym samym folderze co job główny z Jenkinsfile.seed.
+W **API-ZASILANIE-STANDARD** wybierz zapisany PROFILE (alias | nazwa | instancja | stanowisko | JRWA), opcjonalnie podaj jedną klasę JRWA, wpisz CASES (łącznie 1–1000, domyślnie 10) i kliknij **Buduj**. Zapis rozpocznie się bez pytań. Skrót wywołuje API-ZASILANIE w trybie Standard. W Jenkinsie użyj Jenkinsfile.standard w tym samym folderze co job główny z Jenkinsfile.seed.
+
+Puste JRWA zachowuje klasę z profilu. W trybie Standard inna klasa, np. 5344 zamiast 3125, obowiązuje dla obu części tylko tej partii. Playwright sprawdzi przed zapisem, czy stanowisko ma dostęp do aktywnej klasy końcowej. Zachowaj zera na początku symbolu, np. 001.
 
 Dla 10 powstaje 5 spraw bieżących otwartych i 5 historycznych (3 z poprzedniego roku i 2 ze starszego), zamykanych 31 grudnia właściwego roku. Dla nieparzystej liczby dodatkowa sprawa jest bieżąca. CASES=1 daje jedną otwartą. Skrót korzysta z ustawień wybranego profilu. Opcja **Odśwież listę** aktualizuje formularz bez tworzenia spraw. Domyślnie jedno pismo wychodzące, PDF i losowy interesant z polskim adresem na sprawę. Daty rejestracji i pism są bieżące. Zamknięcie nie przenosi sprawy do archiwum.
 
@@ -226,11 +228,13 @@ Dla każdej job wykona cztery operacje zapisu SD w kolejności:
 1. `nowa-sprawa` losuje temat według JRWA i tworzy sprawę z naturalnym tytułem.
 2. `nowy-dokument-w-sprawie` tworzy wychodzące pismo.
 3. `dodaj-zalacznik-do-dokumentu` dodaje PDF. Job porównuje zawartość po pobraniu.
-4. `dodaj-interesanta-do-dokumentu` dodaje osobę fizyczną. Dla każdego pisma job losuje imię i nazwisko niezależnie z list kolekcji TESTY WERSJI API SD. Losuje też miasto z kodem, ulicę z puli tego miasta, numer domu (1–200) i mieszkania (1–100). Dane są testowe, mogą się powtarzać i nie służą do wysyłki. Kod dotyczy miasta bez weryfikacji konkretnego budynku. Bez PESEL i NIP. Job sprawdza ID i nazwę na liście interesantów pisma, a następnie dane osoby i cały adres przez wez-interesanta.
+4. `dodaj-interesanta-do-dokumentu` dodaje osobę fizyczną. Dla każdego pisma job losuje imię i dobiera formę nazwiska do płci z list kolekcji TESTY WERSJI API SD. Losuje też miasto z kodem, ulicę z puli tego miasta, numer domu (1–200) i mieszkania (1–100). Dane są testowe, mogą się powtarzać i nie służą do wysyłki. Kod dotyczy miasta bez weryfikacji konkretnego budynku. Bez PESEL i NIP. Job sprawdza ID i nazwę na liście interesantów pisma, a następnie dane osoby i cały adres przez wez-interesanta.
 
 ### Tytuły i identyfikacja
 
-Generator korzysta z 33 szczegółowych zestawów tematów i grup dwucyfrowych gminnego JRWA z olcom2.
+API-ZASILANIE, STANDARD i API-SD-TR korzystają z generatora w seed_data.py. Dla 001 (sesje rady), 3125 (podatek od osób fizycznych) i 5344 (dowody osobiste) losowany jest komplet tytułów sprawy i korespondencji. Inne klasy korzystają ze słownika tematów i grup dwucyfrowych.
+Każdy nowo dodany interesant otrzymuje pełny adres. Po zapisie porównujemy imię, nazwisko i wszystkie pola adresowe. Dla prób z syntetycznym PESEL dobieramy imię zgodne z zakodowaną płcią. W próbach bez interesanta nie dodajemy osób.
+Identyfikacja nowej sprawy opiera się na ID i znaku. Prefiks dawnych tytułów służy wyłącznie do odczytu istniejących próbek i ustalenia wzorca znaku dla importu. W czasie aktualizacji pakietu Postmana i finance-smoke.spec.cjs na Playwright wstrzymaj uruchamianie prób finansowych. Numer faktury w tytule jest numerem handlowym. Identyfikatory wykonania pozostają w raportach.
 Dla nierozpoznanego prefiksu wybiera neutralny temat urzędowy. Przy innym wykazie znaczenie symboli może się różnić.
 Każde pismo dziedziczy temat sprawy. Formę tytułu określa rodzaj dokumentu, a dla zwykłego pisma kierunek DKP lub wychodzący.
 Tytuły mogą się powtarzać po wyczerpaniu puli. Numer partii, tytuły i JRWA znajdują się w CSV i JSONL.
