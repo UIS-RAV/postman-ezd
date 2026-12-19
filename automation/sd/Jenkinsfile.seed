@@ -11,8 +11,8 @@ PY
 '''
 }
 
-def perform(boolean save) {
-  def report = (save ? 'seed-' : 'plan-') + env.BUILD_NUMBER
+def perform(boolean save, String suffix = '') {
+  def report = (save ? 'seed-' : 'plan-') + env.BUILD_NUMBER + suffix
   withEnv(["REPORT=${report}", "APPLY=${save}"]) {
     try {
       if (params.TOKEN_ID) {
@@ -28,7 +28,7 @@ def perform(boolean save) {
       sh '''
 python3 - <<'PY'
 import os, csv, json, pathlib
-base = "seed-" + os.environ["BUILD_NUMBER"]
+base = os.environ["REPORT"]
 source = pathlib.Path(base+".jsonl")
 if not source.is_file():
     raise SystemExit(0)
@@ -66,7 +66,7 @@ pipeline {
   agent none
   options { disableConcurrentBuilds(); skipDefaultCheckout() }
   parameters {
-    choice(name: 'MODE', choices: ['Podgląd', 'Zapis', 'Kreator'], description: 'Podgląd i Zapis działają od razu dla bieżącego roku. Kreator pozwala wybrać lata i zamykanie. Każdy zapis tworzy nową partię.')
+    choice(name: 'MODE', choices: ['Podgląd', 'Zapis', 'Kreator', 'Standard'], description: 'Podgląd i Zapis działają od razu dla bieżącego roku. Kreator pozwala wybrać lata i zamykanie. Standard od razu zapisuje na olcom2 połowę historycznych i resztę bieżących, wyłącznie z domyślnymi opcjami poza CASES. Każdy zapis tworzy nową partię.')
     string(name: 'CASES', defaultValue: '1', trim: true, description: 'Liczba spraw łącznie (1–1000). W typowym wariancie zmieniasz tylko to pole.')
     string(name: 'EZD_INSTANCE', defaultValue: 'olcom2', trim: true, description: 'Nazwa instancji bez https://, np. olcom2.')
     string(name: 'JRWA', defaultValue: '3125', trim: true, description: 'Jedna lub kilka klas po przecinku, np. 3125,5344. Sprawy rozdzielamy cyklicznie.')
@@ -93,6 +93,35 @@ pipeline {
           env.CLOSE = 'false'
           env.SAVE = (params.MODE == 'Zapis').toString()
           currentBuild.description = "${instance} | ${params.MODE}"
+        }
+      }
+    }
+    stage('Standard') {
+      when { beforeAgent true; expression { params.MODE == 'Standard' } }
+      agent any
+      steps {
+        script {
+          if (!(params.CASES ==~ /[1-9][0-9]{0,2}|1000/)) { error('Podaj od 1 do 1000 spraw.') }
+          if (params.EZD_INSTANCE != 'olcom2' || params.JRWA != '3125' || params.TYPES != 'pismo' ||
+              params.OUTGOING != 'auto' || params.DKP != '0' || !params.PARTY || !params.PDF ||
+              params.STATION != 'stanowi_ds_wymia_podat_i_opla_wiejsk_1' || params.TOKEN_ID || env.USER_TOKEN) {
+            error('Standard wymaga ustawień domyślnych olcom2. Zmień tylko CASES lub wybierz Kreator.')
+          }
+          int total = params.CASES.toInteger()
+          int archived = total.intdiv(2)
+          int active = total - archived
+          int year = sh(script: 'TZ=Europe/Warsaw date +%Y', returnStdout: true).trim().toInteger()
+          currentBuild.description = "olcom2 | ${active} bieżących, ${archived} historycznych"
+          if (archived > 0) {
+            def years = archived == 1 ? "${year-1}" : "${year-1},${year-2}"
+            withEnv(["CASES=${archived}", "YEARS=${years}", "CLOSE=true", "PERCENT=100", "END_DATE=auto", "ROLE=merytoryczny"]) {
+              perform(false, '-historyczne')
+              perform(true, '-historyczne')
+            }
+          }
+          withEnv(["CASES=${active}", "YEARS=${year}", "CLOSE=false"]) {
+            perform(true, '-biezace')
+          }
         }
       }
     }
@@ -127,7 +156,7 @@ pipeline {
       }
     }
     stage('Podgląd') {
-      when { beforeAgent true; expression { params.MODE != 'Zapis' } }
+      when { beforeAgent true; expression { params.MODE in ['Podgląd', 'Kreator'] } }
       agent any
       steps {
         script {

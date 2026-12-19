@@ -172,6 +172,14 @@ dla odtwarzanej bazy opisuje [mapa wykonania](execution-map.md).
 [API-ZASILANIE](Jenkinsfile.seed) działa bez numeru TR. Korzysta z Jenkinsa, Playwright i Postmana.
 Nie zapisuje do Kiwi, nie wysyła korespondencji ani nie rejestruje wysyłki w DKW.
 
+### Szybka ścieżka na olcom2
+
+W **API-ZASILANIE-STANDARD** wpisz tylko CASES (łącznie 1–1000, domyślnie 10) i kliknij **Buduj**. Zapis rozpocznie się bez pytań. Skrót wywołuje API-ZASILANIE w trybie Standard. W Jenkinsie użyj Jenkinsfile.standard w tym samym folderze co job główny z Jenkinsfile.seed.
+
+Dla 10 powstaje 5 spraw bieżących otwartych i 5 historycznych (3 z poprzedniego roku i 2 ze starszego), zamykanych 31 grudnia właściwego roku. Dla nieparzystej liczby dodatkowa sprawa jest bieżąca. CASES=1 daje jedną otwartą. JRWA 3125, jedno pismo wychodzące, PDF i losowy interesant z polskim adresem na sprawę. Daty rejestracji i pism są bieżące. Zamknięcie nie przenosi sprawy do archiwum.
+
+Raporty CSV i JSONL obu partii znajdziesz w powiązanym wykonaniu API-ZASILANIE. W razie błędu sprawdź zapisane ID przed kolejnym uruchomieniem, ponieważ każde ponowienie tworzy nowe dane.
+
 ### Najczęstsze użycie
 
 Wybierz **Uruchom z parametrami**. Na olcom2 wystarczą MODE i CASES.
@@ -180,6 +188,7 @@ Wybierz **Uruchom z parametrami**. Na olcom2 wystarczą MODE i CASES.
 |---|---|
 | Podgląd (domyślny) | Wyświetla plan na bieżący rok i sprawdza odczyt API. Nie tworzy danych. |
 | Zapis | Natychmiast tworzy dane na bieżący rok i pozostawia otwarte sprawy. Bez dodatkowych ekranów. |
+| Standard | Szybka ścieżka powyżej. Pozostaw poza CASES ustawienia domyślne. |
 | Kreator | Po starcie otwórz bieżące wykonanie w Jenkinsie i wybierz **Input requested**. Podaj lata, ewentualnie zamykanie, a po podglądzie wybierz, czy zapisać. |
 
 Przy CASES=5 i pozostałych ustawieniach domyślnych powstanie pięć spraw w JRWA 3125.
