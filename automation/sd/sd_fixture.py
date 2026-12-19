@@ -4,9 +4,10 @@ import json
 import random
 import ssl
 import stat
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 from uuid import uuid4
@@ -363,3 +364,124 @@ def prepare_statements(path, modes):
         "SD_STATION": config["station"],
         **{f"SD_STATEMENT_{key.upper()}": str(sample[key]) for key in keys},
     }
+
+
+def verify_case_import(path, repeat):
+    config = read_config(path, False)
+    get = client(config)
+    jrwa = config["jrwa"]
+    now = datetime.now(ZoneInfo("Europe/Warsaw"))
+    # Borrow a real unit prefix and a historical JRWA year from reference data.
+    # This keeps the import outside the current numbering sequence.
+    folders = get("lista-podteczek", jrwa=jrwa)
+    if not isinstance(folders, list):
+        raise ValueError("Nie można odczytać podteczek z klasą JRWA do próby importu.")
+    reference = []
+    for row in folders:
+        parts = str(row.get("symbol", "")).split(".")
+        if len(parts) >= 4 and parts[1] == jrwa and parts[-1].isdigit() and len(parts[-1]) == 4:
+            year = int(parts[-1])
+            if year < now.year:
+                reference.append((year, parts[0]))
+    if not reference:
+        raise ValueError(f"Brak podteczki z historycznym rokiem i klasą JRWA {jrwa} do próby importu.")
+    year = max(year for year, _ in reference)
+    own_cases = get("lista-spraw", jrwa=jrwa)
+    if not isinstance(own_cases, list):
+        raise ValueError("Nie można odczytać znaku referencyjnej sprawy testowej.")
+    patterns = set()
+    for row in own_cases:
+        parts = str(row.get("symbol", "")).split(".")
+        if (str(row.get("sprawa_tytul", "")).startswith(config["case_title_prefix"])
+                and len(parts) in (4, 5) and parts[1] == jrwa and parts[3] == str(now.year)):
+            patterns.add((parts[0], tuple(parts[4:])))
+    if len(patterns) != 1:
+        raise ValueError("Brak jednoznacznego wzoru znaku bieżącej sprawy testowej.")
+    unit, initials = patterns.pop()
+    number = random.randrange(10_000, 100_000)
+    base_symbol = f"{unit}.{jrwa}.{number}.{year}"
+    symbol = ".".join((base_symbol, *initials))
+    title = f'{config["case_title_prefix"]} - import {uuid4().hex[:12]}'
+    deadline = datetime(year, 12, 31, 12).strftime("%Y-%m-%d %H:%M:%S")
+    title_field = "tytul_sprawy"
+
+    def matching():
+        rows = get("lista-spraw", symbol_sprawy=base_symbol, ignoruj_status_sprawy=1)
+        if not isinstance(rows, list):
+            raise ValueError(f"lista-spraw: nie zwrócono listy dla znaku {symbol}.")
+        return [row for row in rows if isinstance(row, dict)
+                and (row.get("symbol") == base_symbol
+                     or str(row.get("symbol", "")).startswith(base_symbol + "."))]
+
+    if matching():
+        raise ValueError(f"Próba importu: znak {symbol} jest już zajęty. Pominięto zapis.")
+
+    opener = build_opener(NoRedirect(), HTTPSHandler(context=ssl.create_default_context(cafile=config["ca_cert"])))
+    request_data = urlencode({"stanowisko_id": config["station"], title_field: title,
+                              "symbol_jrwa": jrwa, "termin_sprawy": deadline,
+                              "numer_sprawy": number, "symbol_sprawy": symbol, "rok": year}).encode()
+
+    def submit():
+        request = Request(f"{ORIGIN}/api.php/api/sd/importuj-sprawe", data=request_data,
+                          headers={"Accept": "application/json", "ezdtoken": config["token"]})
+        try:
+            response = opener.open(request, timeout=35)
+        except HTTPError as error:
+            response = error
+        except (URLError, TimeoutError):
+            raise ValueError(f"importuj-sprawe: brak odpowiedzi dla znaku {symbol}. Najpierw sprawdź zapis.") from None
+        with response:
+            status = response.code
+            try:
+                body = json.loads(response.read(MAX_RESPONSE + 1))
+            except ValueError:
+                body = None
+        return status, body if isinstance(body, dict) else {}
+
+    checks = []
+
+    def check(method, endpoint, name, passed):
+        checks.append({"method": method, "endpoint": endpoint, "name": name, "passed": passed})
+        return passed
+
+    def result(http):
+        passed = sum(item["passed"] for item in checks)
+        return ("PASS" if passed == len(checks) == 3 else "FAIL", http, passed, len(checks), checks)
+
+    http, body = submit()
+    created = body.get("data")
+    if not check("POST", "importuj-sprawe", "Pierwszy import: HTTP i kod biznesowy 200, zgodny znak i nadane ID",
+                 http == 200 and body.get("code") == 200 and nonempty_fields(created, "id", "symbol")
+                 and str(created["id"]).isdigit() and created["symbol"] == symbol):
+        return result(http)
+    case_id = str(created["id"])
+    print(f"Sprawa utworzona przez import: {symbol}, ID {case_id}", file=sys.stderr)
+
+    def details_match():
+        row = get("szczegoly-sprawy", sprawa_id=case_id, czy_lista_dokumentow="false",
+                  czy_szczegoly_interesantow="false", czy_tresc_zalacznikow="false")
+        expected = {"sprawa_id": case_id, "symbol": symbol, title_field: title, "jrwa_symbol": jrwa,
+                    "numer": str(number), "rok": str(year), "stanowisko_id": config["station"],
+                    "termin_sprawy": deadline}
+        return isinstance(row, dict) and all(str(row.get(key)) == value for key, value in expected.items())
+
+    if repeat:
+        if not details_match():
+            check("GET", "szczegoly-sprawy", "Dane pierwszego importu zgodne przed ponowieniem", False)
+            return result(http)
+        duplicate_http, duplicate = submit()
+        check("POST", "importuj-sprawe", "Ponowienie: HTTP i kod 500 oraz komunikat o istniejącym znaku",
+              duplicate_http == 500 and duplicate.get("code") == 500
+              and duplicate.get("message") == "Sprawa o danym symbolu już istnieje")
+    else:
+        check("GET", "szczegoly-sprawy", "Zgodne ID, znak, tytuł, JRWA, numer, rok, termin i stanowisko",
+              details_match())
+
+    rows = matching()
+    unique = (len(rows) == 1 and str(rows[0].get("sprawa_id")) == case_id
+              and rows[0]["symbol"] == symbol and rows[0].get("sprawa_tytul") == title)
+    if repeat:
+        unique = unique and details_match()
+    check("GET", "lista-spraw", "Dokładnie jeden rekord, pierwotne ID i dane sprawy" if repeat
+          else "Dokładnie jeden rekord o nadanym ID, znaku i tytule", unique)
+    return result(http)

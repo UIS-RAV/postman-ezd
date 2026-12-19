@@ -8,7 +8,10 @@ import subprocess
 import sys
 import time
 
-from sd_fixture import DEFAULT_CONFIG, ORIGIN, prepare, prepare_folders, prepare_person_cases, prepare_statements, seed
+from sd_fixture import (
+    DEFAULT_CONFIG, ORIGIN, prepare, prepare_folders, prepare_person_cases, prepare_statements, seed,
+    verify_case_import,
+)
 
 TARGET = ORIGIN
 RUNNER = Path(__file__).with_name("run-case-read.cjs")
@@ -31,12 +34,15 @@ CASES = {
     4876: ("statement", "API-SD-OSWIADCZENIA-001"),
     4877: ("statement-empty", "API-SD-OSWIADCZENIA-002"),
     4878: ("statement-types", "API-SD-OSWIADCZENIA-003"),
+    4879: ("case-import", "API-SD-IMPORT-001"),
+    4880: ("case-import-repeat", "API-SD-IMPORT-002"),
 }
 DOCUMENT_SUITE = {"list", "details", "documents", "document", "attachments", "attachment"}
 PERSON_MODES = {"people", "person"}
 FOLDER_MODES = {"folders-all", "folders-filter", "folders-empty"}
 PERSON_CASE_MODES = {"person-cases", "person-cases-separated", "person-cases-empty"}
 STATEMENT_MODES = {"statement", "statement-empty", "statement-types"}
+IMPORT_MODES = {"case-import", "case-import-repeat"}
 
 
 def execute(mode, case_id, fixture=None):
@@ -79,7 +85,7 @@ def main():
     folder_modes = modes & FOLDER_MODES
     person_case_modes = modes & PERSON_CASE_MODES
     statement_modes = modes & STATEMENT_MODES
-    document_modes = modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES
+    document_modes = modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES - IMPORT_MODES
     include_person = bool(document_modes & PERSON_MODES)
     seed_fixture = include_person or DOCUMENT_SUITE <= document_modes
     try:
@@ -113,7 +119,14 @@ def main():
         if mode not in modes:
             continue
         started = time.monotonic()
-        result = execute(mode, case_id, fixture)
+        if mode in IMPORT_MODES:
+            try:
+                result = verify_case_import(args.config, repeat=mode == "case-import-repeat")
+            except (OSError, ValueError) as error:
+                print(f"TC-{tc}: {error}", file=sys.stderr)
+                result = None
+        else:
+            result = execute(mode, case_id, fixture)
         duration = round(time.monotonic() - started, 1)
         if result is None:
             results[str(tc)] = {"outcome": "BLOCKED"}
