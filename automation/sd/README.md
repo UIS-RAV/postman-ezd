@@ -188,7 +188,7 @@ Dla każdej job wykona cztery operacje zapisu SD w kolejności:
 1. `nowa-sprawa` tworzy sprawę ze znacznikiem ZASILANIE i identyfikatorem partii.
 2. `nowy-dokument-w-sprawie` tworzy wychodzące pismo.
 3. `dodaj-zalacznik-do-dokumentu` dodaje PDF. Job porównuje zawartość po pobraniu.
-4. `dodaj-interesanta-do-dokumentu` dodaje osobę fizyczną. Imię Testowy, nazwisko Automat z identyfikatorem partii i dokumentu. Bez PESEL, NIP i adresu. Job sprawdza ID i nazwę na liście interesantów pisma.
+4. `dodaj-interesanta-do-dokumentu` dodaje osobę fizyczną. Dla każdego pisma job losuje imię i nazwisko niezależnie z list kolekcji TESTY WERSJI API SD. Losuje też miasto z kodem, ulicę z puli tego miasta, numer domu (1–200) i mieszkania (1–100). Dane są testowe, mogą się powtarzać i nie służą do wysyłki. Kod dotyczy miasta bez weryfikacji konkretnego budynku. Bez PESEL i NIP. Job sprawdza ID i nazwę na liście interesantów pisma, a następnie dane osoby i cały adres przez wez-interesanta.
 
 ### Zmiana próbki
 

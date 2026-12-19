@@ -5,6 +5,7 @@ from pathlib import Path
 from datetime import datetime, timedelta
 import json
 import re
+from random import choice, randint
 import sys
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -102,13 +103,62 @@ def add_pdf(post, get, did):
     return fid
 
 
-def add_person(post, get, did, batch):
-    first, last = "Testowy", f"Automat{batch.upper()}D{did}"
+# Pools from TESTY WERSJI API SD, including repeated entries to preserve weighting.
+FIRST_NAMES = (
+    "Jan", "Piotr", "Krzysztof", "Michał", "Tomasz", "Paweł", "Andrzej",
+    "Marcin", "Mateusz", "Jakub", "Łukasz", "Adam", "Marek", "Grzegorz",
+    "Dariusz", "Rafał", "Kamil", "Patryk", "Damian", "Bartosz",
+    "Wojciech", "Maciej", "Szymon", "Mikołaj", "Karol", "Sebastian",
+    "Artur", "Norbert", "Przemysław", "Daniel", "Robert", "Tadeusz",
+    "Jerzy", "Henryk", "Zbigniew", "Jacek", "Ryszard", "Cezary",
+    "Anna", "Katarzyna", "Agnieszka", "Magdalena", "Ewa", "Joanna",
+    "Małgorzata", "Monika", "Aleksandra", "Natalia", "Paulina",
+    "Karolina", "Patrycja", "Marta", "Justyna", "Weronika",
+    "Kinga", "Barbara", "Elżbieta", "Zofia", "Emilia", "Julia",
+    "Maria", "Hanna", "Oliwia", "Wiktoria", "Laura", "Alicja",
+    "Antonina", "Gabriela", "Lena", "Dominika", "Sylwia",
+)
+LAST_NAMES = (
+    "Nowak", "Kowalski", "Wiśniewski", "Wójcik", "Kowalczyk",
+    "Kamiński", "Lewandowski", "Zieliński", "Szymański", "Woźniak",
+    "Dąbrowski", "Kozłowski", "Jankowski", "Mazur", "Krawczyk",
+    "Piotrowski", "Grabowski", "Nowakowski", "Pawłowski", "Michalski",
+    "Król", "Wieczorek", "Wróbel", "Jabłoński", "Dudek",
+    "Stępień", "Jaworski", "Malinowski", "Adamczyk", "Walczak",
+    "Zając", "Górski", "Pawlak", "Rutkowski", "Sikora",
+    "Olszewski", "Baran", "Tomaszewski", "Pietrzak", "Marciniak",
+    "Kubiak", "Lis", "Jakubowski", "Wasilewski", "Kaczmarek",
+    "Kalinowski", "Bąk", "Piątek", "Chmielewski", "Sawicki",
+    "Czarnecki", "Kucharski", "Kopeć", "Kurek", "Borkowski",
+    "Kania", "Mazurek", "Kłos", "Bednarek", "Wilk",
+    "Głowacki", "Sokołowski", "Tomczak", "Kaczor", "Urban",
+    "Mucha", "Majewski", "Szczepański", "Błaszczyk", "Cieślak",
+    "Mikołajczyk", "Rogowski", "Domański", "Sobczak", "Szulc",
+    "Kowalik", "Krajewski", "Zalewski", "Olejniczak", "Kołodziej",
+    "Kubiak", "Włodarczyk", "Bielawski", "Rybak", "Pawelski",
+    "Ratajczak", "Gajewski", "Musiał", "Sadowski", "Czarna",
+    "Brzeziński", "Matuszewski", "Kędzierski", "Puchała", "Kurek",
+)
+ADDRESSES = (
+    ("Świebodzice", "58-160", ("Wałbrzyska", "Piłsudskiego", "Mickiewicza", "Sienkiewicza", "Żeromskiego")),
+    ("Wrocław", "50-001", ("Legnicka", "Grabiszyńska", "Powstańców Śląskich", "Hallera", "Kościuszki")),
+    ("Warszawa", "00-001", ("Marszałkowska", "Puławska", "Aleje Jerozolimskie", "Mokotowska", "Targowa")),
+    ("Kraków", "30-001", ("Dietla", "Karmelicka", "Opolska", "Lubicz", "Starowiślna")),
+    ("Poznań", "60-001", ("Głogowska", "Dąbrowskiego", "Hetmańska", "Grunwaldzka", "Bukowska")),
+    ("Gdańsk", "80-001", ("Kartuska", "Grunwaldzka", "Długa", "Słowackiego", "Kołobrzeska")),
+)
+
+
+def add_person(post, get, did):
+    first, last = choice(FIRST_NAMES), choice(LAST_NAMES)
     name = f"{first} {last}"
-    saved = post("sd", "dodaj-interesanta-do-dokumentu", dokument_id=did, **{
-        "interesant[typ]": "osoba", "interesant[imie]": first,
-        "interesant[nazwisko]": last, "interesant[nazwa]": name,
-    })
+    city, code, streets = choice(ADDRESSES)
+    street = choice(streets)
+    house, flat = str(randint(1, 200)), str(randint(1, 100))
+    fields = dict(typ="osoba", imie=first, nazwisko=last, nazwa=name, miasto=city,
+                  kod_pocztowy=code, ulica=street, nr_domu=house, nr_mieszkania=flat)
+    saved = post("sd", "dodaj-interesanta-do-dokumentu", dokument_id=did,
+                 **{f"interesant[{key}]": value for key, value in fields.items()})
     require(saved, dokument_id=did)
     person = str(saved.get("interesant_id"))
     if not person.isdecimal() or int(person) <= 0:
@@ -117,6 +167,17 @@ def add_person(post, get, did, batch):
     if not isinstance(rows, list) or len(rows) != 1:
         raise ValueError(f"Dokument {did}: oczekiwano jednego interesanta.")
     require(rows[0], id=person, nazwa=name)
+    people = get("wez-interesanta", interesant_id=person)
+    if not isinstance(people, list) or len(people) != 1:
+        raise ValueError(f"Dokument {did}: brak jednoznacznych danych interesanta {person}.")
+    require(people[0], interesant_id=person, interesant_typ="osoba", interesant_imie=first,
+            interesant_nazwisko=last, interesant_nazwa=name)
+    addresses = people[0].get("interesantAdres")
+    if not isinstance(addresses, list) or len(addresses) != 1:
+        raise ValueError(f"Dokument {did}: oczekiwano jednego adresu interesanta {person}.")
+    require(addresses[0], interesant_id=person, interesant_adres_miasto=city,
+            interesant_adres_kod_pocztowy=code, interesant_adres_ulica=street,
+            interesant_adres_nrdomu=house, interesant_adres_nrmieszkania=flat)
     return person
 
 
@@ -160,7 +221,7 @@ def populate(config, rows, batch, apply, pdf, dates, party):
             else:
                 require(doc, sprawa_id=cid)
             fid = add_pdf(post, get, did) if pdf else ""
-            person = add_person(post, get, did, batch) if party else ""
+            person = add_person(post, get, did) if party else ""
             expected[did] = (name, kind, doc["symbol"], direction, fid, person)
         saved = get("lista-dokumentow-w-sprawie", sprawa_id=cid, **FLAGS)
         if not isinstance(saved, list) or len(saved) != len(expected) or {
