@@ -54,13 +54,39 @@ class SeedTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 seed.closing_dates(dict(settings, END_DATE=value), rows, today)
 
-    def test_person_must_be_linked(self):
+    def test_random_person_and_address(self):
         post = Mock(return_value={"dokument_id": "42", "interesant_id": 88})
-        get = Mock(return_value=[{"id": 88, "nazwa": "Testowy AutomatABCD42"}])
-        self.assertEqual(seed.add_person(post, get, "42", "abc"), "88")
-        get.return_value = []
+        name = "Łukasz Wójcik"
+        address = dict(interesant_id=88, interesant_adres_miasto="Gdańsk",
+                       interesant_adres_kod_pocztowy="80-001", interesant_adres_ulica="Długa",
+                       interesant_adres_nrdomu="200", interesant_adres_nrmieszkania="1")
+        person = dict(interesant_id=88, interesant_nazwa=name, interesant_typ="osoba",
+                      interesant_imie="Łukasz", interesant_nazwisko="Wójcik", interesantAdres=[address])
+        city = next(row for row in seed.ADDRESSES if row[0] == "Gdańsk")
+        linked = [{"id": 88, "nazwa": name}]
+
+        def run(rows):
+            get = Mock(side_effect=[rows, [person]])
+            with patch.object(seed, "choice", side_effect=["Łukasz", "Wójcik", city, "Długa"]) as pick, \
+                    patch.object(seed, "randint", side_effect=[200, 1]) as number:
+                result = seed.add_person(post, get, "42")
+                self.assertEqual([x.args[0] for x in pick.call_args_list],
+                                 [seed.FIRST_NAMES, seed.LAST_NAMES, seed.ADDRESSES, city[2]])
+                self.assertEqual([x.args for x in number.call_args_list], [(1, 200), (1, 100)])
+                return result
+
+        self.assertEqual(run(linked), "88")
+        fields = dict(typ="osoba", imie="Łukasz", nazwisko="Wójcik", nazwa=name, miasto="Gdańsk",
+                      kod_pocztowy="80-001", ulica="Długa", nr_domu="200", nr_mieszkania="1")
+        post.assert_called_once_with("sd", "dodaj-interesanta-do-dokumentu", dokument_id="42",
+                                     **{f"interesant[{k}]": v for k, v in fields.items()})
         with self.assertRaises(ValueError):
-            seed.add_person(post, get, "42", "abc")
+            run([])
+        for bad in ([], [address, address], [dict(address, interesant_id=89)],
+                    [dict(address, interesant_adres_nrdomu="201")]):
+            person["interesantAdres"] = bad
+            with self.assertRaises(ValueError):
+                run(linked)
 
     def test_confirm_actual_date(self):
         case = dict(id="42", symbol="ABC", title="test", close="2025-12-31")
