@@ -22,6 +22,15 @@ const cases = {
     'SD_PERSON_CASE_B_PESEL', 'SD_PERSON_CASE_B_ID', 'SD_PERSON_CASE_B_TITLE',
   ]],
   'person-cases-empty': ['API-SD-SPRAWY-INTERESANTA-003', ['SD_PERSON_CASE_EMPTY_PESEL']],
+  statement: ['API-SD-OSWIADCZENIA-001', [
+    'SD_STATEMENT_FROM', 'SD_STATEMENT_TO', 'SD_STATEMENT_CONSENT_PESEL',
+    'SD_STATEMENT_CONSENT_DATE', 'SD_STATEMENT_CONSENT_DOCUMENT',
+  ]],
+  'statement-empty': ['API-SD-OSWIADCZENIA-002', ['SD_STATEMENT_FROM', 'SD_STATEMENT_TO', 'SD_STATEMENT_ABSENT_PESEL']],
+  'statement-types': ['API-SD-OSWIADCZENIA-003', [
+    'SD_STATEMENT_FROM', 'SD_STATEMENT_TO', 'SD_STATEMENT_CONSENT_PESEL', 'SD_STATEMENT_CONSENT_DATE',
+    'SD_STATEMENT_CONSENT_DOCUMENT', 'SD_STATEMENT_WITHDRAWAL_PESEL', 'SD_STATEMENT_WITHDRAWAL_DATE',
+  ]],
 };
 const command = process.argv[2] || 'list';
 const json = process.argv[3] === '--json';
@@ -67,12 +76,23 @@ newman.run({
   const blocked = error || statuses.length !== expectedRequests ||
     statuses.some(code => !code || [401, 403].includes(code));
   const outcome = blocked ? 'BLOCKED' : failed ? 'FAIL' : 'PASS';
+  const checks = (run?.executions ?? []).flatMap(execution => {
+    const item = collection.item.find(candidate => candidate.name === execution.item.name);
+    if (!item) return [];
+    const endpoint = item.request.url.path.at(-1);
+    return (execution.assertions ?? []).flatMap(assertion => {
+      const isStatic = item.event.some(event => event.script.exec.some(
+        line => line.includes("pm.test('" + assertion.assertion + "',")));
+      return isStatic ? [{ endpoint, name: assertion.assertion, passed: !assertion.error }] : [];
+    });
+  });
   const result = {
     caseId,
     outcome,
     httpStatus: status ?? null,
     passedAssertions: (assertions?.total ?? 0) - (assertions?.failed ?? 0),
     totalAssertions: assertions?.total ?? 0,
+    checks,
   };
   if (json) {
     console.log(JSON.stringify(result));

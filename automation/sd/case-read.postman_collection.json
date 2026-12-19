@@ -1080,6 +1080,237 @@
           }
         }
       ]
+    },
+    {
+      "name": "API-SD-OSWIADCZENIA-001 – odczyt zgody osoby",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/get-oswiadczenia?szablon=OSW_1&data_od={{sd_statement_from}}&data_do={{sd_statement_to}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "get-oswiadczenia"
+          ],
+          "query": [
+            {
+              "key": "szablon",
+              "value": "OSW_1"
+            },
+            {
+              "key": "data_od",
+              "value": "{{sd_statement_from}}"
+            },
+            {
+              "key": "data_do",
+              "value": "{{sd_statement_to}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Odczyt oświadczeń odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Kod biznesowy 200 oraz sekcje PESEL i REGON w odpowiedzi', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  for (const key of ['pesel', 'regon']) {",
+              "    const entries = payload.data[key];",
+              "    pm.expect(entries != null && typeof entries === 'object').to.equal(true);",
+              "    if (Array.isArray(entries)) pm.expect(entries).to.have.lengthOf(0);",
+              "  }",
+              "});",
+              "if (payload?.code === 200) {",
+              "  pm.test('Zgoda dotyczy właściwej osoby, dokumentu i daty', () => {",
+              "    const consent = payload.data.pesel[pm.environment.get('sd_statement_consent_pesel')];",
+              "    pm.expect(consent?.typ, 'Typ oświadczenia osoby ze zgodą').to.equal('zgoda');",
+              "    pm.expect(consent.data).to.equal(pm.environment.get('sd_statement_consent_date'));",
+              "    pm.expect(String(consent.dokument_id)).to.equal(pm.environment.get('sd_statement_consent_document'));",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd odpowiedzi', () => pm.expect(payload?.code).not.to.equal(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-SD-OSWIADCZENIA-002 – osoba bez oswiadczenia",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/get-oswiadczenia?szablon=OSW_1&data_od={{sd_statement_from}}&data_do={{sd_statement_to}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "get-oswiadczenia"
+          ],
+          "query": [
+            {
+              "key": "szablon",
+              "value": "OSW_1"
+            },
+            {
+              "key": "data_od",
+              "value": "{{sd_statement_from}}"
+            },
+            {
+              "key": "data_do",
+              "value": "{{sd_statement_to}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Odczyt oświadczeń odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Kod biznesowy 200 oraz sekcje PESEL i REGON w odpowiedzi', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  for (const key of ['pesel', 'regon']) {",
+              "    const entries = payload.data[key];",
+              "    pm.expect(entries != null && typeof entries === 'object').to.equal(true);",
+              "    if (Array.isArray(entries)) pm.expect(entries).to.have.lengthOf(0);",
+              "  }",
+              "});",
+              "if (payload?.code === 200) {",
+              "  pm.test('Osoba bez oświadczenia nie występuje w odpowiedzi', () => {",
+              "    pm.expect(Object.hasOwn(payload.data.pesel, pm.environment.get('sd_statement_absent_pesel'))).to.equal(false);",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd odpowiedzi', () => pm.expect(payload?.code).not.to.equal(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-SD-OSWIADCZENIA-003 – rozroznienie typow",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "ezdtoken",
+            "value": "{{sd_token}}"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api.php/api/sd/get-oswiadczenia?szablon=OSW_1&data_od={{sd_statement_from}}&data_do={{sd_statement_to}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api.php",
+            "api",
+            "sd",
+            "get-oswiadczenia"
+          ],
+          "query": [
+            {
+              "key": "szablon",
+              "value": "OSW_1"
+            },
+            {
+              "key": "data_od",
+              "value": "{{sd_statement_from}}"
+            },
+            {
+              "key": "data_do",
+              "value": "{{sd_statement_to}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Odczyt oświadczeń odpowiada HTTP 200', () => pm.response.to.have.status(200));",
+              "let payload;",
+              "pm.test('Kod biznesowy 200 oraz sekcje PESEL i REGON w odpowiedzi', () => {",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.match(/^application\\/json(?:[; ]|$)/i);",
+              "  payload = pm.response.json();",
+              "  pm.expect(payload.code).to.equal(200);",
+              "  for (const key of ['pesel', 'regon']) {",
+              "    const entries = payload.data[key];",
+              "    pm.expect(entries != null && typeof entries === 'object').to.equal(true);",
+              "    if (Array.isArray(entries)) pm.expect(entries).to.have.lengthOf(0);",
+              "  }",
+              "});",
+              "if (payload?.code === 200) {",
+              "  pm.test('Zgoda i rezygnacja mają właściwe typy i daty', () => {",
+              "    const consent = payload.data.pesel[pm.environment.get('sd_statement_consent_pesel')];",
+              "    pm.expect(consent?.typ, 'Typ oświadczenia osoby ze zgodą').to.equal('zgoda');",
+              "    pm.expect(consent.data).to.equal(pm.environment.get('sd_statement_consent_date'));",
+              "    pm.expect(String(consent.dokument_id)).to.equal(pm.environment.get('sd_statement_consent_document'));",
+              "    const withdrawal = payload.data.pesel[pm.environment.get('sd_statement_withdrawal_pesel')];",
+              "    pm.expect(withdrawal?.typ, 'Typ oświadczenia drugiej osoby').to.equal('rezygnacja');",
+              "    pm.expect(withdrawal.data).to.equal(pm.environment.get('sd_statement_withdrawal_date'));",
+              "  });",
+              "} else {",
+              "  pm.test('Rozpoznano błąd odpowiedzi', () => pm.expect(payload?.code).not.to.equal(200));",
+              "}"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

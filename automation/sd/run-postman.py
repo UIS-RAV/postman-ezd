@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-from sd_fixture import DEFAULT_CONFIG, ORIGIN, prepare, prepare_folders, prepare_person_cases, seed
+from sd_fixture import DEFAULT_CONFIG, ORIGIN, prepare, prepare_folders, prepare_person_cases, prepare_statements, seed
 
 TARGET = ORIGIN
 RUNNER = Path(__file__).with_name("run-case-read.cjs")
@@ -28,11 +28,15 @@ CASES = {
     4873: ("person-cases", "API-SD-SPRAWY-INTERESANTA-001"),
     4874: ("person-cases-separated", "API-SD-SPRAWY-INTERESANTA-002"),
     4875: ("person-cases-empty", "API-SD-SPRAWY-INTERESANTA-003"),
+    4876: ("statement", "API-SD-OSWIADCZENIA-001"),
+    4877: ("statement-empty", "API-SD-OSWIADCZENIA-002"),
+    4878: ("statement-types", "API-SD-OSWIADCZENIA-003"),
 }
 DOCUMENT_SUITE = {"list", "details", "documents", "document", "attachments", "attachment"}
 PERSON_MODES = {"people", "person"}
 FOLDER_MODES = {"folders-all", "folders-filter", "folders-empty"}
 PERSON_CASE_MODES = {"person-cases", "person-cases-separated", "person-cases-empty"}
+STATEMENT_MODES = {"statement", "statement-empty", "statement-types"}
 
 
 def execute(mode, case_id, fixture=None):
@@ -61,7 +65,7 @@ def execute(mode, case_id, fixture=None):
     expected = 6 if mode == "person-cases-separated" else 3
     if status == "PASS" and (http != 200 or passed != expected or total != expected):
         return None
-    return status, http, passed, total
+    return status, http, passed, total, result.get("checks", [])
 
 
 def main():
@@ -74,13 +78,16 @@ def main():
         parser.error("Każdy tryb można wykonać tylko raz.")
     folder_modes = modes & FOLDER_MODES
     person_case_modes = modes & PERSON_CASE_MODES
-    document_modes = modes - FOLDER_MODES - PERSON_CASE_MODES
+    statement_modes = modes & STATEMENT_MODES
+    document_modes = modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES
     include_person = bool(document_modes & PERSON_MODES)
     seed_fixture = include_person or DOCUMENT_SUITE <= document_modes
     try:
         fixture = prepare_folders(args.config, folder_modes) if folder_modes else {}
         if person_case_modes:
             fixture.update(prepare_person_cases(args.config, person_case_modes))
+        if statement_modes:
+            fixture.update(prepare_statements(args.config, statement_modes))
         if document_modes:
             fixture.update(seed(args.config, include_person=include_person) if seed_fixture
                            else prepare(args.config, document_modes))
@@ -111,8 +118,9 @@ def main():
         if result is None:
             results[str(tc)] = {"outcome": "BLOCKED"}
         else:
-            outcome, http, passed, total = result
-            results[str(tc)] = {"outcome": outcome, "http": http, "passed": passed, "total": total, "duration": duration}
+            outcome, http, passed, total, checks = result
+            results[str(tc)] = {"outcome": outcome, "http": http, "passed": passed, "total": total,
+                                "duration": duration, "checks": checks}
     print(json.dumps(results))
     return 0
 
