@@ -3,8 +3,11 @@
 import argparse
 import json
 import math
+import os
 import re
 import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 PLAN_ID = 71
 IDLE, PASSED, FAILED = 1, 4, 5
@@ -31,23 +34,51 @@ CASES = {
     4880: ("case-import-repeat", "API-SD-IMPORT-002"),
     4881: ("case-transfer", "API-SD-PRZEKAZANIE-001"),
     4882: ("case-transfer-invalid", "API-SD-PRZEKAZANIE-002"),
+    4883: ("finance-description", "API-SD-FINANSE-001"),
+    4884: ("finance-paid", "API-SD-FINANSE-002"),
 }
+FINANCE_CASES = {4883, 4884}
+
+
+def execute_finance(host, selected):
+    root = Path(os.environ.get("EZD_PLAYWRIGHT_ROOT", "/opt/ezd-playwright-ts"))
+    with TemporaryDirectory(prefix="sd-finance-") as directory:
+        result = Path(directory) / "result.json"
+        env = {**os.environ, "SD_FINANCE_WORKER_HOST": host,
+               "SD_FINANCE_MODES": ",".join(CASES[tc][0] for tc in selected),
+               "SD_FINANCE_RESULT": str(result), "SD_FINANCE_ARTIFACTS": str(Path(directory) / "artifacts")}
+        process = subprocess.run(
+            ["node", str(root / "node_modules/@playwright/test/cli.js"), "test",
+             "--config", str(Path(__file__).with_name("finance-playwright.config.cjs"))],
+            env=env, capture_output=True, text=True, timeout=480, check=False,
+        )
+        if process.stdout.strip():
+            print(process.stdout.strip())
+        if process.returncode or not result.is_file():
+            raise ValueError(f"Weryfikacja faktury przez Playwright zakończyła się kodem {process.returncode}.")
+        return json.loads(result.read_text(encoding="utf-8"))
 
 
 def execute_remote(host, selected):
     command = 'exec python3 "$HOME/postman/api-tests/current/run-postman.py"'
-    command += " " + " ".join(CASES[tc][0] for tc in selected)
+    remaining = [tc for tc in selected if tc not in FINANCE_CASES]
+    finance = [tc for tc in selected if tc in FINANCE_CASES]
+    command += " " + " ".join(CASES[tc][0] for tc in remaining)
     try:
-        process = subprocess.run(
-            ["ssh", "-n", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
-             "-o", "ConnectTimeout=10", "--", host, command],
-            capture_output=True, text=True, timeout=600, check=False,
-        )
-        if process.stderr.strip():
-            print(process.stderr.strip())
-        if process.returncode:
-            raise ValueError(f"Wykonanie API na Postmanie zakończyło się kodem {process.returncode}.")
-        records = json.loads(process.stdout)
+        records = {}
+        if remaining:
+            process = subprocess.run(
+                ["ssh", "-n", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+                 "-o", "ConnectTimeout=10", "--", host, command],
+                capture_output=True, text=True, timeout=600, check=False,
+            )
+            if process.stderr.strip():
+                print(process.stderr.strip())
+            if process.returncode:
+                raise ValueError(f"Wykonanie API na Postmanie zakończyło się kodem {process.returncode}.")
+            records = json.loads(process.stdout)
+        if finance and isinstance(records, dict):
+            records.update(execute_finance(host, finance))
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ValueError(f"Nie udało się wykonać pakietu na Postmanie ({type(error).__name__}).") from None
     if not isinstance(records, dict) or set(records) != {str(tc) for tc in selected}:
@@ -76,6 +107,7 @@ def execute_remote(host, selected):
             isinstance(check, dict) and isinstance(check.get("endpoint"), str)
             and re.fullmatch(r"[a-z0-9-]{1,80}", check["endpoint"])
             and check.get("method", "GET") in {"GET", "POST"}
+            and check.get("namespace", "api/sd") in {"api/sd", "dokument"}
             and isinstance(check.get("name"), str) and 0 < len(check["name"]) <= 200
             and check["name"].isprintable() and type(check.get("passed")) is bool
             for check in checks
@@ -103,7 +135,8 @@ def build_comment(run_id, tc, execution_id, case_id, outcome, http, passed, tota
         lines.append(f"Czas wykonania: {duration:.1f} s")
     if checks:
         lines += ["Sprawdzenia API"]
-        lines.extend(f'- {"PASS" if check["passed"] else "FAIL"} | {check.get("method", "GET")} /api.php/api/sd/{check["endpoint"]} | {check["name"]}'
+        lines.extend(f'- {"PASS" if check["passed"] else "FAIL"} | {check.get("method", "GET")} '
+                     f'/api.php/{check.get("namespace", "api/sd")}/{check["endpoint"]} | {check["name"]}'
                      for check in checks)
     if outcome == "PASS":
         lines.append("Test zakończony pomyślnie.")

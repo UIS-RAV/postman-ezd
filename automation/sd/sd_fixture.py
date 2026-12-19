@@ -580,3 +580,56 @@ def verify_case_transfer(path, invalid):
     passed = sum(item["passed"] for item in checks)
     # A rejected invalid recipient is the expected HTTP result of the negative case.
     return ("PASS" if passed == len(checks) == 3 else "FAIL", http, passed, len(checks), checks)
+
+
+def verify_finance(path, mode, document_id, title):
+    config = read_config(path, False)
+    get = client(config)
+    document = get("szczegoly-dokumentu", dokument_id=document_id,
+                   czy_szczegoly_interesantow="false", czy_tresc_zalacznikow="false")
+    if (not isinstance(document, dict) or str(document.get("dokument_id")) != str(document_id)
+            or document.get("dokument_tytul") != title or not title.startswith("Faktura papierowa ")):
+        raise ValueError(f"Dokument {document_id}: nie potwierdzono tożsamości własnej faktury testowej.")
+
+    read_endpoint = "opisy-dokumentu-finansowego"
+
+    def stages():
+        data = get(read_endpoint, dokument_id=document_id)
+        if (not isinstance(data, dict) or str(data.get("dokument_id")) != str(document_id)
+                or not isinstance(data.get("obieg_faktury"), list)):
+            raise ValueError(f"{read_endpoint}: brak obiegu własnej faktury {document_id}.")
+        return data["obieg_faktury"]
+
+    def paid(rows):
+        return [row for row in rows if str(row.get("rodzaj_akceptacji_id")) == "4"]
+
+    checks = []
+
+    def check(method, endpoint, name, passed):
+        checks.append({"method": method, "endpoint": endpoint, "name": name, "passed": passed})
+
+    before = stages()
+    if mode == "finance-description":
+        endpoint = "ustaw-opis-dokumentu-finansowego"
+        check("GET", read_endpoint, "Odczyt obiegu zwraca ID właściwej faktury", True)
+        http, response = post_form(config, endpoint, {
+            "dokument_id": document_id, "opis": f"Opis testowy SD - faktura {document_id}",
+        })
+    else:
+        endpoint = "ustaw-dokument-finansowy-status-oplacony"
+        check("GET", read_endpoint, "Przed zapisem brak etapu opłacenia w obiegu faktury", not paid(before))
+        if paid(before):
+            return "FAIL", 200, 0, 1, checks
+        http, response = post_form(config, endpoint, {
+            "dokument_id": document_id, "komentarz": f"Test API SD - status opłacony, faktura {document_id}",
+        })
+
+    check("POST", endpoint, "Zapis potwierdzony przez HTTP i kod biznesowy 200",
+          http == 200 and response.get("code") == 200)
+    if mode == "finance-paid" and checks[-1]["passed"]:
+        entries = paid(stages())
+        check("GET", read_endpoint, "Po zapisie istnieje dokładnie jeden zaakceptowany etap opłacenia",
+              len(entries) == 1 and str(entries[0].get("status_akceptacji")) == "1")
+    # The description is independently checked in the authenticated eZD detail view.
+    passed = sum(item["passed"] for item in checks)
+    return ("PASS" if passed == len(checks) else "FAIL", http, passed, len(checks), checks)
