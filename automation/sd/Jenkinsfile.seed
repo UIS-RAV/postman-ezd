@@ -62,20 +62,35 @@ PY
   }
 }
 
+// Rotate the same list across both batches, including when a batch is smaller than the list.
+def standardList(String raw, int start, int count) {
+  if (!raw.trim()) { return '' }
+  def values = raw.split(',', -1).collect { it.trim() }
+  if (values.contains('') || values.toSet().size() != values.size()) {
+    error('Usuń puste lub powtórzone pozycje w JRWA i TYPES.')
+  }
+  def subset = []
+  for (int i = 0; i < count && i < values.size(); i++) {
+    subset.add(values[(start + i) % values.size()])
+  }
+  return subset.join(',')
+}
+
 pipeline {
   agent none
   options { disableConcurrentBuilds(); skipDefaultCheckout() }
   parameters {
-    choice(name: 'MODE', choices: ['Podgląd', 'Zapis', 'Kreator', 'Standard'], description: 'Podgląd i Zapis działają od razu dla bieżącego roku. Kreator pozwala wybrać lata i zamykanie. Standard od razu zapisuje na olcom2 połowę historycznych i resztę bieżących, wyłącznie z domyślnymi opcjami poza CASES. Każdy zapis tworzy nową partię.')
+    choice(name: 'MODE', choices: ['Podgląd', 'Zapis', 'Kreator', 'Standard'], description: 'Podgląd i Zapis działają od razu dla bieżącego roku. Kreator pozwala wybrać lata i zamykanie. Standard zapisuje na instancji z EZD_INSTANCE. Połowę spraw zamyka w poprzednich latach, pozostałe tworzy otwarte w bieżącym roku. Każdy zapis tworzy nową partię.')
     string(name: 'CASES', defaultValue: '1', trim: true, description: 'Liczba spraw łącznie (1–1000). W typowym wariancie zmieniasz tylko to pole.')
-    string(name: 'EZD_INSTANCE', defaultValue: 'olcom2', trim: true, description: 'Nazwa instancji bez https://, np. olcom2.')
+    string(name: 'EZD_INSTANCE', defaultValue: 'olcom2', trim: true, description: 'Instancja docelowa dla wszystkich trybów. Podaj nazwę bez https://, np. olcom2 lub olcom2.dev.ezd.')
     string(name: 'JRWA', defaultValue: '3125', trim: true, description: 'Jedna lub kilka klas po przecinku, np. 3125,5344. Sprawy rozdzielamy cyklicznie.')
     string(name: 'OUTGOING', defaultValue: 'auto', trim: true, description: 'auto = jedno pismo wychodzące w każdej sprawie. Liczba oznacza sumę dla całej partii. Bez wysyłki i DKW.')
     booleanParam(name: 'PDF', defaultValue: true, description: 'Do każdego dokumentu dodaj PDF i porównaj go z pobranym plikiem.')
     booleanParam(name: 'PARTY', defaultValue: true, description: 'Dodaj do każdego dokumentu osobę fizyczną z fikcyjnym imieniem i nazwiskiem. Sprawdź powiązanie.')
     string(name: 'DKP', defaultValue: '0', trim: true, description: 'Łączna liczba dodatkowych pism przychodzących do rejestracji. Razem z wychodzącymi do 5000.')
     string(name: 'TYPES', defaultValue: 'pismo', trim: true, description: 'Rodzaje dokumentów ze słownika, np. pismo,wniosek.')
-    string(name: 'STATION', defaultValue: 'stanowi_ds_wymia_podat_i_opla_wiejsk_1', trim: true, description: 'ID stanowiska dla olcom2. Przy zmianie instancji lub użytkownika dopasuj ID. Puste pobiera z profilu Postmana.')
+    string(name: 'STATION', defaultValue: 'stanowi_ds_wymia_podat_i_opla_wiejsk_1', trim: true, description: 'Dopasuj stanowisko do instancji i użytkownika. Przy tokenie z profilu Postmana możesz zostawić puste. Standard używa profilu z STANDARD_ROLE.')
+    string(name: 'STANDARD_ROLE', defaultValue: 'merytoryczny', trim: true, description: 'Profil Playwright do zamknięcia historycznych spraw w trybie Standard. Musi mieć aktywne stanowisko zgodne z API.')
     string(name: 'TOKEN_ID', defaultValue: '', trim: true, description: 'Opcjonalne ID Jenkins Secret text, np. ezd-api-olcom2-user1.')
     password(name: 'USER_TOKEN', defaultValue: '', description: 'Opcjonalny token użytkownika zamiast TOKEN_ID. Zostaw oba pola puste dla profilu Postmana.')
   }
@@ -102,26 +117,41 @@ pipeline {
       steps {
         script {
           if (!(params.CASES ==~ /[1-9][0-9]{0,2}|1000/)) { error('Podaj od 1 do 1000 spraw.') }
-          if (params.EZD_INSTANCE != 'olcom2' || params.JRWA != '3125' || params.TYPES != 'pismo' ||
-              params.OUTGOING != 'auto' || params.DKP != '0' || !params.PARTY || !params.PDF ||
-              params.STATION != 'stanowi_ds_wymia_podat_i_opla_wiejsk_1' || params.TOKEN_ID || env.USER_TOKEN) {
-            error('Standard wymaga ustawień domyślnych olcom2. Zmień tylko CASES lub wybierz Kreator.')
-          }
           int total = params.CASES.toInteger()
+          if (!(params.DKP ==~ /[0-9]{1,4}/) || !(params.OUTGOING ==~ /auto|[0-9]{1,4}/)) {
+            error('Podaj liczbę pism DKP i wychodzących lub auto dla wychodzących.')
+          }
+          int incoming = params.DKP.toInteger()
+          int outgoing = params.OUTGOING == 'auto' ? total : params.OUTGOING.toInteger()
+          int docs = incoming + outgoing
+          if (docs > 5000 || (params.JRWA && params.JRWA.split(',', -1).size() > total) ||
+              (docs && params.TYPES.split(',', -1).size() > docs)) {
+            error('Maksymalnie 5000 pism. Zaplanuj co najmniej jedną sprawę na klasę i jedno pismo na rodzaj.')
+          }
           int archived = total.intdiv(2)
           int active = total - archived
           int year = sh(script: 'TZ=Europe/Warsaw date +%Y', returnStdout: true).trim().toInteger()
-          currentBuild.description = "olcom2 | ${active} bieżących, ${archived} historycznych"
+          currentBuild.description = "${params.EZD_INSTANCE} | ${active} bieżących, ${archived} historycznych"
+          int histIn = (incoming * archived).intdiv(total)
+          int histOut = (outgoing * archived).intdiv(total)
+          int histDocs = histIn + histOut
+          def years = archived == 1 ? "${year-1}" : "${year-1},${year-2}"
+          def history = ["CASES=${archived}", "YEARS=${years}", "CLOSE=true", "PERCENT=100", "END_DATE=auto",
+                         "ROLE=${params.STANDARD_ROLE}", "DKP=${histIn}", "OUTGOING=${histOut}",
+                         "JRWA=${standardList(params.JRWA, 0, archived)}",
+                         "TYPES=${standardList(params.TYPES, 0, histDocs) ?: params.TYPES}"]
+          def current = ["CASES=${active}", "YEARS=${year}", "CLOSE=false",
+                         "DKP=${incoming-histIn}", "OUTGOING=${outgoing-histOut}",
+                         "JRWA=${standardList(params.JRWA, archived, active)}",
+                         "TYPES=${standardList(params.TYPES, histDocs, docs-histDocs) ?: params.TYPES}"]
           if (archived > 0) {
-            def years = archived == 1 ? "${year-1}" : "${year-1},${year-2}"
-            withEnv(["CASES=${archived}", "YEARS=${years}", "CLOSE=true", "PERCENT=100", "END_DATE=auto", "ROLE=merytoryczny"]) {
-              perform(false, '-historyczne')
-              perform(true, '-historyczne')
-            }
+            withEnv(history) { perform(false, '-historyczne') }
           }
-          withEnv(["CASES=${active}", "YEARS=${year}", "CLOSE=false"]) {
-            perform(true, '-biezace')
+          withEnv(current) { perform(false, '-biezace') }
+          if (archived > 0) {
+            withEnv(history) { perform(true, '-historyczne') }
           }
+          withEnv(current) { perform(true, '-biezace') }
         }
       }
     }

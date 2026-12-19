@@ -2,18 +2,20 @@ pipeline {
   agent none
   options { disableConcurrentBuilds(); skipDefaultCheckout() }
   parameters {
-    string(name: 'CASES', defaultValue: '10', trim: true, description: 'Łączna liczba spraw na olcom2 (1–1000). Dla 10 powstanie 5 bieżących i 5 zakończonych z dwóch poprzednich lat. Buduj zapisuje dane bez dalszych pytań.')
+    string(name: 'CASES', defaultValue: '10', trim: true, description: 'Łączna liczba spraw (1–1000). Dla 10 powstanie 5 bieżących i 5 zakończonych z dwóch poprzednich lat. Buduj zapisuje dane bez dalszych pytań.')
+    string(name: 'EZD_INSTANCE', defaultValue: 'olcom2', trim: true, description: 'Instancja docelowa z profilem Postmana. Dla własnego tokenu i innych ustawień wybierz API-ZASILANIE → Standard.')
   }
   stages {
-    stage('Zasilanie olcom2') {
+    stage('Zasilanie') {
       steps {
         script {
           if (!(params.CASES ==~ /[1-9][0-9]{0,2}|1000/)) { error('Podaj od 1 do 1000 spraw.') }
           def run = build job: 'API-ZASILANIE', wait: true, propagate: false, parameters: [
             string(name: 'MODE', value: 'Standard'), string(name: 'CASES', value: params.CASES),
-            string(name: 'EZD_INSTANCE', value: 'olcom2')
+            string(name: 'EZD_INSTANCE', value: params.EZD_INSTANCE), string(name: 'STATION', value: ''),
+            string(name: 'JRWA', value: '')
           ]
-          currentBuild.description = "olcom2 | ${params.CASES} spraw | API-ZASILANIE #${run.number}"
+          currentBuild.description = "${params.EZD_INSTANCE} | ${params.CASES} spraw | API-ZASILANIE #${run.number}"
           echo "Raporty CSV i JSONL w ${run.absoluteUrl}"
           if (run.result != 'SUCCESS') { error("Sprawdź API-ZASILANIE #${run.number} przed ponowieniem.") }
         }
