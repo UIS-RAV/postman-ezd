@@ -102,18 +102,36 @@ def add_pdf(post, get, did):
     return fid
 
 
-def populate(config, rows, batch, apply, pdf):
+def add_person(post, get, did, batch):
+    first, last = "Testowy", f"Automat{batch.upper()}D{did}"
+    name = f"{first} {last}"
+    saved = post("sd", "dodaj-interesanta-do-dokumentu", dokument_id=did, **{
+        "interesant[typ]": "osoba", "interesant[imie]": first,
+        "interesant[nazwisko]": last, "interesant[nazwa]": name,
+    })
+    require(saved, dokument_id=did)
+    person = str(saved.get("interesant_id"))
+    if not person.isdecimal() or int(person) <= 0:
+        raise ValueError(f"Dokument {did}: brak ID interesanta.")
+    rows = get("lista-interesantow-w-dokumencie", dokument_id=did)
+    if not isinstance(rows, list) or len(rows) != 1:
+        raise ValueError(f"Dokument {did}: oczekiwano jednego interesanta.")
+    require(rows[0], id=person, nazwa=name)
+    return person
+
+
+def populate(config, rows, batch, apply, pdf, dates, party):
     from sd_fixture import ORIGIN, REQUESTS, client, writer
     get = client(config)
     post = writer(config)
     cases, docs = set(), set()
     prefix = f"ZASILANIE {batch}"
-    emit(instance=ORIGIN, batch=batch, apply=apply, pdf=pdf, cases=len(rows),
+    emit(instance=ORIGIN, batch=batch, apply=apply, pdf=pdf, party=party, cases=len(rows),
          documents=sum(len(items) for _, _, items in rows))
     for i, (day, code, items) in enumerate(rows, 1):
         REQUESTS.clear()
         if not apply:
-            emit(case=i, jrwa=code, date=day.isoformat(), documents=items)
+            emit(case=i, jrwa=code, date=day.isoformat(), documents=items, close=dates.get(i))
             continue
         title = f"{prefix} {day.year} S{i:04}"
         deadline = (day + timedelta(days=14)).isoformat() + " 12:00:00"
@@ -142,7 +160,8 @@ def populate(config, rows, batch, apply, pdf):
             else:
                 require(doc, sprawa_id=cid)
             fid = add_pdf(post, get, did) if pdf else ""
-            expected[did] = (name, kind, doc["symbol"], direction, fid)
+            person = add_person(post, get, did, batch) if party else ""
+            expected[did] = (name, kind, doc["symbol"], direction, fid, person)
         saved = get("lista-dokumentow-w-sprawie", sprawa_id=cid, **FLAGS)
         if not isinstance(saved, list) or len(saved) != len(expected) or {
             str(d.get("dokument_id")) for d in saved
@@ -150,16 +169,16 @@ def populate(config, rows, batch, apply, pdf):
             raise ValueError(f"Sprawa {cid}: niezgodna liczba lub ID dokumentów.")
         for d in saved:
             did = str(d["dokument_id"])
-            name, kind, symbol, direction, fid = expected[did]
+            name, kind, symbol, direction, fid, person = expected[did]
             require(d, dokument_rodzaj=kind, dokument_tytul=name)
             if direction == "DKP":
                 require(d, symbol=symbol)
                 for field in ("data_wplywu", "dokument_data_na_dokumencie"):
                     if str(d.get(field))[:10] != day.isoformat():
                         raise ValueError(f"Dokument {did}: {field} oczekiwano {day}, odczytano {str(d.get(field))[:10]}.")
-            emit(verified_document=did, pdf_id=fid, direction=direction, kind=kind, registered=d.get("data_rejestracji"),
+            emit(verified_document=did, pdf_id=fid, person_id=person, direction=direction, kind=kind, registered=d.get("data_rejestracji"),
                  received=d.get("data_wplywu"), document_date=d.get("dokument_data_na_dokumencie"))
-        emit(verified=case["symbol"], year=day.year, opened=details.get("data_zalozenia"), case_id=cid, documents=len(saved))
+        emit(verified=case["symbol"], year=day.year, opened=details.get("data_zalozenia"), case_id=cid, documents=len(saved), close=dates.get(i))
     emit(result="OK" if apply else "PREVIEW", cases=len(cases), documents=len(docs))
 
 
@@ -184,6 +203,35 @@ def configuration(settings, profile, read_config):
     return cfg
 
 
+def closing_dates(settings, schedule, today):
+    if settings.get("CLOSE") != "true":
+        return {}
+    percent = int(settings["PERCENT"])
+    if not 1 <= percent <= 100:
+        raise ValueError("Odsetek zakończonych spraw musi wynosić od 1 do 100.")
+    count = (len(schedule) * percent + 99) // 100
+    raw = settings.get("END_DATE", "auto").strip()
+    fixed = None if raw == "auto" else datetime.strptime(raw, "%Y-%m-%d").date()
+    result = {}
+    for i, (day, _, _) in enumerate(schedule[:count], 1):
+        end = fixed or min(today, day.replace(month=12, day=31))
+        if end > today or end.year < day.year:
+            raise ValueError(f"Data zakończenia musi mieścić się między {day.year}-01-01 a {today}.")
+        result[i] = end.isoformat()
+    return result
+
+
+def confirm_closed(get, cfg, rows):
+    for row in rows:
+        details = get("szczegoly-sprawy", sprawa_id=row["id"], czy_lista_dokumentow="false", **FLAGS)
+        require(details, sprawa_id=row["id"], symbol=row["symbol"], tytul_sprawy=row["title"],
+                stanowisko_id=cfg["station"], status="Zakończona")
+        actual = str(details.get("data_zakonczenia"))[:10]
+        if actual != row["close"]:
+            raise ValueError(f"{row['symbol']}: oczekiwano {row['close']}, odczytano {actual}.")
+        emit(closed=row["id"], symbol=row["symbol"], actual=actual)
+
+
 def main(settings):
     instance = settings["EZD_INSTANCE"].strip().removesuffix(".dev.ezd")
     os.environ["SD_INSTANCE"] = instance
@@ -192,14 +240,27 @@ def main(settings):
     if settings["APPLY"] not in ("true", "false"):
         raise ValueError("Nieprawidłowy tryb zapisu.")
     cfg = configuration(settings, DEFAULT_CONFIG, read_config)
-    schedule = plan(int(settings["CASES"]), int(settings["DKP"]), int(settings["OUTGOING"]),
-                    settings["YEARS"].strip(), cfg["jrwa"], settings["TYPES"], datetime.now(ZoneInfo("Europe/Warsaw")))
+    if "verify_closed" in settings:
+        confirm_closed(client(cfg), cfg, settings["verify_closed"])
+        return
+    now = datetime.now(ZoneInfo("Europe/Warsaw"))
+    years = settings["YEARS"].strip()
+    if years == "auto":
+        years = f"{now.year-1},{now.year}" if int(settings["CASES"]) > 1 else str(now.year-1)
+    count = int(settings["CASES"])
+    outgoing = count if settings["OUTGOING"] == "auto" else int(settings["OUTGOING"])
+    schedule = plan(count, int(settings["DKP"]), outgoing,
+                    years, cfg["jrwa"], settings["TYPES"], now)
+    dates = closing_dates(settings, schedule, now.date())
+    schedule = [(min(day, datetime.fromisoformat(dates[i]).date()) if i in dates else day, code, docs)
+                for i, (day, code, docs) in enumerate(schedule, 1)]
     emit(station=cfg["station"], source="Jenkins" if settings.get("TOKEN") else "Postman")
     get = client(cfg)
     for code in split(cfg["jrwa"]):
         if not isinstance(get("lista-spraw", jrwa=code, symbol_sprawy="ZASILANIE-" + uuid4().hex), list):
             raise ValueError("Nie udało się potwierdzić dostępu do listy spraw.")
-    populate(cfg, schedule, uuid4().hex[:12], settings["APPLY"] == "true", settings.get("PDF") == "true")
+    populate(cfg, schedule, uuid4().hex[:12], settings["APPLY"] == "true", settings.get("PDF") == "true", dates,
+             settings.get("PARTY") == "true")
 
 
 if __name__ == "__main__":

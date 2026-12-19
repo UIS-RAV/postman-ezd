@@ -40,9 +40,34 @@ class SeedTests(unittest.TestCase):
     @patch("sd_fixture.writer")
     @patch("sd_fixture.client")
     def test_preview_no_writes(self, client, writer, emit):
-        seed.populate({}, self.schedule(), "abc", False, True)
+        seed.populate({}, self.schedule(), "abc", False, True, {}, True)
         writer.return_value.assert_not_called()
         self.assertEqual(emit.call_args.kwargs["result"], "PREVIEW")
+
+    def test_archive_dates(self):
+        today = datetime(2026, 12, 19).date()
+        settings = {"CLOSE": "true", "PERCENT": "30", "END_DATE": "auto"}
+        rows = self.schedule()
+        self.assertEqual(seed.closing_dates({}, rows, today), {})
+        self.assertEqual(seed.closing_dates(settings, rows, today), {1: "2024-12-31", 2: "2025-12-31"})
+        for value in ("2027-01-01", "2023-10-10", "2025-02-29"):
+            with self.assertRaises(ValueError):
+                seed.closing_dates(dict(settings, END_DATE=value), rows, today)
+
+    def test_person_must_be_linked(self):
+        post = Mock(return_value={"dokument_id": "42", "interesant_id": 88})
+        get = Mock(return_value=[{"id": 88, "nazwa": "Testowy AutomatABCD42"}])
+        self.assertEqual(seed.add_person(post, get, "42", "abc"), "88")
+        get.return_value = []
+        with self.assertRaises(ValueError):
+            seed.add_person(post, get, "42", "abc")
+
+    def test_confirm_actual_date(self):
+        case = dict(id="42", symbol="ABC", title="test", close="2025-12-31")
+        get = Mock(return_value=dict(sprawa_id=42, symbol="ABC", tytul_sprawy="test", stanowisko_id="st",
+                                     status="Zakończona", data_zakonczenia=None))
+        with self.assertRaises(ValueError):
+            seed.confirm_closed(get, {"station": "st"}, [case])
 
     def test_pdf_readback(self):
         post = Mock(return_value={"dokument_id": 1, "file_id": 12})

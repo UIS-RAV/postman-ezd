@@ -1,0 +1,74 @@
+"""Jenkins → Playwright → Postman. Credentials travel only on stdin."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+HOME = Path(__file__).resolve().parent
+ROOT = Path("/opt/ezd-playwright-ts")
+
+
+def postman(settings):
+    command = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "postman-api",
+               "exec python3 -B -u ~/postman/api-tests/current/seed_data.py"]
+    rows = []
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
+        proc.stdin.write(json.dumps(settings))
+        proc.stdin.close()
+        for line in proc.stdout:
+            rows.append(json.loads(line))
+            print(line, end="", flush=True)
+        if proc.wait():
+            raise SystemExit("Błąd Postmana. Sprawdź raport częściowy przed ponowieniem.")
+    return rows
+
+
+def browser(instance, station, role, cases):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", instance) or not re.fullmatch(r"[a-z0-9_]+", role):
+        raise SystemExit("Niepoprawna instancja lub profil Playwright.")
+    with tempfile.TemporaryDirectory(prefix="seed-close-") as tmp:
+        manifest = Path(tmp) / "manifest.json"
+        manifest.write_text(json.dumps(dict(station=station, role=role, cases=cases)))
+        env = dict(os.environ, SD_INSTANCE=instance, BASE_URL=f"https://{instance}.dev.ezd",
+                   SEED_MANIFEST=str(manifest), SEED_ARTIFACTS=tmp + "/output")
+        proc = subprocess.run(["node", str(ROOT / "node_modules/@playwright/test/cli.js"), "test",
+                               "--config", str(HOME / "seed-playwright.config.cjs")],
+                              cwd=ROOT, env=env, stdout=sys.stderr)
+        if proc.returncode:
+            raise SystemExit("Sprawdź profil, stanowisko i komunikat Playwright. Nie ponawiaj zapisu w ciemno.")
+
+
+def run(settings):
+    rows = postman(settings)
+    apply = settings["APPLY"] == "true"
+    if not rows or rows[-1].get("result") != ("OK" if apply else "PREVIEW"):
+        raise SystemExit("Niepełny wynik z Postmana.")
+    if settings["CLOSE"] != "true":
+        return
+    station = rows[0]["station"]
+    instance = settings["EZD_INSTANCE"].removesuffix(".dev.ezd")
+    selected = [r for r in rows if r.get("close")]
+    expected = (int(settings["CASES"]) * int(settings["PERCENT"]) + 99) // 100
+    if len(selected) != expected:
+        raise SystemExit("Niezgodna liczba spraw do zamknięcia.")
+    cases = []
+    if apply:
+        created = {r["id"]: r for r in rows if r.get("created") == "case"}
+        batch = rows[1]["batch"]
+        for row in selected:
+            case = created[row["case_id"]]
+            if case["symbol"] != row["verified"] or not case["title"].startswith(f"ZASILANIE {batch} "):
+                raise SystemExit("Niezgodność sprawy z bieżącą partią.")
+            cases.append(dict(case, close=row["close"]))
+    browser(instance, station, settings["ROLE"], cases)
+    if cases:
+        verified = postman(dict(settings, verify_closed=cases))
+        if [r.get("closed") for r in verified] != [c["id"] for c in cases]:
+            raise SystemExit("Nie potwierdzono wszystkich zamknięć w API SD.")
+
+
+if __name__ == "__main__":
+    run(json.load(sys.stdin))
