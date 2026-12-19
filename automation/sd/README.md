@@ -172,11 +172,31 @@ dla odtwarzanej bazy opisuje [mapa wykonania](execution-map.md).
 [API-ZASILANIE](Jenkinsfile.seed) działa bez numeru TR. Korzysta z Jenkinsa, Playwright i Postmana.
 Nie zapisuje do Kiwi, nie wysyła korespondencji ani nie rejestruje wysyłki w DKW.
 
+### Profil w Jenkinsie
+
+1. W folderze Testy eZD dodaj poświadczenie typu **Secret text** dostępne dla jobów. W Secret wpisz token użytkownika SD. Nadaj ID w formacie `ezd-api-<instancja>-<użytkownik>`, np. `ezd-api-reorganizacja-pracownikreo1`. Jeśli Postman ma już konfigurację i token tej instancji, możesz pominąć ten krok.
+2. Otwórz [API-PROFILE](Jenkinsfile.profile) → Uruchom z parametrami. Przykład do sprawdzenia na własnej bazie:
+
+| Pole | Przykład |
+|---|---|
+| PROFILE_NAME | reorganizacja-reo1 |
+| EZD_INSTANCE | reorganizacja.dev.ezd |
+| STATION | pracownik_refe_1 |
+| JRWA | 0000 |
+| STANDARD_ROLE | pracownikreo1 |
+| TOKEN_ID | ezd-api-reorganizacja-pracownikreo1 |
+
+3. Ustaw ACTION na **Sprawdź**. Job sprawdzi odczyt API, logowanie istniejącym profilem Playwright, stanowisko oraz dostępność klasy końcowej. Nie utworzy spraw. Podgląd nie potwierdza praw zapisu.
+4. **Zapisz** powtarza kontrolę i po sukcesie zapisuje profil. REPLACE zezwala na zastąpienie istniejącego wpisu. Playwright przechowuje ustawienia i ID poświadczenia w `~/.config/rav-playwright/seed-profiles/` bez wartości tokenu.
+5. Job automatycznie odświeża obie listy bez zasilania. Przeładuj formularz i wybierz PROFILE. Jeśli odświeżanie nie zakończyło się pomyślnie, użyj **Odśwież listy** w API-PROFILE. Profil ma pierwszeństwo przed ręczną instancją, stanowiskiem, JRWA i STANDARD_ROLE. Pola tokenu w jobie zasilającym pozostaw puste. **Ręcznie** zachowuje dotychczasowe ustawienia.
+
+Przy instalacji umieść seed_profiles.py obok seed_job.py na Playwright i zaktualizuj seed-close.spec.cjs. W tym samym folderze Jenkins skonfiguruj trzy joby z Jenkinsfile.profile, Jenkinsfile.seed i Jenkinsfile.standard.
+
 ### Szybka ścieżka
 
-W **API-ZASILANIE-STANDARD** wybierz EZD_INSTANCE (domyślnie olcom2), wpisz CASES (łącznie 1–1000, domyślnie 10) i kliknij **Buduj**. Zapis rozpocznie się bez pytań. Skrót wywołuje API-ZASILANIE w trybie Standard. W Jenkinsie użyj Jenkinsfile.standard w tym samym folderze co job główny z Jenkinsfile.seed.
+W **API-ZASILANIE-STANDARD** wybierz PROFILE lub ręcznie EZD_INSTANCE (domyślnie olcom2), wpisz CASES (łącznie 1–1000, domyślnie 10) i kliknij **Buduj**. Zapis rozpocznie się bez pytań. Skrót wywołuje API-ZASILANIE w trybie Standard. W Jenkinsie użyj Jenkinsfile.standard w tym samym folderze co job główny z Jenkinsfile.seed.
 
-Dla 10 powstaje 5 spraw bieżących otwartych i 5 historycznych (3 z poprzedniego roku i 2 ze starszego), zamykanych 31 grudnia właściwego roku. Dla nieparzystej liczby dodatkowa sprawa jest bieżąca. CASES=1 daje jedną otwartą. Skrót bierze stanowisko, JRWA i token z profilu Postmana wybranej instancji. Domyślnie jedno pismo wychodzące, PDF i losowy interesant z polskim adresem na sprawę. Daty rejestracji i pism są bieżące. Zamknięcie nie przenosi sprawy do archiwum.
+Dla 10 powstaje 5 spraw bieżących otwartych i 5 historycznych (3 z poprzedniego roku i 2 ze starszego), zamykanych 31 grudnia właściwego roku. Dla nieparzystej liczby dodatkowa sprawa jest bieżąca. CASES=1 daje jedną otwartą. W trybie ręcznym skrót bierze stanowisko, JRWA i token z profilu Postmana wybranej instancji. Domyślnie jedno pismo wychodzące, PDF i losowy interesant z polskim adresem na sprawę. Daty rejestracji i pism są bieżące. Zamknięcie nie przenosi sprawy do archiwum.
 
 Raporty CSV i JSONL obu partii znajdziesz w powiązanym wykonaniu API-ZASILANIE. W razie błędu sprawdź zapisane ID przed kolejnym uruchomieniem, ponieważ każde ponowienie tworzy nowe dane.
 

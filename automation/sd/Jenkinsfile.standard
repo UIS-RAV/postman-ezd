@@ -1,21 +1,40 @@
+def profiles = [:]
+node {
+  def lines = sh(returnStdout: true, script: '''ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 'python3 -B -u ~/ezd-work/api-sd-jenkins/seed_profiles.py list'
+''').trim()
+  for (String line : lines.readLines()) {
+    def fields = line.split(';', -1)
+    if (fields.size() != 6) { error('Niepoprawna lista profili.') }
+    profiles[fields[0]] = fields
+  }
+}
+def choicesList = ['Ręcznie'] + profiles.keySet().toList() + ['Odśwież listę']
+
 pipeline {
   agent none
   options { disableConcurrentBuilds(); skipDefaultCheckout() }
   parameters {
+    choice(name: 'PROFILE', choices: choicesList, description: 'Gotowy profil zastępuje ręczne ustawienia instancji, stanowiska, JRWA, roli i tokenu. Ręcznie zachowuje dotychczasowe pola. Odśwież listę nie zapisuje danych w eZD.')
     string(name: 'CASES', defaultValue: '10', trim: true, description: 'Łączna liczba spraw (1–1000). Dla 10 powstanie 5 bieżących i 5 zakończonych z dwóch poprzednich lat. Buduj zapisuje dane bez dalszych pytań.')
     string(name: 'EZD_INSTANCE', defaultValue: 'olcom2', trim: true, description: 'Instancja docelowa z profilem Postmana. Dla własnego tokenu i innych ustawień wybierz API-ZASILANIE → Standard.')
   }
   stages {
     stage('Zasilanie') {
+      when { expression { params.PROFILE != 'Odśwież listę' } }
       steps {
         script {
           if (!(params.CASES ==~ /[1-9][0-9]{0,2}|1000/)) { error('Podaj od 1 do 1000 spraw.') }
+          def target = params.EZD_INSTANCE
+          if (params.PROFILE != 'Ręcznie') {
+            if (!profiles[params.PROFILE]) { error('Nieaktualny profil. Otwórz formularz ponownie.') }
+            target = profiles[params.PROFILE][1]
+          }
           def run = build job: 'API-ZASILANIE', wait: true, propagate: false, parameters: [
-            string(name: 'MODE', value: 'Standard'), string(name: 'CASES', value: params.CASES),
-            string(name: 'EZD_INSTANCE', value: params.EZD_INSTANCE), string(name: 'STATION', value: ''),
+            string(name: 'PROFILE', value: params.PROFILE), string(name: 'MODE', value: 'Standard'), string(name: 'CASES', value: params.CASES),
+            string(name: 'EZD_INSTANCE', value: target), string(name: 'STATION', value: ''),
             string(name: 'JRWA', value: '')
           ]
-          currentBuild.description = "${params.EZD_INSTANCE} | ${params.CASES} spraw | API-ZASILANIE #${run.number}"
+          currentBuild.description = "${target} | ${params.CASES} spraw | API-ZASILANIE #${run.number}"
           echo "Raporty CSV i JSONL w ${run.absoluteUrl}"
           if (run.result != 'SUCCESS') { error("Sprawdź API-ZASILANIE #${run.number} przed ponowieniem.") }
         }
