@@ -2,63 +2,29 @@ def executeSeed() {
   sh '''#!/bin/bash
 set +x
 set -euo pipefail
-python3 - <<'PY' | ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 'ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes postman-api "python3 -B -u ~/postman/api-tests/current/seed_data.py"' | tee "seed-$BUILD_NUMBER.jsonl"
+python3 - <<'PY' | ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 'python3 -B -u ~/ezd-work/api-sd-jenkins/seed_job.py' | tee "$REPORT.jsonl"
 import json, os
-payload = {key: os.environ.get(key, "") for key in ("EZD_INSTANCE","CASES","DKP","OUTGOING","YEARS","JRWA","STATION","TYPES","PDF","APPLY")}
+payload = {key: os.environ.get(key, "") for key in ("EZD_INSTANCE","CASES","DKP","OUTGOING","YEARS","JRWA","STATION","TYPES","PDF","APPLY","PARTY","CLOSE","END_DATE","ROLE","PERCENT")}
 payload["TOKEN"] = os.environ.get("BOUND_TOKEN") or os.environ.get("USER_TOKEN", "")
 print(json.dumps(payload))
 PY
 '''
 }
 
-pipeline {
-  agent any
-  options { disableConcurrentBuilds(); skipDefaultCheckout() }
-  parameters {
-    string(name: 'EZD_INSTANCE', defaultValue: 'olcom2', trim: true, description: 'Instancja np. olcom2 lub olcom2.dev.ezd.')
-    string(name: 'STATION', defaultValue: '', trim: true, description: 'ID stanowiska użytkownika API. Puste pobiera z profilu Postmana.')
-    string(name: 'JRWA', defaultValue: '', trim: true, description: 'Symbole JRWA po przecinku, np. 3125,5344. Puste pobiera z profilu.')
-    string(name: 'YEARS', defaultValue: '', trim: true, description: 'Lata spraw po przecinku, np. 2024,2025,2026. Puste oznacza bieżący rok.')
-    string(name: 'CASES', defaultValue: '1', trim: true, description: 'Liczba spraw łącznie (1–1000).')
-    string(name: 'DKP', defaultValue: '1', trim: true, description: 'Liczba pism do zarejestrowania w DKP i dodania do spraw, łącznie.')
-    string(name: 'OUTGOING', defaultValue: '1', trim: true, description: 'Liczba pism wychodzących w sprawach, bez wysyłki i rejestracji DKW. Razem z DKP maks. 5000.')
-    string(name: 'TYPES', defaultValue: 'pismo', trim: true, description: 'Rodzaje dokumentów ze słownika, po przecinku, np. pismo,wniosek.')
-    string(name: 'TOKEN_ID', defaultValue: '', trim: true, description: 'Opcjonalne ID poświadczenia Secret text w Jenkinsie, np. ezd-api-olcom2-user1.')
-    password(name: 'USER_TOKEN', defaultValue: '', description: 'Token użytkownika zamiast TOKEN_ID. Oba puste używają profilu Postmana. Dla własnego tokenu uzupełnij STATION i JRWA.')
-    booleanParam(name: 'PDF', defaultValue: false, description: 'Dodaj do każdego dokumentu testowy PDF i sprawdź pobraną treść.')
-    booleanParam(name: 'APPLY', defaultValue: false, description: 'Zapisz w eZD. Domyślnie tylko odczyt i podgląd planu. Każdy zapis tworzy nową partię.')
-  }
-  stages {
-    stage('Konfiguracja') {
-      steps {
-        script {
-          def instance = params.EZD_INSTANCE.replaceFirst(/[.]dev[.]ezd$/, '')
-          if (!(instance ==~ /[a-z0-9][a-z0-9-]{0,62}/)) { error('Niepoprawna instancja.') }
-          if (params.TOKEN_ID && (!params.TOKEN_ID.startsWith("ezd-api-${instance}-") || !(params.TOKEN_ID ==~ /[a-zA-Z0-9_-]+/))) {
-            error('Poświadczenie musi mieć prefiks ezd-api-<instancja>-.')
-          }
-          if (params.TOKEN_ID && env.USER_TOKEN) { error('Wybierz tylko jedno źródło tokenu.') }
-          currentBuild.description = "${instance} | " + (params.APPLY ? 'Zapis' : 'Podgląd')
+def perform(boolean save) {
+  def report = (save ? 'seed-' : 'plan-') + env.BUILD_NUMBER
+  withEnv(["REPORT=${report}", "APPLY=${save}"]) {
+    try {
+      if (params.TOKEN_ID) {
+        withCredentials([string(credentialsId: params.TOKEN_ID, variable: 'BOUND_TOKEN')]) {
+          executeSeed()
         }
+      } else {
+        executeSeed()
       }
-    }
-    stage('Plan lub zapis i odczyt kontrolny') {
-      steps {
-        script {
-          if (params.TOKEN_ID) {
-            withCredentials([string(credentialsId: params.TOKEN_ID, variable: 'BOUND_TOKEN')]) {
-              executeSeed()
-            }
-          } else {
-            executeSeed()
-          }
-        }
-      }
-    }
-  }
-  post {
-    always {
-      archiveArtifacts artifacts: "seed-${env.BUILD_NUMBER}.jsonl", allowEmptyArchive: true
+    } finally {
+      archiveArtifacts artifacts: "${report}.jsonl", allowEmptyArchive: true
+      if (save) {
       sh '''
 python3 - <<'PY'
 import os, csv, json, pathlib
@@ -76,19 +42,129 @@ with source.open() as stream:
             docs[row["id"]] = row
         elif "verified_document" in row:
             docs[row["verified_document"]].update(row)
+        elif "closed" in row:
+            cases[row["closed"]]["actual"] = row["actual"]
         elif "verified" in row:
             cases[row["case_id"]].update(row)
 if cases:
     with open(base+".csv","w",encoding="utf-8-sig",newline="") as out:
         writer = csv.writer(out,delimiter=";")
-        writer.writerow(["Sprawa","ID sprawy","Rok","Założono","Kierunek","Znak dokumentu","ID dokumentu","Rodzaj","Rejestracja","Wpływ","Data pisma","ID PDF","Kontrola sprawy"])
+        writer.writerow(["Sprawa","ID sprawy","Rok","Założono","Kierunek","Znak dokumentu","ID dokumentu","Rodzaj","Rejestracja","Wpływ","Data pisma","ID PDF","ID interesanta","Plan zakończenia","Potwierdzono w SD","Kontrola danych"])
         for c in cases.values():
             for d in [x for x in docs.values() if x["case_id"] == c["id"]] or [{}]:
-                fields = [c["symbol"],c["id"],c.get("year"),c.get("opened"),d.get("created"),d.get("symbol"),d.get("id"),d.get("kind"),d.get("registered"),d.get("received"),d.get("document_date"),d.get("pdf_id"),"OK" if "verified" in c else "BRAK"]
+                fields = [c["symbol"],c["id"],c.get("year"),c.get("opened"),d.get("created"),d.get("symbol"),d.get("id"),d.get("kind"),d.get("registered"),d.get("received"),d.get("document_date"),d.get("pdf_id"),d.get("person_id"),c.get("close"),c.get("actual"),"OK" if "verified" in c else "BRAK"]
                 writer.writerow(["'"+v if isinstance(v,str) and v.startswith(("=","+","-","@")) else v for v in fields])
 PY
 '''
-      archiveArtifacts artifacts: "seed-${env.BUILD_NUMBER}.csv", allowEmptyArchive: true
+        archiveArtifacts artifacts: "${report}.csv", allowEmptyArchive: true
+      }
+    }
+  }
+}
+
+pipeline {
+  agent none
+  options { disableConcurrentBuilds(); skipDefaultCheckout() }
+  parameters {
+    choice(name: 'MODE', choices: ['Podgląd', 'Zapis', 'Kreator'], description: 'Podgląd i Zapis działają od razu dla bieżącego roku. Kreator pozwala wybrać lata i zamykanie. Każdy zapis tworzy nową partię.')
+    string(name: 'CASES', defaultValue: '1', trim: true, description: 'Liczba spraw łącznie (1–1000). W typowym wariancie zmieniasz tylko to pole.')
+    string(name: 'EZD_INSTANCE', defaultValue: 'olcom2', trim: true, description: 'Nazwa instancji bez https://, np. olcom2.')
+    string(name: 'JRWA', defaultValue: '3125', trim: true, description: 'Jedna lub kilka klas po przecinku, np. 3125,5344. Sprawy rozdzielamy cyklicznie.')
+    string(name: 'OUTGOING', defaultValue: 'auto', trim: true, description: 'auto = jedno pismo wychodzące w każdej sprawie. Liczba oznacza sumę dla całej partii. Bez wysyłki i DKW.')
+    booleanParam(name: 'PDF', defaultValue: true, description: 'Do każdego dokumentu dodaj PDF i porównaj go z pobranym plikiem.')
+    booleanParam(name: 'PARTY', defaultValue: true, description: 'Dodaj do każdego dokumentu osobę fizyczną z fikcyjnym imieniem i nazwiskiem. Sprawdź powiązanie.')
+    string(name: 'DKP', defaultValue: '0', trim: true, description: 'Łączna liczba dodatkowych pism przychodzących do rejestracji. Razem z wychodzącymi do 5000.')
+    string(name: 'TYPES', defaultValue: 'pismo', trim: true, description: 'Rodzaje dokumentów ze słownika, np. pismo,wniosek.')
+    string(name: 'STATION', defaultValue: 'stanowi_ds_wymia_podat_i_opla_wiejsk_1', trim: true, description: 'ID stanowiska dla olcom2. Przy zmianie instancji lub użytkownika dopasuj ID. Puste pobiera z profilu Postmana.')
+    string(name: 'TOKEN_ID', defaultValue: '', trim: true, description: 'Opcjonalne ID Jenkins Secret text, np. ezd-api-olcom2-user1.')
+    password(name: 'USER_TOKEN', defaultValue: '', description: 'Opcjonalny token użytkownika zamiast TOKEN_ID. Zostaw oba pola puste dla profilu Postmana.')
+  }
+  stages {
+    stage('Ustawienia') {
+      steps {
+        script {
+          def instance = params.EZD_INSTANCE.replaceFirst(/[.]dev[.]ezd$/, '')
+          if (!(instance ==~ /[a-z0-9][a-z0-9-]{0,62}/)) { error('Niepoprawna instancja.') }
+          if (params.TOKEN_ID && (!params.TOKEN_ID.startsWith("ezd-api-${instance}-") || !(params.TOKEN_ID ==~ /[a-zA-Z0-9_-]+/))) {
+            error('Poświadczenie musi mieć prefiks ezd-api-<instancja>-.')
+          }
+          if (params.TOKEN_ID && env.USER_TOKEN) { error('Wybierz tylko jedno źródło tokenu.') }
+          env.YEARS = ''
+          env.CLOSE = 'false'
+          env.SAVE = (params.MODE == 'Zapis').toString()
+          currentBuild.description = "${instance} | ${params.MODE}"
+        }
+      }
+    }
+    stage('Lata spraw') {
+      when { expression { params.MODE == 'Kreator' } }
+      options { timeout(time: 20, unit: 'MINUTES') }
+      steps {
+        script {
+          def options = input id: 'Years', message: 'Dane dla archiwum', ok: 'Dalej', parameters: [
+            string(name: 'YEARS', defaultValue: 'auto', description: 'auto = poprzedni i bieżący rok (jedna sprawa = poprzedni). Możesz podać np. 2023,2024. Minimum jedna sprawa na rok.'),
+            booleanParam(name: 'CLOSE', defaultValue: false, description: 'Zakończ wybrane sprawy po utworzeniu. Odznaczone pomija ustawienia zamykania.')
+          ]
+          env.YEARS = options.YEARS.trim()
+          env.CLOSE = options.CLOSE.toString()
+        }
+      }
+    }
+    stage('Zakończenie spraw') {
+      when { expression { env.CLOSE == 'true' } }
+      options { timeout(time: 20, unit: 'MINUTES') }
+      steps {
+        script {
+          def dates = input id: 'Dates', message: 'Zamknięcie tylko nowych spraw tej partii', ok: 'Sprawdź plan', parameters: [
+            string(name: 'PERCENT', defaultValue: '100', description: 'Od 1 do 100 procent. Pierwsze sprawy w kolejności tworzenia, zaokrąglenie w górę.'),
+            string(name: 'END_DATE', defaultValue: 'auto', description: 'auto = 31 grudnia roku sprawy lub dzisiaj dla bieżącego roku. Własna data RRRR-MM-DD obowiązuje dla wszystkich zamykanych spraw.'),
+            string(name: 'ROLE', defaultValue: 'merytoryczny', description: 'Profil Playwright musi mieć aktywne stanowisko zgodne z API.')
+          ]
+          env.PERCENT = dates.PERCENT.trim()
+          env.END_DATE = dates.END_DATE.trim()
+          env.ROLE = dates.ROLE.trim()
+        }
+      }
+    }
+    stage('Podgląd') {
+      when { beforeAgent true; expression { params.MODE != 'Zapis' } }
+      agent any
+      steps {
+        script {
+          perform(false)
+          env.SUMMARY = sh(returnStdout: true, script: '''
+python3 - <<'PY'
+import os,json
+rows = [json.loads(line) for line in open("plan-"+os.environ["BUILD_NUMBER"]+".jsonl")]
+cases = [r for r in rows if "case" in r]
+dates = [r["close"] for r in cases if r.get("close")]
+docs = [x[0] for r in cases for x in r["documents"]]
+print(rows[1]["instance"], "• stanowisko", rows[0]["station"])
+print("Sprawy:", len(cases), "• JRWA:", ", ".join(sorted({r["jrwa"] for r in cases})), "• lata:", ", ".join(sorted({r["date"][:4] for r in cases})))
+print("Wychodzące:", docs.count("OUT"), "• DKP:", docs.count("DKP"), "• PDF:", len(docs) if rows[1]["pdf"] else 0, "• interesanci:", len(docs) if rows[1]["party"] else 0)
+print("Do zamknięcia:", len(dates), ", ".join(sorted(set(dates))))
+PY
+''').trim()
+          echo env.SUMMARY
+        }
+      }
+    }
+    stage('Decyzja') {
+      when { expression { params.MODE == 'Kreator' } }
+      options { timeout(time: 20, unit: 'MINUTES') }
+      steps {
+        script {
+          def answer = input id: 'Save', message: env.SUMMARY + '\nData założenia i rejestracji pozostaje bieżąca. Pisma wychodzące mają dzisiejszą datę.', ok: 'Wykonaj wybór', parameters: [
+            choice(name: 'DECISION', choices: ['Tylko podgląd', 'Zapisz w eZD'], description: 'Zapis tworzy nową partię. W razie przerwania sprawdź raport przed ponowieniem.')
+          ]
+          env.SAVE = (answer == 'Zapisz w eZD').toString()
+        }
+      }
+    }
+    stage('Zapis i kontrola') {
+      when { beforeAgent true; expression { env.SAVE == 'true' } }
+      agent any
+      steps { script { perform(true) } }
     }
   }
 }

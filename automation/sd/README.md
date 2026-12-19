@@ -169,37 +169,51 @@ dla odtwarzanej bazy opisuje [mapa wykonania](execution-map.md).
 
 ## Zasilanie instancji testowej
 
-Osobne zadanie [API-ZASILANIE](Jenkinsfile.seed) korzysta z połączenia Jenkins → Playwright → Postman.
-Nie wymaga TR, nie zapisuje wyników do Kiwi i nie wysyła korespondencji.
+[API-ZASILANIE](Jenkinsfile.seed) działa bez numeru TR. Korzysta z Jenkinsa, Playwright i Postmana.
+Nie zapisuje do Kiwi, nie wysyła korespondencji ani nie rejestruje wysyłki w DKW.
 
-1. Wskaż EZD_INSTANCE (np. olcom2). Pozostaw pola tokenu puste dla profilu Postmana.
-   Możesz wskazać TOKEN_ID poświadczenia Jenkins Secret text o nazwie ezd-api-<instancja>-<użytkownik>
-   lub podać token użytkownika w polu hasłowym USER_TOKEN. Preferuj poświadczenie dla stałych prób.
-   Przy własnym tokenie wpisz STATION (ID stanowiska) i JRWA. Nie wpisuj sekretów do pól tekstowych.
-   Dla nowej instancji wymagane są dostępność sieciowa i certyfikat zaufany przez Postmana
-   (CA profilu, ~/rootCA.crt lub systemowy magazyn). Konto wynika z tokenu.
-2. Przykład dla 10 spraw: CASES=10, JRWA=3125,5344, YEARS=2025,2026,
-   DKP=20, OUTGOING=10, TYPES=pismo,wniosek. To 30 pism łącznie.
-   Opcja PDF dodaje po jednym syntetycznym pliku do każdego dokumentu i sprawdza jego treść po pobraniu.
-   Dopuszczono 1–1000 spraw i łącznie 0–5000 dokumentów. Lata, klasy i rodzaje są przydzielane cyklicznie.
-3. Uruchom z wyłączonym APPLY. Podgląd sprawdza parametry i odczyt lista-spraw,
-   ale nie gwarantuje praw zapisu ani dostępności danego rodzaju w słowniku.
-   Sprawdź plan i uruchom z APPLY. Każdy zapis tworzy nową partię. W razie przerwania
-   sprawdź JSONL przed ponowieniem. Operacje nie są wycofywane.
-4. Pobierz CSV z artefaktów wykonania. Znaki, ID i daty pochodzą z API.
-   Wyszukuj po prefiksie ZASILANIE i identyfikatorze partii.
+### Najczęstsze użycie
 
-### Ograniczenia przy przygotowaniu archiwum
+Wybierz **Uruchom z parametrami**. Na olcom2 wystarczą MODE i CASES.
 
-SD nowa-sprawa ustawia rok sprawy, data założenia pozostaje bieżąca.
-GEOINFO dodaj-dokument-przychodzacy rejestruje DKP (15 czerwca roku historycznego lub dziś)
-i dodaj-zarejestrowany-dokument-w-sprawie przypisuje pismo do sprawy.
-SD nowy-dokument-w-sprawie tworzy pismo wychodzące z bieżącą datą bez wysyłki i wpisu DKW.
-Data rejestracji może być bieżąca również w DKP. Job nie zamyka spraw ani nie zmienia dat zakończenia.
-Przy ocenie kwalifikacji do archiwizacji sprawdź wymagane daty niezależnie od znaku sprawy.
+| MODE | Efekt |
+|---|---|
+| Podgląd (domyślny) | Wyświetla plan na bieżący rok i sprawdza odczyt API. Nie tworzy danych. |
+| Zapis | Natychmiast tworzy dane na bieżący rok i pozostawia otwarte sprawy. Bez dodatkowych ekranów. |
+| Kreator | Po starcie otwórz bieżące wykonanie w Jenkinsie i wybierz **Input requested**. Podaj lata, ewentualnie zamykanie, a po podglądzie wybierz, czy zapisać. |
+
+Przy CASES=5 i pozostałych ustawieniach domyślnych powstanie pięć spraw w JRWA 3125.
+Dla każdej job wykona cztery operacje zapisu SD w kolejności:
+
+1. `nowa-sprawa` tworzy sprawę ze znacznikiem ZASILANIE i identyfikatorem partii.
+2. `nowy-dokument-w-sprawie` tworzy wychodzące pismo.
+3. `dodaj-zalacznik-do-dokumentu` dodaje PDF. Job porównuje zawartość po pobraniu.
+4. `dodaj-interesanta-do-dokumentu` dodaje osobę fizyczną. Imię Testowy, nazwisko Automat z identyfikatorem partii i dokumentu. Bez PESEL, NIP i adresu. Job sprawdza ID i nazwę na liście interesantów pisma.
+
+### Zmiana próbki
+
+- CASES od 1 do 1000. OUTGOING=auto daje jedno pismo na sprawę. Liczba zamiast auto jest sumą na całą partię. Wartość 0 wyłącza pisma wychodzące.
+- DKP=0 domyślnie. Wartość dodatnia uruchamia GEOINFO dodaj-dokument-przychodzacy oraz dodaj-zarejestrowany-dokument-w-sprawie. Łącznie do 5000 dokumentów. PDF i PARTY dotyczą także DKP. Odznacz, aby pominąć daną operację.
+- JRWA i TYPES przyjmują listy rozdzielone przecinkami, np. 3125,5344 oraz pismo,wniosek. Pozycje są przydzielane cyklicznie. Podgląd nie gwarantuje praw zapisu ani dostępności rodzaju w słowniku.
+- EZD_INSTANCE to np. olcom2. STATION to ID stanowiska, domyślnie stanowisko testowe olcom2. Dla innego użytkownika dostosuj ID. Puste STATION lub JRWA korzysta z profilu Postmana przy użyciu jego tokenu.
+- Domyślnie oba pola tokenu są puste. Dla własnego tokenu wypełnij STATION oraz JRWA. Użyj TOKEN_ID poświadczenia Jenkins Secret text ezd-api-<instancja>-<użytkownik> albo pola hasłowego USER_TOKEN. Nie wpisuj sekretów do pól tekstowych. Postman wymaga dostępu do instancji i zaufanego CA.
+
+### Kreator archiwum
+
+1. YEARS=auto wybiera poprzedni rok dla jednej sprawy albo poprzedni i bieżący naprzemiennie. Dla konkretnego rocznika wpisz np. 2023. Dla wielu podaj np. 2023,2024. Zaplanuj co najmniej jedną sprawę na każdy rok. Puste pole oznacza rok bieżący.
+2. CLOSE jest domyślnie wyłączone. Tylko po zaznaczeniu ustawiasz PERCENT, END_DATE i ROLE. Profil Playwright (domyślnie merytoryczny) musi pracować na stanowisku API. Job porównuje stanowiska podczas podglądu i przed zamknięciem.
+3. PERCENT=100 oznacza wszystkie sprawy. Dla niższego procentu job wybiera pierwsze sprawy w kolejności tworzenia i zaokrągla liczbę w górę. END_DATE=auto oznacza ostatni dzień roku sprawy lub dzisiaj dla bieżącego roku. Podanie RRRR-MM-DD nada tę samą datę wszystkim wybranym sprawom. Data nie może przypadać w przyszłości lub przed rokiem sprawy.
+4. Sprawdź plan i wybierz **Zapisz w eZD** lub **Tylko podgląd**. Każdy krok oczekuje maksymalnie 20 minut. Po zapisie Playwright ustawia status Zakończona tylko dla wybranych spraw tej partii. SD szczegoly-sprawy potwierdza status i faktyczną datę zakończenia.
+5. Pobierz CSV i JSONL z artefaktów. Każdy zapis tworzy nową partię. W razie przerwania sprawdź zapisane ID przed kolejną próbą. Operacje nie są wycofywane.
+
+**Daty testowe.** Rok w znaku i faktyczna data zakończenia mogą być historyczne.
+Data założenia sprawy, rejestracja i data pisma wychodzącego pozostają bieżące.
+DKP używa 15 czerwca roku historycznego lub dzisiaj, najpóźniej w dniu wskazanego zakończenia.
+Zamknięcie może więc poprzedzać techniczne utworzenie obiektów. Uwzględnij to przy ocenie archiwum.
 
 ### Wdrożenie
 
-Na Postmanie instalator runner/deploy.py musi zawierać seed_data.py w API_FILES.
-Po scaleniu wykonaj python3 ~/deploy-postman.py --api, następnie dodaj --apply --commit z podanym SHA.
-W Jenkinsie użyj definicji Jenkinsfile.seed. Testy lokalne w automation/sd uruchamia python3 -m unittest test_seed_data.
+Na Postmanie wykonaj ~/deploy.sh po scaleniu. Na Playwright umieść seed_job.py, seed-close.spec.cjs
+i seed-playwright.config.cjs w ~/ezd-work/api-sd-jenkins/. W Jenkinsie użyj definicji Jenkinsfile.seed.
+Dla wywołań zewnętrznych MODE=Zapis zastępuje dawny parametr APPLY. Testy lokalne w automation/sd
+uruchom poleceniem python3 -m unittest test_seed_data.
