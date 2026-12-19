@@ -11,7 +11,7 @@ import time
 from sd_fixture import (
     DEFAULT_CONFIG, ORIGIN, prepare, prepare_delivery, prepare_folders, prepare_integrations,
     prepare_person_cases, prepare_station_document, prepare_statements, seed,
-    verify_case_create, verify_case_import, verify_case_transfer, verify_finance,
+    verify_case_create, verify_case_import, verify_case_transfer, verify_document_create, verify_finance,
 )
 
 TARGET = ORIGIN
@@ -48,8 +48,10 @@ CASES = {
     4889: ("arisco-documents", "API-SD-ARISCO-002"),
     4890: ("station-documents", "API-SD-DOKUMENTY-STANOWISKA-001"),
     4891: ("case-create", "API-SD-NOWA-SPRAWA-001"),
+    4892: ("document-create", "API-SD-NOWY-DOKUMENT-001"),
 }
 DOCUMENT_SUITE = {"list", "details", "documents", "document", "attachments", "attachment"}
+CREATE_MODES = {"case-create", "document-create"}
 PERSON_MODES = {"people", "person"}
 FOLDER_MODES = {"folders-all", "folders-filter", "folders-empty"}
 PERSON_CASE_MODES = {"person-cases", "person-cases-separated", "person-cases-empty"}
@@ -111,7 +113,7 @@ def main():
     station_modes = modes & {"station-documents"}
     document_modes = (modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES - IMPORT_MODES
                       - TRANSFER_MODES - FINANCE_MODES - delivery_modes - integration_modes - station_modes
-                      - {"case-create"})
+                      - CREATE_MODES)
     include_person = bool(document_modes & PERSON_MODES)
     seed_fixture = include_person or DOCUMENT_SUITE <= document_modes
     try:
@@ -151,10 +153,12 @@ def main():
         if mode not in modes:
             continue
         started = time.monotonic()
-        if mode in IMPORT_MODES | TRANSFER_MODES | FINANCE_MODES | {"case-create"}:
+        if mode in IMPORT_MODES | TRANSFER_MODES | FINANCE_MODES | CREATE_MODES:
             try:
                 if mode == "case-create":
                     result = verify_case_create(args.config)
+                elif mode == "document-create":
+                    result = verify_document_create(args.config)
                 elif mode in IMPORT_MODES:
                     result = verify_case_import(args.config, repeat=mode == "case-import-repeat")
                 elif mode in TRANSFER_MODES:

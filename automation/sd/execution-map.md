@@ -17,7 +17,7 @@ Bieżący zakres to testy dymne API. Dla każdej metody priorytetem jest podstaw
 | 7 | GET SD `lista-zalacznikow-w-dokumencie`, `wez-zalacznik` | ID pisma, ID i nazwa pliku, oczekiwane MIME i SHA-256 | TC-4866 i TC-4867 zaliczone w TR-55. Listę załączników odczytujemy osobną metodą. |
 | 8 | GET SD `lista-interesantow-w-dokumencie`, `wez-interesanta` | ID pisma i interesanta z etapu 4 | TC-4868 sprawdza dokładnie jedno powiązanie z oczekiwaną osobą. TC-4869 sprawdza ID, typ, imię, nazwisko i brak PESEL oraz NIP. |
 
-`nowy-dokument-w-sprawie` to osobna ścieżka zapisu SD. Sprawdzamy w niej utworzenie dokumentu i powiązanie ze sprawą. Do próby wymagającej numeru rejestracji używamy pisma przychodzącego z etapu 2. Próby zapisu nie tworzą nowej sprawy przez GEOINFO, gdy korzystają już z własnej sprawy utworzonej w etapie 1.
+TC-4892 sprawdza SD `nowy-dokument-w-sprawie`. Tworzy własną sprawę, zapisuje w niej dokument typu `pismo`, odczytuje dokument na liście sprawy i potwierdza w jego szczegółach dokładnie jedno powiązanie z tą sprawą. Do próby wymagającej numeru rejestracji używamy pisma przychodzącego z etapu 2.
 
 ## Pozostałe bloki
 
