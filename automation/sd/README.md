@@ -166,3 +166,40 @@ Ustaw `base_url` na `https://<instancja>.dev.ezd` i wskaż właściwy token uży
 CA oraz plik PDF. Profil olcom2 obsługuje również dotychczasową konfigurację bez `base_url`.
 Pliki referencyjne używają tego samego prefiksu co profil. Ich zawartość i wymagania
 dla odtwarzanej bazy opisuje [mapa wykonania](execution-map.md).
+
+## Zasilanie instancji testowej
+
+Osobne zadanie [API-ZASILANIE](Jenkinsfile.seed) korzysta z połączenia Jenkins → Playwright → Postman.
+Nie wymaga TR, nie zapisuje wyników do Kiwi i nie wysyła korespondencji.
+
+1. Wskaż EZD_INSTANCE (np. olcom2). Pozostaw pola tokenu puste dla profilu Postmana.
+   Możesz wskazać TOKEN_ID poświadczenia Jenkins Secret text o nazwie ezd-api-<instancja>-<użytkownik>
+   lub podać token użytkownika w polu hasłowym USER_TOKEN. Preferuj poświadczenie dla stałych prób.
+   Przy własnym tokenie wpisz STATION (ID stanowiska) i JRWA. Nie wpisuj sekretów do pól tekstowych.
+   Dla nowej instancji wymagane są dostępność sieciowa i certyfikat zaufany przez Postmana
+   (CA profilu, ~/rootCA.crt lub systemowy magazyn). Konto wynika z tokenu.
+2. Przykład dla 10 spraw: CASES=10, JRWA=3125,5344, YEARS=2025,2026,
+   DKP=20, OUTGOING=10, TYPES=pismo,wniosek. To 30 pism łącznie.
+   Opcja PDF dodaje po jednym syntetycznym pliku do każdego dokumentu i sprawdza jego treść po pobraniu.
+   Dopuszczono 1–1000 spraw i łącznie 0–5000 dokumentów. Lata, klasy i rodzaje są przydzielane cyklicznie.
+3. Uruchom z wyłączonym APPLY. Podgląd sprawdza parametry i odczyt lista-spraw,
+   ale nie gwarantuje praw zapisu ani dostępności danego rodzaju w słowniku.
+   Sprawdź plan i uruchom z APPLY. Każdy zapis tworzy nową partię. W razie przerwania
+   sprawdź JSONL przed ponowieniem. Operacje nie są wycofywane.
+4. Pobierz CSV z artefaktów wykonania. Znaki, ID i daty pochodzą z API.
+   Wyszukuj po prefiksie ZASILANIE i identyfikatorze partii.
+
+### Ograniczenia przy przygotowaniu archiwum
+
+SD nowa-sprawa ustawia rok sprawy, data założenia pozostaje bieżąca.
+GEOINFO dodaj-dokument-przychodzacy rejestruje DKP (15 czerwca roku historycznego lub dziś)
+i dodaj-zarejestrowany-dokument-w-sprawie przypisuje pismo do sprawy.
+SD nowy-dokument-w-sprawie tworzy pismo wychodzące z bieżącą datą bez wysyłki i wpisu DKW.
+Data rejestracji może być bieżąca również w DKP. Job nie zamyka spraw ani nie zmienia dat zakończenia.
+Przy ocenie kwalifikacji do archiwizacji sprawdź wymagane daty niezależnie od znaku sprawy.
+
+### Wdrożenie
+
+Na Postmanie instalator runner/deploy.py musi zawierać seed_data.py w API_FILES.
+Po scaleniu wykonaj python3 ~/deploy-postman.py --api, następnie dodaj --apply --commit z podanym SHA.
+W Jenkinsie użyj definicji Jenkinsfile.seed. Testy lokalne w automation/sd uruchamia python3 -m unittest test_seed_data.

@@ -18,6 +18,7 @@ API_FILES = (
     "automation/sd/check-assertions.cjs",
     "automation/sd/run-postman.py",
     "automation/sd/sd_fixture.py",
+    "automation/sd/seed_data.py",
     "automation/sd/olcom2.example.json",
     "automation/sd/README.md",
     "automation/sd/regression-matrix.md",
@@ -36,6 +37,8 @@ def release(repository, api=False):
         git(directory, "fetch", "--quiet", "--depth=1", repository, "refs/heads/main")
         commit = git(directory, "rev-parse", "FETCH_HEAD").decode().strip()
         if api:
+            if not git(directory, "ls-tree", "--name-only", commit, "--", "automation/sd/seed_data.py"):
+                raise SystemExit("Brak seed_data.py na main. Najpierw scal PR z API-ZASILANIE.")
             return commit, {Path(path).name: git(directory, "show", f"{commit}:{path}") for path in API_FILES}
         scripts = {name: git(directory, "show", f"{commit}:runner/{name}") for name in FILES}
     for name, content in scripts.items():
@@ -120,6 +123,8 @@ def install_api(directory, commit, files, apply):
             prepared.mkdir()
             for name, content in files.items():
                 (prepared / name).write_bytes(content)
+            for script in prepared.glob("*.py"):
+                compile(script.read_bytes(), str(script), "exec")
             subprocess.run(
                 ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
                 cwd=prepared,

@@ -247,9 +247,7 @@ def read_pdf(path, config):
     return pdf
 
 
-def seed(path, *, include_person=False, person_pesel=None):
-    config = read_config(path, True)
-    pdf = read_pdf(path, config)
+def writer(config):
     opener = build_opener(NoRedirect(), HTTPSHandler(context=ssl.create_default_context(cafile=config["ca_cert"])))
 
     def post(service, endpoint, *, returns_data=True, **fields):
@@ -276,6 +274,13 @@ def seed(path, *, include_person=False, person_pesel=None):
             raise ValueError(f"{endpoint}: brak danych zapisanego obiektu.")
         return body.get("data")
 
+    return post
+
+
+def seed(path, *, include_person=False, person_pesel=None):
+    config = read_config(path, True)
+    pdf = read_pdf(path, config)
+    post = writer(config)
     now = datetime.now(ZoneInfo("Europe/Warsaw"))
     title = f'{config["case_title_prefix"]} - API SD {uuid4().hex[:12]}'
     case = post("sd", "nowa-sprawa", tytul_sprawy=title, symbol_jrwa=config["jrwa"],
