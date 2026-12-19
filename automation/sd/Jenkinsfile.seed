@@ -49,10 +49,10 @@ with source.open() as stream:
 if cases:
     with open(base+".csv","w",encoding="utf-8-sig",newline="") as out:
         writer = csv.writer(out,delimiter=";")
-        writer.writerow(["Sprawa","ID sprawy","Rok","Założono","Kierunek","Znak dokumentu","ID dokumentu","Rodzaj","Rejestracja","Wpływ","Data pisma","ID PDF","ID interesanta","Plan zakończenia","Potwierdzono w SD","Kontrola danych"])
+        writer.writerow(["Sprawa","ID sprawy","Rok","Założono","Kierunek","Znak dokumentu","ID dokumentu","Rodzaj","Rejestracja","Wpływ","Data pisma","ID PDF","ID interesanta","Plan zakończenia","Potwierdzono w SD","Kontrola danych","ID partii","Tytuł sprawy","Tytuł dokumentu","JRWA"])
         for c in cases.values():
             for d in [x for x in docs.values() if x["case_id"] == c["id"]] or [{}]:
-                fields = [c["symbol"],c["id"],c.get("year"),c.get("opened"),d.get("created"),d.get("symbol"),d.get("id"),d.get("kind"),d.get("registered"),d.get("received"),d.get("document_date"),d.get("pdf_id"),d.get("person_id"),c.get("close"),c.get("actual"),"OK" if "verified" in c else "BRAK"]
+                fields = [c["symbol"],c["id"],c.get("year"),c.get("opened"),d.get("created"),d.get("symbol"),d.get("id"),d.get("kind"),d.get("registered"),d.get("received"),d.get("document_date"),d.get("pdf_id"),d.get("person_id"),c.get("close"),c.get("actual"),"OK" if "verified" in c else "BRAK",c.get("batch"),c.get("title"),d.get("title"),c.get("jrwa")]
                 writer.writerow(["'"+v if isinstance(v,str) and v.startswith(("=","+","-","@")) else v for v in fields])
 PY
 '''

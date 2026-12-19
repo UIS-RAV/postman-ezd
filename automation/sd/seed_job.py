@@ -56,11 +56,16 @@ def run(settings):
         raise SystemExit("Niezgodna liczba spraw do zamknięcia.")
     cases = []
     if apply:
+        batch = rows[1].get("batch", "")
         created = {r["id"]: r for r in rows if r.get("created") == "case"}
-        batch = rows[1]["batch"]
+        if (not re.fullmatch(r"[a-f0-9]{12}", batch) or len(created) != int(settings["CASES"])
+                or len({r.get("case_id") for r in selected}) != expected):
+            raise SystemExit("Niezgodna partia lub liczba unikalnych spraw.")
         for row in selected:
-            case = created[row["case_id"]]
-            if case["symbol"] != row["verified"] or not case["title"].startswith(f"ZASILANIE {batch} "):
+            case = created.get(row.get("case_id"))
+            if (not case or case.get("batch") != batch or row.get("batch") != batch
+                    or case["symbol"] != row["verified"] or not case.get("title")
+                    or case["title"] != row.get("title") or case["jrwa"] != row.get("jrwa")):
                 raise SystemExit("Niezgodność sprawy z bieżącą partią.")
             cases.append(dict(case, close=row["close"]))
     browser(instance, station, settings["ROLE"], cases)
