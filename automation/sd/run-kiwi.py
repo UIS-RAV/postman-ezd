@@ -5,6 +5,7 @@ import json
 import math
 import inspect
 import shlex
+import signal
 import os
 import re
 import subprocess
@@ -94,9 +95,11 @@ def check_samples(modes, *, dynamic=False):
         ("station-document", {"document", "station-documents"}, lambda p, _: sd.prepare_station_document(p)),
     ]
 
-    def transfer(p, _):
+    def transfer(p, selected):
         sample = json.loads(p.with_name(p.stem + "-transfer.json").read_text(encoding="utf-8"))
-        if not sd.nonempty_fields(sample, "source_manager_station", "recipient_station", "recipient_user_id"):
+        if not sd.nonempty_fields(sample, "recipient_station", "recipient_user_id"):
+            raise ValueError
+        if "case-transfer" in selected and not sd.nonempty_fields(sample, "source_manager_station"):
             raise ValueError
 
     groups.append(("transfer", {"case-transfer", "case-transfer-invalid"}, transfer))
@@ -164,8 +167,8 @@ print(json.dumps(check_samples(set(modes), dynamic=bool(profile))))
     return issues
 
 
-def radix_case():
-    """Runs on Postman only for a full TC-4887 execution with a Jenkins profile."""
+def integration_case(system, code):
+    """Create only for an active dictionary entry with three empty years."""
     import sd_fixture as sd
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
@@ -174,14 +177,14 @@ def radix_case():
         return None
     cfg = sd.read_config(path, False)
     get = sd.client(cfg)
-    forms = get("radix-lista-formularzy")
-    if not isinstance(forms, list) or [f.get("desc") for f in forms if f.get("code") == "GKEP"] != [
+    forms = get(system + "-lista-formularzy")
+    if not isinstance(forms, list) or [f.get("desc") for f in forms if f.get("code") == code] != [
             "Deklaracja wysokości opłaty za gospodarowanie odpadami komunalnymi"]:
         return None
     now = datetime.now(ZoneInfo("Europe/Warsaw"))
     # Never compensate for HTTP errors, malformed replies or partially configured documents by writing.
     for year in range(now.year, now.year - 3, -1):
-        rows = get("radix-lista-dokumentow", kod_formularza="GKEP", data_rejestracji_od=f"{year}-01-01",
+        rows = get(system + "-lista-dokumentow", kod_formularza=code, data_rejestracji_od=f"{year}-01-01",
                    data_rejestracji_do=min(f"{year}-12-31", now.date().isoformat()))
         if rows != []:
             return None
@@ -190,20 +193,20 @@ def radix_case():
     http, body = sd.post_new_case(cfg, title, deadline)
     case = body.get("data")
     if http != 200 or body.get("code") != 200 or not sd.nonempty_fields(case, "id", "symbol"):
-        raise ValueError("Brak potwierdzenia utworzenia sprawy Radix.")
+        raise ValueError("Brak potwierdzenia utworzenia sprawy integracji.")
     cid = str(case["id"])
     if not cid.isdecimal() or int(cid) < 1:
-        raise ValueError("Brak ID sprawy Radix.")
+        raise ValueError("Brak ID sprawy integracji.")
     saved = get("szczegoly-sprawy", sprawa_id=cid, czy_lista_dokumentow="false",
                 czy_szczegoly_interesantow="false", czy_tresc_zalacznikow="false")
     expected = dict(sprawa_id=cid, symbol=case["symbol"], stanowisko_id=cfg["station"],
                     jrwa_symbol=cfg["jrwa"], tytul_sprawy=title)
     if not all(str(saved.get(k)) == v for k, v in expected.items()):
-        raise ValueError("Niezgodna sprawa lub stanowisko Radix.")
+        raise ValueError("Niezgodna sprawa lub stanowisko integracji.")
     return {"id": cid, "symbol": case["symbol"]}
 
 
-def verify_radix(case, document):
+def verify_integration(system, code, case, document):
     import sd_fixture as sd
     from datetime import datetime
     from zoneinfo import ZoneInfo
@@ -211,16 +214,16 @@ def verify_radix(case, document):
 
     def own(endpoint, **filters):
         rows = get(endpoint, **filters)
-        if endpoint != "radix-lista-dokumentow":
+        if endpoint != system + "-lista-dokumentow":
             return rows
         return [r for r in rows if str(r["dokument_id"]) == str(document["id"])]
 
-    sample = sd.find_integration_document(own, "radix", "GKEP", datetime.now(ZoneInfo("Europe/Warsaw")).date())
+    sample = sd.find_integration_document(own, system, code, datetime.now(ZoneInfo("Europe/Warsaw")).date())
     return (sample["document_symbol"] == document["symbol"] and str(sample["case_id"]) == case["id"]
             and sample["case_symbol"] == case["symbol"])
 
 
-def radix_remote(host, settings, operation, *args):
+def integration_remote(host, settings, operation, *args):
     code = inspect.getsource(operation) + """
 import json, sys, sd_fixture as sd
 settings, args = json.load(sys.stdin)
@@ -235,23 +238,27 @@ print(json.dumps(""" + operation.__name__ + """(*args)))
     return json.loads(process.stdout)
 
 
-def prepare_radix(host, settings):
-    case = radix_remote(host, settings, radix_case)
+INTEGRATIONS = {4887: ("radix", "GKEP"), 4889: ("arisco", "DEK_ODP")}
+
+
+def prepare_integration(host, settings, tc):
+    system, code = INTEGRATIONS[tc]
+    case = integration_remote(host, settings, integration_case, system, code)
     if not case:
         return
-    print("Radix — własna sprawa", case["symbol"], "ID", case["id"], flush=True)
-    doc = live_samples(host, [4887], settings, radix=case).get("radix")
+    print(system, "— własna sprawa", case["symbol"], "ID", case["id"], flush=True)
+    doc = live_samples(host, [tc], settings, integration=dict(case, system=system, code=code)).get("integration")
     if not doc:
-        raise ValueError("Nie potwierdzono przypisania GKEP do sprawy.")
-    print("Radix — dołączono", doc["symbol"], "ID", doc["id"], flush=True)
-    if radix_remote(host, settings, verify_radix, case, doc) is not True:
-        raise ValueError("API nie potwierdziło powiązania dokumentu GKEP.")
+        raise ValueError("Nie potwierdzono przypisania formularza do sprawy.")
+    print(system, "— dołączono", doc["symbol"], "ID", doc["id"], flush=True)
+    if integration_remote(host, settings, verify_integration, system, code, case, doc) is not True:
+        raise ValueError("API nie potwierdziło powiązania dokumentu.")
 
 
-def live_samples(host, selected, settings, *, radix=None):
+def live_samples(host, selected, settings, *, integration=None, check_forms=False):
     wanted = set(selected) & {4865, 4890, 4881, 4882, 4885, 4876, 4878}
-    if radix:
-        wanted = {4887}
+    if integration or check_forms:
+        wanted = set(selected) & INTEGRATIONS.keys()
     if not wanted or not settings:
         return {}
     # Do not create additional synthetic people or query DKW when explicit data exists.
@@ -277,13 +284,31 @@ def live_samples(host, selected, settings, *, radix=None):
                "SD_STATION": settings["SD_STATION"], "SD_JRWA": settings["SD_JRWA"],
                "SD_LIVE_CASES": ",".join(map(str, sorted(wanted))),
                "SD_FINANCE_ARTIFACTS": str(Path(directory) / "artifacts")}
-        if radix:
-            env["SD_RADIX_CASE"] = json.dumps(radix)
+        env["SD_CHECK_FORMS"] = "1" if check_forms else "0"
+        if integration:
+            env["SD_INTEGRATION_CASE"] = json.dumps(integration)
         try:
-            subprocess.run(["node", str(root / "node_modules/@playwright/test/cli.js"), "test",
-                            "--config", str(Path(__file__).with_name("finance-playwright.config.cjs"))],
-                           env=env, capture_output=True, timeout=160, check=False)
+            # Stop the Playwright worker as well as the CLI before removing its private directory.
+            cmd = ["node", str(root / "node_modules/@playwright/test/cli.js"), "test",
+                   "--config", str(Path(__file__).with_name("finance-playwright.config.cjs"))]
+            with subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                  start_new_session=True) as process:
+                try:
+                    process.wait(timeout=160)
+                except subprocess.TimeoutExpired:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    process.wait()
+                    print("Limit przygotowania", sorted(wanted), "— zachowuję tylko potwierdzone próbki.", flush=True)
             data = json.loads(result.read_text(encoding="utf-8"))
+            line = data.pop("failureLine", None)
+            if type(line) is int:
+                print(f"Przygotowanie {sorted(wanted)}: finance-smoke.spec.cjs:{line}", flush=True)
+            for stage in data.pop("issues", []):
+                if stage in ("kancelaria", "DKP", "OSW_1", "przekazanie", "integracja"):
+                    print(f"Przygotowanie eZD — nieudany etap: {stage}", flush=True)
             issue = data.pop("deliveryIssue", None)
             if issue:
                 print("TC-4885:", issue, flush=True)
@@ -304,14 +329,26 @@ def execute_remote(host, selected, evidence=None, settings=None):
     try:
         records = {}
         if remaining:
-            radix_error = False
-            if settings and 4887 in remaining:
-                try:
-                    prepare_radix(host, settings)
-                except (OSError, ValueError, subprocess.SubprocessError):
-                    radix_error = True
-                    print("TC-4887: brak potwierdzenia przygotowania lub powiązania GKEP.")
-            live = live_samples(host, remaining, settings)
+            unconfirmed = set()
+            needed = set(remaining) & INTEGRATIONS.keys()
+            forms = live_samples(host, needed, settings, check_forms=True).get("forms", {}) if needed and settings else {}
+            if forms:
+                print("Aktywne formularze:", forms["active"], "włączone teraz:", forms["changed"], flush=True)
+            live = {}
+            for group in ({4876, 4878}, {4885, 4881, 4882}, {4865, 4890}):
+                requested = group.intersection(remaining)
+                if requested:
+                    live.update(live_samples(host, requested, settings))
+            for tc, (_, code) in INTEGRATIONS.items():
+                if settings and tc in remaining:
+                    if INTEGRATIONS[tc][0] + "_forms" not in forms.get("active", []):
+                        print(f"TC-{tc}: nie potwierdzono ustawień {code}. Sprawdzam istniejące dane.")
+                        continue
+                    try:
+                        prepare_integration(host, settings, tc)
+                    except (OSError, ValueError, subprocess.SubprocessError):
+                        unconfirmed.add(str(tc))
+                        print(f"TC-{tc}: brak potwierdzenia przygotowania lub powiązania {code}.")
             process = subprocess.run(
                 ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
                  "-o", "ConnectTimeout=10", "--", host, command],
@@ -322,8 +359,9 @@ def execute_remote(host, selected, evidence=None, settings=None):
             if process.returncode:
                 raise ValueError(f"Wykonanie API na Postmanie zakończyło się kodem {process.returncode}.")
             records = json.loads(process.stdout)
-            if radix_error and records.get("4887", {}).get("outcome") == "PASS":
-                records["4887"] = {"outcome": "BLOCKED"}
+            for key in unconfirmed:
+                if records.get(key, {}).get("outcome") == "PASS":
+                    records[key] = {"outcome": "BLOCKED"}
         if finance and isinstance(records, dict):
             try:
                 records.update(execute_finance(host, finance, settings))

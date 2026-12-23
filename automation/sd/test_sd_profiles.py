@@ -11,6 +11,19 @@ import sd_fixture as sd
 
 
 class SDProfileTests(unittest.TestCase):
+    def test_only_positive_transfer_needs_manager(self):
+        config = dict(station="src", jrwa="3125", live=dict(transfer=dict(
+            recipient_station="other", recipient_user_id=47)))
+        with patch.object(sd, "read_config", return_value=config), patch.object(sd, "client"), \
+                patch.object(sd, "case_titles", return_value=("Podatek", [])), \
+                patch.object(sd, "post_form", return_value=(400, {})) as post:
+            with self.assertRaisesRegex(ValueError, "kierownika"):
+                sd.verify_case_transfer(Path("unused"), False)
+            post.assert_not_called()
+            with self.assertRaisesRegex(ValueError, "nowa-sprawa"):
+                sd.verify_case_transfer(Path("unused"), True)
+            self.assertEqual(post.call_args.args[2]["stanowisko_id"], "src")
+
     def test_radix_creation_requires_three_empty_years_and_valid_dictionary(self):
         runner = runpy.run_path(str(Path(__file__).with_name("run-kiwi.py")))
         forms = [dict(code="GKEP", desc="Deklaracja wysokości opłaty za gospodarowanie odpadami komunalnymi")]
@@ -20,21 +33,36 @@ class SDProfileTests(unittest.TestCase):
             get = client.return_value
             for values in ([[]], [forms, None], [forms, [], [], [{"dokument_id": 1}]]):
                 get.side_effect = values
-                self.assertIsNone(runner["radix_case"]())
+                self.assertIsNone(runner["integration_case"]("radix", "GKEP"))
             get.side_effect = OSError("offline")
             with self.assertRaises(OSError):
-                runner["radix_case"]()
+                runner["integration_case"]("radix", "GKEP")
             post.assert_not_called()
             get.side_effect = [forms, [], [], [], {"sprawa_id": 34, "symbol": "Fn.3125.1.2026",
                                                  "stanowisko_id": "unit", "jrwa_symbol": "3125",
                                                  "tytul_sprawy": "Podatek"}]
             post.return_value = (200, {"code": 200, "data": {"id": 34, "symbol": "Fn.3125.1.2026"}})
             with patch.object(sd, "case_titles", return_value=("Podatek", [])):
-                self.assertEqual(runner["radix_case"](), {"id": "34", "symbol": "Fn.3125.1.2026"})
+                self.assertEqual(runner["integration_case"]("radix", "GKEP"), {"id": "34", "symbol": "Fn.3125.1.2026"})
             post.assert_called_once()
             (Path(tmp) / "rc-integrations.json").write_text("{}")
-            self.assertIsNone(runner["radix_case"]())
+            self.assertIsNone(runner["integration_case"]("radix", "GKEP"))
             post.assert_called_once()
+
+    def test_arisco_uses_its_own_dictionary_and_dates(self):
+        runner = runpy.run_path(str(Path(__file__).with_name("run-kiwi.py")))
+        forms = [dict(code="DEK_ODP", desc="Deklaracja wysokości opłaty za gospodarowanie odpadami komunalnymi")]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sd, "DEFAULT_CONFIG", Path(tmp) / "demo.json"), \
+                patch.object(sd, "read_config", return_value={"jrwa": "3125", "station": "unit"}), \
+                patch.object(sd, "client") as client, patch.object(sd, "post_new_case") as post:
+            get = client.return_value
+            get.side_effect = [forms, [], [], [{"dokument_id": 41}]]
+            self.assertIsNone(runner["integration_case"]("arisco", "DEK_ODP"))
+            post.assert_not_called()
+            self.assertEqual(get.call_args_list[0].args, ("arisco-lista-formularzy",))
+            for call in get.call_args_list[1:]:
+                self.assertEqual(call.args, ("arisco-lista-dokumentow",))
+                self.assertEqual(call.kwargs["kod_formularza"], "DEK_ODP")
 
     def test_radix_checks_fresh_document_even_with_an_older_sample(self):
         runner = runpy.run_path(str(Path(__file__).with_name("run-kiwi.py")))
@@ -45,9 +73,9 @@ class SDProfileTests(unittest.TestCase):
         with patch.object(sd, "read_config"), patch.object(sd, "client") as client, \
                 patch.object(sd, "find_integration_document", side_effect=discover):
             client.return_value.return_value = [{"dokument_id": 12}, {"dokument_id": 14}]
-            self.assertTrue(runner["verify_radix"](case, doc))
-            self.assertFalse(runner["verify_radix"](dict(case, id="73"), doc))
-            self.assertFalse(runner["verify_radix"](case, dict(doc, symbol="L.dz.12")))
+            self.assertTrue(runner["verify_integration"]("radix", "GKEP", case, doc))
+            self.assertFalse(runner["verify_integration"]("radix", "GKEP", dict(case, id="73"), doc))
+            self.assertFalse(runner["verify_integration"]("radix", "GKEP", case, dict(doc, symbol="L.dz.12")))
 
     def test_folder_filters_preserve_both_negative_controls(self):
         rows = [{"symbol": "Fn." + suffix} for suffix in
@@ -182,6 +210,25 @@ class SDProfileTests(unittest.TestCase):
         sd.configure_runtime(self.data, self.path)
         cfg = sd.read_config(self.path, True)
         self.assertTrue(sd.read_pdf(self.path, cfg).startswith(b"%PDF-"))
+        self.assertEqual(cfg["attachment_name"], "zalacznik.pdf")
+
+    def test_upload_requires_exact_filename_and_bytes(self):
+        import base64
+        self.path.write_text(json.dumps({"base_url": sd.ORIGIN, "ca_cert": "ca", "attachment_name": "proba-sd.pdf"}))
+        sd.configure_runtime(self.data, self.path)
+        cfg = sd.read_config(self.path, True)
+        pdf = sd.read_pdf(self.path, cfg)
+        saved = (200, {"code": 200, "data": {"file_id": 17, "dokument_id": 42}})
+        with patch.object(sd, "create_control_document", return_value="42"), \
+                patch.object(sd, "post_form", return_value=saved), patch.object(sd, "client") as client, \
+                patch("sys.stderr", new_callable=io.StringIO):
+            for name, content, count in (("proba-sd.pdf", pdf, 3), ("probasd.pdf", pdf, 1),
+                                         ("proba-sd.pdf", b"!" + pdf[1:], 2)):
+                row = dict(file_id=17, file_name=name)
+                client.return_value.side_effect = [[row], dict(row, file_size=len(pdf),
+                    file_mime="application/pdf", file_content=base64.b64encode(content).decode())]
+                result = sd.verify_pdf_upload(self.path)
+                self.assertEqual(result[:4], ("PASS" if count == 3 else "FAIL", 200, count, 3))
 
     def test_partial_seed_preserves_case_and_never_uses_geoinfo(self):
         sd.configure_runtime(self.data, self.path)

@@ -61,6 +61,7 @@ async function registerInvoice(page, info, actors, generated) {
   expect(generated.title).toMatch(/^Faktura za [\p{L} ]+ – FV\/\d{5}\/\d{2}\/\d{4}$/u);
   expect(generated.title.endsWith(generated.number)).toBe(true);
   const form = new PaperInvoicePage(page, info);
+  await readyDKP(page);
   await form.open();
   const party = await form.party();
   const now = new Date();
@@ -104,6 +105,7 @@ async function directory(page, role) {
     return window.angular.element(row).scope().$select.items.flatMap(item =>
       (item.users || []).filter(user => user.user_username === login).map(user => ({
         station: item.id, name: item.name, id: Number(user.user_id), login,
+        person: [user.user_name, user.user_surname].join(' ').trim(),
         unit: item.name.match(/\[([^\]]+)\]/)?.[1],
       })));
   }, login);
@@ -137,7 +139,8 @@ async function deliveredLetter(page) {
     const count = Number(data?.resData?.all ?? data?.resData?.[0]?.[1]);
     if (!Array.isArray(rows)) throw Error('Niepoprawna odpowiedź listy DKW');
     const entry = rows.find(v =>
-      v.status_wyslania === 1 && v.zwrotka_typ == null && v.zwrotka_data > 0 &&
+      // Papierowa zwrotka bez typu albo UPD (1). Samo UPP (0) nie potwierdza doręczenia.
+      v.status_wyslania === 1 && (v.zwrotka_typ == null || v.zwrotka_typ === 1) && v.zwrotka_data > 0 &&
       !v.zwrotki?.length && v.dokument_id > 0 && v.dokument_wyslany_id > 0 &&
       /^Rkw\.\d+\.\d+$/i.test(v.numer_przesylki));
     if (entry) return { document_id: entry.dokument_id, shipment_id: entry.dokument_wyslany_id,
@@ -180,6 +183,13 @@ async function ensurePreferred(page, own) {
   await expect(await edit()).toBeChecked();
 }
 
+// Angular displays the DKP action before resolving the registry for its link.
+async function readyDKP(page) {
+  await page.goto('/dokumenty/dkp/1');
+  const action = page.getByText('Zarejestruj dokument', { exact: true }).filter({ visible: true });
+  await expect(action).toHaveAttribute('href', /\/dokumenty\/nowy-dokument\/[\w-]+(?:[?#]|$)/, { timeout: 60000 });
+}
+
 // A synthetic PESEL with a future birth date. Never reuse an existing person.
 async function statement(page, consent) {
   const { randomInt } = require('node:crypto');
@@ -192,6 +202,7 @@ async function statement(page, consent) {
   const pesel = digits + (10 - sum % 10) % 10;
   const box = '/sdtest' + randomInt(10000000, 100000000) + '/SkrytkaESP';
   const form = new DocumentRegistrationPage(page);
+  await readyDKP(page);
   await form.open();
   const field = key => page.locator('[ng-model="' + key + '"]:visible');
   await field('modelSzablon').selectOption('OSW_1');
@@ -235,22 +246,25 @@ async function statement(page, consent) {
   await expect.poll(read, { timeout: 15000 }).toMatchObject({ title });
   const { date } = await read();
   expect(date).toBeGreaterThan(0);
-  await page.goto('/dokumenty/dokument/' + saved.dokument_id);
-  const parties = page.locator('tr[ng-repeat="x in interesanciTab"]');
-  await expect(parties).toHaveCount(1);
-  const own = await parties.evaluate(e => {
-    const x = window.angular.element(e).scope().x;
+  // Read the parties of the saved ID directly through the same eZD service as the details view.
+  const own = await page.evaluate(async id => {
+    const service = window.angular.element(document.body).injector().get('DokumentyServices');
+    const { data } = await service.getInteresanciDokumentu(id, true);
+    if (!Array.isArray(data) || data.length !== 1) throw Error('Oczekiwano jednego interesanta pisma');
+    const [x] = data;
     return { id: x.interesant_id, pesel: x.interesant_pesel, box: x.interesant_adres_skrytki };
-  });
+  }, saved.dokument_id);
   if (String(own.pesel) !== pesel || own.box !== box) throw Error('Niezgodne dane osoby testowej');
   await ensurePreferred(page, own);
-  await page.goto('/dokumenty/dkp/1');
   return { pesel, document: saved.dokument_id, date };
 }
 
-async function registerRadix(browser, info, contexts, page, recipient, source, station) {
+async function registerIntegration(browser, info, contexts, page, recipient, source, station) {
   const { registerDocumentWithDecree } = require(root + '/flows/ezd/DecreedDocumentRegistrationFlow.ts');
-  const own = JSON.parse(process.env.SD_RADIX_CASE);
+  const own = JSON.parse(process.env.SD_INTEGRATION_CASE);
+  const { system, code } = own;
+  expect(['radix:GKEP', 'arisco:DEK_ODP']).toContain(system + ':' + code);
+  const other = system === 'radix' ? 'arisco' : 'radix';
   expect(own.id).toMatch(/^[1-9]\d*$/);
   const { page: employee } = await closureActor(browser, info, process.env.SD_ROLE, contexts);
   const route = '/' + own.id + '/' + encodeURIComponent(station);
@@ -261,16 +275,16 @@ async function registerRadix(browser, info, contexts, page, recipient, source, s
   const data = getRegistrationData();
   const street = ['Lipowej', 'Leśnej', 'Makowej', 'Polnej'][require('node:crypto').randomInt(4)];
   const title = 'Deklaracja opłaty za odpady przy ul. ' + street + ' ' + require('node:crypto').randomInt(1, 200);
-  await page.goto('/dokumenty/dkp/');
+  await readyDKP(page);
   const number = await registerDocumentWithDecree(page, { data, title, source,
     recipients: [{ recipient, type: 'original' }], beforeSave: async () => {
-      const toggle = page.locator('#dokument_view_for_radix_forms');
+      const toggle = page.locator('#dokument_view_for_' + system + '_forms');
       if (!(await toggle.isChecked())) await toggle.locator('+ ins').click();
       await expect(toggle).toBeChecked();
-      const form = page.locator('select[ng-model="constantData.radix_form"]');
-      await form.selectOption('GKEP');
-      await expect(form).toHaveValue('GKEP');
-      await expect(page.locator('#dokument_view_for_arisco_forms:checked')).toHaveCount(0);
+      const form = page.locator('select[ng-model="constantData.' + system + '_form"]');
+      await form.selectOption(code);
+      await expect(form).toHaveValue(code);
+      await expect(page.locator('#dokument_view_for_' + other + '_forms:checked')).toHaveCount(0);
     } });
   const doc = await page.locator(data.documentRowSelector).filter({ hasText: number }).evaluate(el => {
     const v = window.angular.element(el).scope().value;
@@ -294,36 +308,107 @@ async function registerRadix(browser, info, contexts, page, recipient, source, s
   return { id: doc.id, symbol: doc.symbol };
 }
 
+// The SD transfer operates on a station ID. A manager may have no personal
+// assignment in the picker. Require the active role and exact organisational unit.
+async function managerStation(page, station, recipient) {
+  return page.evaluate(async ({ station, recipient }) => {
+    const service = window.angular.element(document.body).injector().get('RequestService');
+    const [roles, info] = await Promise.all([
+      service.request('struktura-organizacyjna/get-pracownicy-by-roles', { roleFilter: '!Kierownik' }),
+      service.request('stanowiska/get-all-stanowiska-info'),
+    ]);
+    const all = info.data;
+    const unit = all[station]?.stanowisko?.ko_parent_id;
+    if (!unit || all[recipient]?.stanowisko?.ko_parent_id !== unit) return null;
+    const managers = Object.keys(roles.data).filter(id => {
+      const row = all[id]?.stanowisko;
+      return id !== recipient && row?.ko_parent_id === unit && Number(row.stanowisko_status) === 1 &&
+        /^Kierownik /.test(row.stanowisko_nazwa) && roles.data[id]?.stanowisko_id === id;
+    });
+    return managers.length === 1 ? managers[0] : null;
+  }, { station, recipient });
+}
+
+async function enableForms(browser, info, contexts, cases) {
+  const keys = [];
+  if (cases.includes('4887')) keys.push('radix_forms');
+  if (cases.includes('4889')) keys.push('arisco_forms');
+  expect(keys.length).toBeGreaterThan(0);
+  const { page } = await closureActor(browser, info, 'admin', contexts);
+  expect(new URL(page.url()).origin).toBe(process.env.BASE_URL);
+  return page.evaluate(async keys => {
+    const service = window.angular.element(document.body).injector().get('RequestService');
+    const read = async () => {
+      const result = await service.request('ustawienia/get-external-api-settings', {}, { cache: false });
+      if (!result.data?.success || !result.data.resData) throw Error('Brak ustawień integracji');
+      return result.data.resData;
+    };
+    const enabled = value => value === true || String(value) === '1';
+    const current = await read();
+    const changes = {};
+    for (const key of keys) {
+      const row = current[key];
+      if (row?.key !== key || !/^[1-9]\d*$/.test(String(row.id))) throw Error('Nieznana integracja');
+      if (enabled(row.active)) continue;
+      if (![false, 0, '0'].includes(row.active)) throw Error('Nieznany stan integracji');
+      changes[key] = { id: row.id, active: true };
+    }
+    const changed = Object.keys(changes);
+    if (changed.length) {
+      const saved = await service.request('ustawienia/update-external-api-settings', { params: changes });
+      if (!saved.data?.success) throw Error('Nie zapisano ustawień integracji');
+    }
+    const verified = changed.length ? await read() : current;
+    return { changed, active: keys.filter(k => verified[k]?.id === current[k].id && enabled(verified[k].active)) };
+  }, keys);
+}
+
 async function liveSamples(browser, info) {
   const { registerDocumentWithDecree } = require(root + '/flows/ezd/DecreedDocumentRegistrationFlow.ts');
   const { DocumentRegistrationPage } = require(root + '/pages/ezd/DocumentRegistrationPage.ts');
   const { getDecreeCopyData } = require(root + '/config/decreeCopy.ts');
-  const contexts = [], samples = {};
+  const contexts = [], samples = { issues: [] };
+  const checkpoint = () => {
+    const file = process.env.SD_LIVE_FILE;
+    fs.writeFileSync(file + '.tmp', JSON.stringify(samples), { mode: 0o600 });
+    fs.renameSync(file + '.tmp', file);
+  };
+  let stage = 'kancelaria';
   const cases = process.env.SD_LIVE_CASES.split(',');
   const station = process.env.SD_STATION;
   try {
+    if (process.env.SD_CHECK_FORMS === '1') {
+      stage = 'integracja';
+      samples.forms = await enableForms(browser, info, contexts, cases);
+      return;
+    }
     const { page } = await closureActor(browser, info, 'kancelaria', contexts);
     expect(new URL(page.url()).origin).toBe(process.env.BASE_URL);
+    stage = process.env.SD_INTEGRATION_CASE ? 'integracja' : 'DKP';
     if (cases.some(id => ['4876', '4878'].includes(id))) {
       page.setDefaultTimeout(8000);
       samples.statements = {};
       try {
         samples.statements.consent = await statement(page, true);
+        checkpoint();
         if (cases.includes('4878')) samples.statements.withdrawal = await statement(page, false);
-      } catch {
+      } catch (error) {
+        const line = error.stack?.match(/finance-smoke[.]spec[.]cjs:(\d+)/);
+        if (line) samples.failureLine = Number(line[1]);
+        samples.issues.push('OSW_1');
         if (!samples.statements.consent) delete samples.statements;
         // Keep a saved consent if only the second registration failed.
       } finally {
         page.setDefaultTimeout(0);
       }
       if (cases.every(id => ['4876', '4878'].includes(id))) return;
-      await page.goto('/dokumenty/dkp/1');
     }
     if (cases.includes('4885')) {
       // A late DKP response must never serve as the reference for TC-4885.
       const tab = await page.context().newPage();
       try {
         samples.delivery = await deliveredLetter(tab);
+        checkpoint();
       } catch (error) {
         samples.deliveryIssue = /^(DKW HTTP |Brak pasującej zwrotki|Limit odczytu DKW|Niepoprawna odpowiedź listy DKW)/.test(error.message)
           ? error.message : 'Nie udało się odczytać listy wysłanych DKW';
@@ -331,35 +416,40 @@ async function liveSamples(browser, info) {
         await tab.close();
       }
       if (cases.length === 1) return;
-      await page.goto('/dokumenty/dkp/1');
     }
+    await readyDKP(page);
     await new DocumentRegistrationPage(page).open();
     const matches = (await directory(page, process.env.SD_ROLE)).filter(r => r.station === station);
     expect(matches).toHaveLength(1);
     const [source] = matches;
     if (source.unit && cases.some(id => ['4881', '4882'].includes(id))) {
       try {
-        const managers = (await directory(page, 'skarbnik')).filter(r =>
-          r.unit === source.unit && /^Kierownik /.test(r.name));
         const recipients = (await directory(page, 'jslowacki')).filter(r =>
           r.unit === source.unit && r.station !== station && r.id !== source.id);
-        expect(managers).toHaveLength(1);
         expect(recipients).toHaveLength(1);
-        samples.transfer = { source_manager_station: managers[0].station,
-          recipient_station: recipients[0].station, recipient_user_id: recipients[0].id };
+        samples.transfer = { recipient_station: recipients[0].station, recipient_user_id: recipients[0].id };
+        checkpoint();
+        if (cases.includes('4881')) {
+          const manager = await managerStation(page, station, recipients[0].station);
+          expect(manager, 'Jednoznaczne stanowisko kierownika w komórce nadawcy').toBeTruthy();
+          samples.transfer.source_manager_station = manager;
+        }
       } catch {
-        // A missing second test account must not block document checks.
+        samples.issues.push('przekazanie');
       }
     }
     const decree = getDecreeCopyData();
-    if (cases.some(id => ['4865', '4890', '4887'].includes(id))) {
-      // Only a single assignee on the exact station of the configured test login.
-      const option = source.name.match(/^(.+?) \[[^\]]+\] \(([^,()]+)\)$/);
+    if (cases.some(id => ['4865', '4890', '4887', '4889'].includes(id))) {
+      // Keep the full station label, even when several employees share the station.
+      const option = source.name.match(/^(.+?) \[[^\]]+\] \(([^()]+)\)$/);
       expect(option).toBeTruthy();
+      expect(source.id).toBeGreaterThan(0);
+      expect(source.person).not.toBe('');
+      expect(option[2].split(',').map(name => name.trim()).filter(name => name === source.person)).toHaveLength(1);
       const recipient = { role: process.env.SD_ROLE, login: source.login, query: source.login,
-        position: option[1], name: option[2], option: source.name };
-      if (cases.includes('4887')) {
-        samples.radix = await registerRadix(browser, info, contexts, page, recipient, decree.source, station);
+        position: option[1], name: source.person, option: source.name };
+      if (process.env.SD_INTEGRATION_CASE) {
+        samples.integration = await registerIntegration(browser, info, contexts, page, recipient, decree.source, station);
         return;
       }
       const data = getRegistrationData();
@@ -368,7 +458,7 @@ async function liveSamples(browser, info) {
       const title = process.env.SD_JRWA === '3125'
         ? 'Podatek od nieruchomości' + address
         : 'Kopia akt nieruchomości' + address;
-      await page.goto('/dokumenty/dkp/');
+      await readyDKP(page);
       const number = await registerDocumentWithDecree(page, { data, title, source: decree.source,
         recipients: [{ recipient, type: 'original' }], beforeSave: async () => {} });
       const row = page.locator(data.documentRowSelector).filter({ hasText: number });
@@ -383,8 +473,13 @@ async function liveSamples(browser, info) {
       expect(doc.document_id).toBeGreaterThan(0);
       samples.document = doc;
     }
+  } catch (error) {
+    samples.issues.push(stage);
+    const line = error.stack?.match(/finance-smoke[.]spec[.]cjs:(\d+)/);
+    if (line) samples.failureLine = Number(line[1]);
+    throw error;
   } finally {
-    fs.writeFileSync(process.env.SD_LIVE_FILE, JSON.stringify(samples), { mode: 0o600 });
+    checkpoint();
     for (const context of contexts) await context.close();
   }
 }
