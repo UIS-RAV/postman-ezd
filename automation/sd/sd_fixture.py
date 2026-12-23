@@ -67,6 +67,7 @@ def configure_runtime(raw, path):
     cfg["ca_cert"] = cfg["ca_cert"] or ssl.get_default_verify_paths().cafile
     if not cfg["ca_cert"]:
         raise ValueError("Brak certyfikatu CA dla SD.")
+    cfg["live"] = raw.get("LIVE", {})
     _runtime = cfg
 
 
@@ -245,6 +246,24 @@ def prepare(path, modes):
     return select_fixture(config, modes, client(config))
 
 
+def coordinates(row):
+    parts = row["symbol"].split(".")
+    return (parts[1], parts[-1]) if len(parts) >= 4 else (None, None)
+
+
+def folder_filter(rows, preferred):
+    years = {}
+    for code, year in map(coordinates, rows):
+        if code and re.fullmatch(r"[0-9]{4}", year):
+            years.setdefault(code, set()).add(year)
+    for code in sorted(years, key=lambda k: (k != preferred, k)):
+        if len(years[code]) >= 2:
+            shared = years[code].intersection(y for k in years if k != code for y in years[k])
+            if shared:
+                return code, max(shared)
+    raise ValueError("Podteczki: wymagane dwa lata i inna klasa w wybranym roku.")
+
+
 def prepare_folders(path, modes):
     config = read_config(path, False)
     variables = {
@@ -263,18 +282,7 @@ def prepare_folders(path, modes):
     ):
         raise ValueError("Brak poprawnej listy referencyjnej podteczek stanowiska.")
     if "folders-filter" in modes:
-        def coordinates(row):
-            parts = row["symbol"].split(".")
-            return (parts[1], parts[-1]) if len(parts) >= 4 else (None, None)
-
-        jrwa = config["jrwa"]
-        years = {year for code, year in map(coordinates, rows)
-                 if code == jrwa and year.isdigit() and len(year) == 4}
-        candidates = years & {year for code, year in map(coordinates, rows)
-                              if code is not None and code != jrwa}
-        if len(years) < 2 or not candidates:
-            raise ValueError(f"Podteczki JRWA {jrwa}: wymagane dwa lata i inna klasa w wybranym roku.")
-        year = max(candidates)
+        jrwa, year = folder_filter(rows, config["jrwa"])
         expected = [[str(row["sprawa_id"]), row["symbol"]] for row in rows
                     if coordinates(row) == (jrwa, year)]
         variables.update(SD_JRWA=jrwa, SD_FOLDER_YEAR=year, SD_FOLDER_EXPECTED=json.dumps(expected))
@@ -482,10 +490,12 @@ def prepare_delivery(path):
 
 def prepare_station_document(path):
     config = read_config(path, False)
-    sample_path = path.with_name(path.stem + "-station-document.json")
-    if not sample_path.is_file():
-        raise ValueError(f"Brak wzorca dokumentu zadekretowanego na stanowisko ({sample_path.name}).")
-    sample = json.loads(sample_path.read_text(encoding="utf-8"))
+    sample = config.get("live", {}).get("document")
+    if not sample:
+        sample_path = path.with_name(path.stem + "-station-document.json")
+        if not sample_path.is_file():
+            raise ValueError("Brak pisma z DKP ze znakiem i datą wpływu.")
+        sample = json.loads(sample_path.read_text(encoding="utf-8"))
     keys = ("document_id", "symbol", "title", "received_at")
     if not nonempty_fields(sample, *keys) or not str(sample["document_id"]).isdecimal():
         raise ValueError("Brak poprawnego ID, znaku, tytułu lub daty wpływu dokumentu kontrolnego.")
@@ -497,6 +507,12 @@ def prepare_station_document(path):
         "SD_STATION": config["station"],
         **{f"SD_STATION_DOC_{key.upper()}": str(sample[key]) for key in keys},
     }
+
+
+def registered_document(path):
+    sample = prepare_station_document(path)
+    return {**sample, **{"SD_DOCUMENT_" + key: sample["SD_STATION_DOC_" + field]
+                         for key, field in (("ID", "DOCUMENT_ID"), ("SYMBOL", "SYMBOL"), ("TITLE", "TITLE"))}}
 
 
 def prepare_integrations(path, modes):
@@ -838,7 +854,7 @@ def verify_case_import(path, repeat):
 
 def verify_case_transfer(path, invalid):
     config = read_config(path, False)
-    receiver = json.loads(path.with_name(path.stem + "-transfer.json").read_text(encoding="utf-8"))
+    receiver = config.get("live", {}).get("transfer") or json.loads(path.with_name(path.stem + "-transfer.json").read_text(encoding="utf-8"))
     if not nonempty_fields(receiver, "source_manager_station", "recipient_station", "recipient_user_id"):
         raise ValueError("Brak konfiguracji kierownika źródłowego lub odbiorcy przekazania.")
     source = config["station"] if invalid else receiver["source_manager_station"]

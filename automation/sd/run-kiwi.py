@@ -125,14 +125,10 @@ def check_samples(modes):
                 sd.nonempty_fields(r, "sprawa_id", "symbol", "sprawa_tytul") for r in rows):
             issues.append([sorted(folders), "Brak poprawnej listy podteczek na stanowisku."])
         elif "folders-filter" in folders:
-            years, other = set(), set()
-            for row in rows:
-                parts = row["symbol"].split(".")
-                if len(parts) >= 4 and len(parts[-1]) == 4 and parts[-1].isdigit():
-                    (years if parts[1] == cfg["jrwa"] else other).add(int(parts[-1]))
-            if len(years) < 2 or not years.intersection(other):
-                issues.append([["folders-filter"], f'JRWA {cfg["jrwa"]}: lata {sorted(years)}, '
-                               f'inne klasy {sorted(other)}. Potrzebne dwa lata i inna klasa w jednym z nich.'])
+            try:
+                sd.folder_filter(rows, cfg["jrwa"])
+            except ValueError as error:
+                issues.append([["folders-filter"], str(error)])
     return issues
 
 
@@ -162,6 +158,30 @@ print(json.dumps(check_samples(set(modes))))
     return issues
 
 
+def live_samples(selected, settings):
+    wanted = set(selected) & {4865, 4890, 4881, 4882}
+    if not wanted or not settings:
+        return {}
+    root = Path(os.environ.get("EZD_PLAYWRIGHT_ROOT", "/opt/ezd-playwright-ts"))
+    with TemporaryDirectory(prefix="sd-check-") as directory:
+        result = Path(directory) / "samples.json"
+        env = {**os.environ, "SD_INSTANCE": INSTANCE, "BASE_URL": TARGET,
+               "SD_LIVE_FILE": str(result), "SD_ROLE": settings["SD_ROLE"],
+               "SD_STATION": settings["SD_STATION"], "SD_JRWA": settings["SD_JRWA"],
+               "SD_LIVE_CASES": ",".join(map(str, sorted(wanted))),
+               "SD_FINANCE_ARTIFACTS": str(Path(directory) / "artifacts")}
+        try:
+            subprocess.run(["node", str(root / "node_modules/@playwright/test/cli.js"), "test",
+                            "--config", str(Path(__file__).with_name("finance-playwright.config.cjs"))],
+                           env=env, capture_output=True, timeout=160, check=False)
+            data = json.loads(result.read_text(encoding="utf-8"))
+            print("Dane z eZD:", sorted(data))
+            return data
+        except (OSError, ValueError, subprocess.SubprocessError):
+            print("Nie udało się przygotować danych w eZD. Sprawdzam dostępne próbki.")
+            return {}
+
+
 def execute_remote(host, selected, evidence=None, settings=None):
     command = f'exec env SD_INSTANCE={INSTANCE} python3 "$HOME/postman/api-tests/current/run-postman.py"'
     if settings:
@@ -172,10 +192,11 @@ def execute_remote(host, selected, evidence=None, settings=None):
     try:
         records = {}
         if remaining:
+            live = live_samples(remaining, settings)
             process = subprocess.run(
                 ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
                  "-o", "ConnectTimeout=10", "--", host, command],
-                input=json.dumps(settings) if settings else "", capture_output=True, text=True, timeout=600, check=False,
+                input=json.dumps(dict(settings, LIVE=live)) if settings else "", capture_output=True, text=True, timeout=600, check=False,
             )
             if process.stderr.strip():
                 print(process.stderr.strip())

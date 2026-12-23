@@ -47,7 +47,89 @@ async function registerInvoice(page, info, actors, generated) {
   return { id, number, data };
 }
 
-test('API SD: przygotowanie własnej faktury i weryfikacja finansowa', async ({ browser }, info) => {
+// Read the directory on the selected instance. Never pick an arbitrary employee.
+async function directory(page, role) {
+  const { getTestAccountDetails } = require(root + '/utils/testAccounts.cjs');
+  const login = getTestAccountDetails(role).username;
+  const picker = page.locator('su-dekretacja-dokumentu #stanowiska_ac_dekretacja');
+  await picker.getByLabel('Select box activate').click();
+  const search = page.getByRole('searchbox', { name: 'Select box' });
+  await search.fill(login);
+  const items = () => picker.evaluate((el, login) => {
+    const row = el.querySelector('.ui-select-choices-row');
+    if (!row) return [];
+    return window.angular.element(row).scope().$select.items.flatMap(item =>
+      (item.users || []).filter(user => user.user_username === login).map(user => ({
+        station: item.id, name: item.name, id: Number(user.user_id),
+        unit: item.name.match(/\[([^\]]+)\]/)?.[1],
+      })));
+  }, login);
+  try {
+    await expect.poll(items, { timeout: 8000 }).not.toHaveLength(0);
+    return await items();
+  } finally {
+    await search.press('Escape');
+  }
+}
+
+async function liveSamples(browser, info) {
+  const { registerDocumentWithDecree } = require(root + '/flows/ezd/DecreedDocumentRegistrationFlow.ts');
+  const { DocumentRegistrationPage } = require(root + '/pages/ezd/DocumentRegistrationPage.ts');
+  const { getDecreeCopyData } = require(root + '/config/decreeCopy.ts');
+  const contexts = [], samples = {};
+  const cases = process.env.SD_LIVE_CASES.split(',');
+  const station = process.env.SD_STATION;
+  try {
+    const { page } = await closureActor(browser, info, 'kancelaria', contexts);
+    expect(new URL(page.url()).origin).toBe(process.env.BASE_URL);
+    await new DocumentRegistrationPage(page).open();
+    const matches = (await directory(page, process.env.SD_ROLE)).filter(r => r.station === station);
+    expect(matches).toHaveLength(1);
+    const [source] = matches;
+    if (source.unit && cases.some(id => ['4881', '4882'].includes(id))) {
+      try {
+        const managers = (await directory(page, 'skarbnik')).filter(r =>
+          r.unit === source.unit && /^Kierownik /.test(r.name));
+        const recipients = (await directory(page, 'jslowacki')).filter(r =>
+          r.unit === source.unit && r.station !== station && r.id !== source.id);
+        expect(managers).toHaveLength(1);
+        expect(recipients).toHaveLength(1);
+        samples.transfer = { source_manager_station: managers[0].station,
+          recipient_station: recipients[0].station, recipient_user_id: recipients[0].id };
+      } catch {
+        // A missing second test account must not block document checks.
+      }
+    }
+    const decree = getDecreeCopyData();
+    if (cases.some(id => ['4865', '4890'].includes(id)) && source.name === decree.copy.option) {
+      const data = getRegistrationData();
+      const title = process.env.SD_JRWA === '3125'
+        ? 'Wniosek o wydanie zaświadczenia o niezaleganiu z podatkiem od nieruchomości'
+        : 'Wniosek o udostępnienie kopii akt sprawy';
+      await page.goto('/dokumenty/dkp/');
+      const number = await registerDocumentWithDecree(page, { data, title, source: decree.source,
+        recipients: [{ recipient: decree.copy, type: 'original' }], beforeSave: async () => {} });
+      const row = page.locator(data.documentRowSelector).filter({ hasText: number });
+      await expect(row).toHaveCount(1, { timeout: 60000 });
+      const doc = await row.evaluate(el => {
+        const v = window.angular.element(el).scope().value;
+        return { document_id: v.dokument_id, title: v.dokument_tytul, symbol: v.rejestr_symbol_liczba,
+          received_at: new Date(v.dokument_data_otrzymania * 1000).toISOString() };
+      });
+      expect(doc.title).toBe(title);
+      expect(doc.symbol).toBe(number);
+      expect(doc.document_id).toBeGreaterThan(0);
+      samples.document = doc;
+    }
+  } finally {
+    fs.writeFileSync(process.env.SD_LIVE_FILE, JSON.stringify(samples), { mode: 0o600 });
+    for (const context of contexts) await context.close();
+  }
+}
+
+if (process.env.SD_LIVE_FILE) {
+  test('API SD: dane stanowisk i pismo z DKP', async ({ browser }, info) => liveSamples(browser, info));
+} else test('API SD: przygotowanie własnej faktury i weryfikacja finansowa', async ({ browser }, info) => {
   const modes = process.env.SD_FINANCE_MODES?.split(',') ?? [];
   expect(modes.length).toBeGreaterThan(0);
   expect(modes.every(mode => ['finance-description', 'finance-paid'].includes(mode))).toBe(true);
