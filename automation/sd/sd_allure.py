@@ -143,7 +143,12 @@ def main():
             input=json.dumps(settings) if settings else "", capture_output=True, text=True, timeout=20)
         if profile.returncode or profile.stdout.strip() != TARGET:
             raise SystemExit(f"Postman nie potwierdził profilu {INSTANCE}. Sprawdź konfigurację i token.")
-        print(f"TR-{args.run_id}, {TARGET}, zapis do Kiwi: {args.write}, cały TR: {args.replay}")
+        from tcms_api import TCMS
+        selected, mapped = RUNNER["selection"](TCMS().exec, args.run_id, args.write, args.replay)
+        if not mapped or len(selected) != len(mapped):
+            raise SystemExit("Sprawdź zakres i mapowania TR przed wykonaniem.")
+        RUNNER["preflight"]("postman-api", mapped, settings)
+        print("Dostęp i wymagane próbki sprawdzone.")
     elif args.action == "run":
         from tcms_api import TCMS
         return RUNNER["run"](TCMS().exec, args.run_id, args.write, "postman-api", replay=args.replay, settings=settings,
