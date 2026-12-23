@@ -425,6 +425,12 @@ def prepare_person_cases(path, modes):
 def prepare_statements(path, modes):
     config = read_config(path, False)
     sample_path = path.with_name(path.stem + "-statements.json")
+    if modes == {"statement-empty"} and not sample_path.is_file():
+        now = datetime.now(ZoneInfo("Europe/Warsaw"))
+        blank = prepare_person_cases(path, {"person-cases-empty"})
+        return {**blank, "SD_STATEMENT_ABSENT_PESEL": blank["SD_PERSON_CASE_EMPTY_PESEL"],
+                "SD_STATEMENT_FROM": now.date().isoformat(),
+                "SD_STATEMENT_TO": now.strftime("%Y-%m-%d 23:59:59")}
     if not sample_path.is_file():
         raise ValueError(f"Brak zweryfikowanej próbki oświadczeń ({sample_path.name}).")
     sample = json.loads(sample_path.read_text(encoding="utf-8"))

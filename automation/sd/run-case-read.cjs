@@ -99,7 +99,20 @@ newman.run({
     return (execution.assertions ?? []).flatMap(assertion => {
       const isStatic = item.event.some(event => event.script.exec.some(
         line => line.includes("pm.test('" + assertion.assertion + "',")));
-      return isStatic ? [{ endpoint, name: assertion.assertion, passed: !assertion.error }] : [];
+      if (!isStatic) return [];
+      let name = assertion.assertion;
+      if (command === 'document' && assertion.error && name === 'Dane odpowiadają wskazanemu dokumentowi') {
+        // Only static field names leave the worker. Never log response values.
+        const row = execution.response.json()?.data;
+        const fields = [];
+        if (String(row?.dokument_id) !== process.env.SD_DOCUMENT_ID.trim()) fields.push('dokument_id');
+        if (row?.symbol !== process.env.SD_DOCUMENT_SYMBOL.trim()) {
+          fields.push(row?.symbol ? 'symbol (inny)' : 'symbol (brak wartości)');
+        }
+        if (row?.dokument_tytul !== process.env.SD_DOCUMENT_TITLE.trim()) fields.push('dokument_tytul');
+        if (fields.length) name += ' — niezgodne pola: ' + fields.join(', ');
+      }
+      return [{ endpoint, name, passed: !assertion.error }];
     });
   });
   const result = {

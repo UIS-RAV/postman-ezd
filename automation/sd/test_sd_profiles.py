@@ -142,6 +142,16 @@ class SDProfileTests(unittest.TestCase):
         with patch.dict(probe.__globals__, client=lambda cfg: get):
             self.assertEqual(probe(self.path, "radix-documents", None, {}), "invalid")
 
+    def test_statement_empty_uses_synthetic_identity_without_reference(self):
+        sd.configure_runtime(self.data, self.path)
+        with patch.object(sd, "client") as client:
+            sample = sd.prepare_statements(self.path, {"statement-empty"})
+            self.assertRegex(sample["SD_STATEMENT_ABSENT_PESEL"], r"^90[23]\d{8}$")
+            self.assertTrue(sample["SD_STATEMENT_TO"].startswith(sample["SD_STATEMENT_FROM"]))
+            client.return_value.assert_not_called()
+            with self.assertRaises(ValueError):
+                sd.prepare_statements(self.path, {"statement"})
+
     def test_report_stage_without_secret(self):
         pipeline = Path(__file__).with_name("Jenkinsfile").read_text(encoding="utf-8")
         code = pipeline.split("python3 - <<'PY' | ssh", 1)[1].split("\n", 1)[1].split("\nPY\n")[0]
