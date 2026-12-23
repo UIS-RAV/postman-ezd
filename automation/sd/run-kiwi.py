@@ -158,9 +158,24 @@ print(json.dumps(check_samples(set(modes))))
     return issues
 
 
-def live_samples(selected, settings):
-    wanted = set(selected) & {4865, 4890, 4881, 4882, 4885}
+def live_samples(host, selected, settings):
+    wanted = set(selected) & {4865, 4890, 4881, 4882, 4885, 4876, 4878}
     if not wanted or not settings:
+        return {}
+    # Do not create additional synthetic people or query DKW when explicit data exists.
+    for suffix, cases in (("statements", {4876, 4878}), ("delivery", {4885})):
+        if not wanted.intersection(cases):
+            continue
+        try:
+            check = subprocess.run(
+                ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "--", host,
+                 f'test -f "$HOME/postman/api-tests/config/{INSTANCE}-{suffix}.json"'],
+                capture_output=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return {}
+        if check.returncode == 0:
+            wanted -= cases
+    if not wanted:
         return {}
     root = Path(os.environ.get("EZD_PLAYWRIGHT_ROOT", "/opt/ezd-playwright-ts"))
     with TemporaryDirectory(prefix="sd-check-") as directory:
@@ -192,7 +207,7 @@ def execute_remote(host, selected, evidence=None, settings=None):
     try:
         records = {}
         if remaining:
-            live = live_samples(remaining, settings)
+            live = live_samples(host, remaining, settings)
             process = subprocess.run(
                 ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
                  "-o", "ConnectTimeout=10", "--", host, command],

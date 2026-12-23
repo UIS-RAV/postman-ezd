@@ -92,6 +92,63 @@ async function deliveredLetter(page) {
     rkw: entry.numer_przesylki, received: entry.zwrotka_data };
 }
 
+// A synthetic PESEL with a future birth date. Never reuse an existing person.
+async function statement(page, consent) {
+  const { randomInt } = require('node:crypto');
+  const { DocumentRegistrationPage } = require(root + '/pages/ezd/DocumentRegistrationPage.ts');
+  const first = consent ? ['Ewa', 'Joanna', 'Barbara'][randomInt(3)] : ['Jan', 'Adam', 'Tomasz'][randomInt(3)];
+  const last = consent ? ['Nowicka', 'Wolska', 'Kowalska'][randomInt(3)] : ['Nowicki', 'Wolski', 'Kowalski'][randomInt(3)];
+  const digits = '90' + randomInt(21, 33) + String(randomInt(1, 29)).padStart(2, '0')
+    + randomInt(100, 1000) + (randomInt(5) * 2 + (consent ? 0 : 1));
+  const sum = [...digits].reduce((n, d, i) => n + Number(d) * [1, 3, 7, 9][i % 4], 0);
+  const pesel = digits + (10 - sum % 10) % 10;
+  const box = '/sdtest' + randomInt(10000000, 100000000) + '/SkrytkaESP';
+  const form = new DocumentRegistrationPage(page);
+  await form.open();
+  const field = key => page.locator('[ng-model="' + key + '"]:visible');
+  await field('modelSzablon').selectOption('OSW_1');
+  await page.locator('[ng-click*="modal_interesanci.open"]:visible').click();
+  await page.locator('button[ng-click*="addInteresant"]:visible').click();
+  await field('interesant.interesant_typ').selectOption({ label: 'Osoba fizyczna' });
+  await field('interesant.interesant_imie').fill(first);
+  await field('interesant.interesant_nazwisko').fill(last);
+  const id = field('interesant.interesant_pesel');
+  await id.pressSequentially(pesel);
+  await id.press('Tab');
+  await page.locator('[ng-click="continueInteresantCreate()"]:not([disabled])').click({ timeout: 8000 });
+  await field('x.adres').fill(box);
+  await field('x.preferred').check();
+  await page.locator('input[value="Zapisz interesanta"]:visible').click();
+  const address = page.locator('#zgoda_skrytka');
+  await expect(address).toBeEnabled({ timeout: 12000 });
+  const tax = page.locator('tr').filter({ has: page.locator('#zgoda_2') });
+  const choice = tax.locator('.text-left').filter({ hasText: consent ? /^\s*Zgoda\s*$/ : /^\s*Rezygnacja\s*$/ });
+  await choice.locator('ins').click();
+  await expect(choice.locator('input')).toBeChecked();
+  await address.fill(box);
+  const data = getRegistrationData();
+  const title = (consent ? 'Zgoda na e-doręczenia' : 'Rezygnacja z e-doręczeń') + ' – ' + first + ' ' + last;
+  await form.fillTitle(title);
+  await form.attach(data.attachment);
+  const [response] = await Promise.all([
+    page.waitForResponse(r => new URL(r.url()).pathname === '/api.php/dokument/save'
+      && r.request().method() === 'POST', { timeout: 20000 }),
+    page.getByRole('button', { name: 'Zapisz', exact: true }).click(),
+  ]);
+  expect(response.ok()).toBe(true);
+  const saved = await response.json();
+  expect(Number(saved.dokument_id)).toBeGreaterThan(0);
+  const read = () => page.locator(data.documentRowSelector).evaluateAll((rows, id) => {
+    const row = rows.map(e => window.angular.element(e).scope()?.value)
+      .find(v => v && String(v.dokument_id) === String(id));
+    return row && { title: row.dokument_tytul, date: row.dokument_data_rejestracji };
+  }, saved.dokument_id);
+  await expect.poll(read, { timeout: 15000 }).toMatchObject({ title });
+  const { date } = await read();
+  expect(date).toBeGreaterThan(0);
+  return { pesel, document: saved.dokument_id, date };
+}
+
 async function liveSamples(browser, info) {
   const { registerDocumentWithDecree } = require(root + '/flows/ezd/DecreedDocumentRegistrationFlow.ts');
   const { DocumentRegistrationPage } = require(root + '/pages/ezd/DocumentRegistrationPage.ts');
@@ -102,6 +159,20 @@ async function liveSamples(browser, info) {
   try {
     const { page } = await closureActor(browser, info, 'kancelaria', contexts);
     expect(new URL(page.url()).origin).toBe(process.env.BASE_URL);
+    if (cases.some(id => ['4876', '4878'].includes(id))) {
+      page.setDefaultTimeout(8000);
+      samples.statements = {};
+      try {
+        samples.statements.consent = await statement(page, true);
+        if (cases.includes('4878')) samples.statements.withdrawal = await statement(page, false);
+      } catch {
+        // Keep a saved consent if only the second registration failed.
+      } finally {
+        page.setDefaultTimeout(0);
+      }
+      if (cases.every(id => ['4876', '4878'].includes(id))) return;
+      await page.goto('/dokumenty/dkp/1');
+    }
     if (cases.includes('4885')) {
       samples.delivery = await deliveredLetter(page).catch(() => undefined);
       if (cases.length === 1) return;

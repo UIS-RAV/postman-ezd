@@ -6,7 +6,11 @@ Bieżący zakres to testy dymne API. Dla każdej metody priorytetem jest podstaw
 
 ## Próby na wybranym profilu
 
-Numer TR określa zakres. Kolejność wykonywania wynika z mapy runnera. Wybierz profil z uprawnieniami do testów i właściwą klasą JRWA. Nie trzeba odtwarzać bazy. CHECK_ONLY sprawdza gotowość pełnych scenariuszy bez zapisu. Zwykły przebieg tworzy dane w eZD również przy wyłączonym zapisie do Kiwi.
+Numer TR określa zakres. Kolejność wykonywania wynika z mapy runnera. Wybierz profil z uprawnieniami do testów i właściwą klasą JRWA. Nie trzeba odtwarzać bazy. CHECK_ONLY sprawdza profil i dostępne dane bez zapisu. Brak pliku próbki podczas podglądu nie przesądza o wyniku przygotowania w zwykłym przebiegu. Zwykły przebieg tworzy dane w eZD również przy wyłączonym zapisie do Kiwi.
+
+Podczas wykonania Playwright korzysta z konta kancelarii na wybranej instancji. W katalogu stanowisk sprawdza login i stanowisko profilu. Do przekazania wybiera tylko jednoznacznego kierownika i odbiorcę z kont testowych skarbnika i jslowacki w tej samej komórce. Dla TC-4865 i TC-4890 rejestruje jedno pismo do skonfigurowanego adresata dekretacji, jeśli odpowiada on wybranemu stanowisku. Dla TC-4885 odczytuje do 100 wysłanych przesyłek z DKW i szuka potwierdzenia doręczenia. Nie wykonuje wysyłki. Lokalny wzorzec zwrotki ma pierwszeństwo.
+
+Kody GKEP i DEK_ODP oraz opis formularza wynikają ze scenariuszy Kiwi. Brak wymaganego kodu w odpowiedzi oznacza FAIL. Bez lokalnego wzorca dokumentu runner szuka kandydata z bieżącego i dwóch poprzednich roczników. Z odrębnej metody szczegółów dokumentu odczytuje znak, czas rejestracji i jedną powiązaną sprawę. Porównuje te wartości z listą dla jednego dnia. Brak danych do takiego porównania pozostawia test zablokowany.
 
 Brak wzorca ogranicza tylko zależne próby. Dla integracji, list podteczek, dokumentów stanowiska i potwierdzeń runner może wykonać ograniczony odczyt. W Allure taki przypadek pozostaje oznaczony jako broken z opisem odpowiedzi. Kiwi zachowuje poprzedni status. Brak kodu formularza wyklucza pobranie dokumentów tej integracji. Przekazanie wymaga skonfigurowanego odbiorcy testowego.
 
@@ -26,7 +30,7 @@ Jeśli przygotowanie faktury się nie powiedzie, koordynator zachowuje wyniki po
 | Kolejność | Metoda | Co przekazujemy dalej | Sprawdzenie i stan automatyzacji |
 |---:|---|---|---|
 | 1 | POST SD `nowa-sprawa` | ID, znak, tytuł, JRWA, termin i stanowisko | TC-4891 tworzy własną sprawę, porównuje dane w szczegółach i potwierdza jeden wpis o nadanym znaku na liście stanowiska. |
-| 2 | POST SD `nowy-dokument-w-sprawie` | ID pisma, symbol dokumentu, ID sprawy | Potwierdź zgodność ID sprawy i obecność symbolu. TC-4865 nadal porównuje znak w szczegółach. |
+| 2 | POST SD `nowy-dokument-w-sprawie` | ID pisma, symbol dokumentu, ID sprawy | Potwierdź zgodność ID sprawy i obecność symbolu. TC-4865 dostaje osobne pismo z DKP. |
 | 3 | POST SD `dodaj-zalacznik-do-dokumentu` | ID PDF, ID pisma, nazwa, MIME i bajty oryginału | TC-4893 tworzy własną sprawę i pismo, dodaje PDF, sprawdza jego wpis na liście załączników i porównuje pobrany plik bajt po bajcie z oryginałem. |
 | 4 | POST SD `dodaj-interesanta-do-dokumentu` | ID syntetycznego interesanta i ID pisma | TC-4894 tworzy własną sprawę i pismo, dodaje osobę fizyczną, potwierdza jedno powiązanie na liście pisma i porównuje dane osoby po ID. |
 | 5 | GET SD `lista-spraw`, `szczegoly-sprawy` | Znak do wyszukania, ID do odczytu szczegółów | TC-4862 i TC-4863 są zautomatyzowane. |
@@ -34,13 +38,13 @@ Jeśli przygotowanie faktury się nie powiedzie, koordynator zachowuje wyniki po
 | 7 | GET SD `lista-zalacznikow-w-dokumencie`, `wez-zalacznik` | ID pisma, ID i nazwa pliku, oczekiwane MIME i SHA-256 | TC-4866 i TC-4867 zaliczone w TR-55. Listę załączników odczytujemy osobną metodą. |
 | 8 | GET SD `lista-interesantow-w-dokumencie`, `wez-interesanta` | ID pisma i interesanta z etapu 4 | TC-4868 sprawdza dokładnie jedno powiązanie z oczekiwaną osobą. TC-4869 sprawdza ID, typ, imię, nazwisko i brak PESEL oraz NIP. |
 
-TC-4892 sprawdza SD `nowy-dokument-w-sprawie`. Tworzy własną sprawę, zapisuje w niej dokument typu `pismo`, odczytuje dokument na liście sprawy i potwierdza w jego szczegółach dokładnie jedno powiązanie z tą sprawą. Numer rejestracji DKP wymaga osobnego pisma przychodzącego. Symbol dokumentu SD może różnić się od znaku zwracanego w szczegółach. Taka rozbieżność pozostawia TC-4865 niezaliczony.
+TC-4892 sprawdza SD `nowy-dokument-w-sprawie`. Tworzy własną sprawę, zapisuje w niej dokument typu `pismo`, odczytuje dokument na liście sprawy i potwierdza w jego szczegółach dokładnie jedno powiązanie z tą sprawą. Numer rejestracji DKP wymaga osobnego pisma przychodzącego. Symbol dokumentu SD może różnić się od znaku zwracanego w szczegółach. Dlatego TC-4865 porównuje ID, tytuł i numer dziennika zarejestrowanego pisma z DKP. TC-4890 sprawdza także czas wpływu tego samego pisma.
 
 ## Pozostałe bloki
 
 | Blok | Przygotowanie | Kolejność kontroli |
 |---|---|---|
-| Podteczki | Lista referencyjna stanowiska bez filtrów, skonfigurowana JRWA w dwóch latach i inna klasa w wybranym roku | TC-4870 sprawdza listę wszystkich dostępnych podteczek i pozycję kontrolną. TC-4871 porównuje dokładny zbiór ID i symboli po JRWA i roku z lokalnie filtrowaną listą referencyjną. TC-4872 oczekuje pustej listy dla unikalnego nieistniejącego symbolu. |
+| Podteczki | Lista referencyjna stanowiska bez filtrów, dowolna JRWA w dwóch latach (pierwszeństwo ma klasa profilu) i inna klasa w wybranym roku | TC-4870 sprawdza listę wszystkich dostępnych podteczek i pozycję kontrolną. TC-4871 porównuje dokładny zbiór ID i symboli po JRWA i roku z lokalnie filtrowaną listą referencyjną. TC-4872 oczekuje pustej listy dla unikalnego nieistniejącego symbolu. |
 | Sprawy interesanta | Osoby z odrębnymi syntetycznymi identyfikatorami, każda przypisana do własnego pisma i sprawy | TC-4873 sprawdza jedną listę po ID i tytule. TC-4874 wykonuje dwa odczyty i wymaga dla każdej osoby dokładnie jej sprawy. TC-4875 sprawdza pustą wartość `data` dla nieistniejącej osoby. |
 | Oświadczenia | Trzy syntetyczne osoby, w tym dwie z preferowaną testową skrytką i własnymi dokumentami z szablonu OSW_1 | TC-4876 sprawdza zgodę, dokument i datę. TC-4877 sprawdza brak wpisu dla osoby bez oświadczenia. TC-4878 rozróżnia zgodę i rezygnację dwóch osób. Próbkę przechowujemy lokalnie obok konfiguracji instancji jako `olcom2-statements.json`, z zakresem `from` i `to`, polami `consent_pesel`, `consent_date`, `consent_document`, `withdrawal_pesel`, `withdrawal_date` i `absent_pesel`. |
 | Import sprawy | Własny znak dla historycznego roku, na podstawie klasy JRWA i komórki z danych referencyjnych | TC-4879 sprawdza odpowiedź zapisu, szczegóły i listę po znaku. TC-4880 ponawia identyczne żądanie, sprawdza komunikat o istniejącej sprawie oraz zachowanie jednego wiersza z pierwotnym ID i danymi. |

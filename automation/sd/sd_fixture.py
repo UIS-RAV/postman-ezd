@@ -439,9 +439,23 @@ def prepare_statements(path, modes):
         return {**blank, "SD_STATEMENT_ABSENT_PESEL": blank["SD_PERSON_CASE_EMPTY_PESEL"],
                 "SD_STATEMENT_FROM": now.date().isoformat(),
                 "SD_STATEMENT_TO": now.strftime("%Y-%m-%d 23:59:59")}
-    if not sample_path.is_file():
-        raise ValueError(f"Brak zweryfikowanej próbki oświadczeń ({sample_path.name}).")
-    sample = json.loads(sample_path.read_text(encoding="utf-8"))
+    if sample_path.is_file():
+        sample = json.loads(sample_path.read_text(encoding="utf-8"))
+    else:
+        entries = config.get("live", {}).get("statements", {})
+        sample = {}
+        days = []
+        for kind in ("consent", "withdrawal"):
+            if kind not in entries:
+                continue
+            record = entries[kind]
+            day = datetime.fromtimestamp(record["date"], ZoneInfo("Europe/Warsaw")).date().isoformat()
+            days.append(day)
+            sample.update({kind + "_pesel": record["pesel"], kind + "_date": day,
+                           kind + "_document": record["document"]})
+        if not days:
+            raise ValueError("Brak zarejestrowanych oświadczeń OSW_1 z DKP.")
+        sample.update({"from": min(days), "to": max(days) + " 23:59:59"})
     keys = {"from", "to"}
     if modes & {"statement", "statement-types"}:
         keys.update(("consent_pesel", "consent_date", "consent_document"))

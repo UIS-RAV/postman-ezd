@@ -11,6 +11,41 @@ import sd_fixture as sd
 
 
 class SDProfileTests(unittest.TestCase):
+    def test_folder_filters_preserve_both_negative_controls(self):
+        rows = [{"symbol": "Fn." + suffix} for suffix in
+                ("1000.1.2024", "1000.2.2025", "2000.1.2025")]
+        self.assertEqual(sd.folder_filter(rows, "3125"), ("1000", "2025"))
+        with self.assertRaises(ValueError):
+            sd.folder_filter(rows[:2], "1000")
+        with self.assertRaises(ValueError):
+            sd.folder_filter(rows[1:], "1000")
+
+    def test_details_use_registered_letter(self):
+        letter = dict(document_id=42, title="Wniosek", symbol="L.dz.45.2026",
+                      received_at="2026-04-04T12:00:00Z")
+        with patch.object(sd, "read_config", return_value=dict(
+                station="unit", ca_cert="ca", token="dummy", live={"document": letter})):
+            values = sd.registered_document(Path("test.json"))
+            self.assertEqual(values["SD_DOCUMENT_SYMBOL"], letter["symbol"])
+            self.assertEqual(values["SD_DOCUMENT_ID"], "42")
+            letter["symbol"] = None
+            with self.assertRaises(ValueError):
+                sd.registered_document(Path("test.json"))
+
+    def test_discovered_document_expected_values_come_from_details(self):
+        from datetime import date
+        row = dict(kod_formularza="GKEP", dokument_id=77, dokument_symbol="incorrect")
+        doc = dict(dokument_id=77, symbol="L.dz.2.2025", data_rejestracji="2025-02-01 10:00:00+01:00",
+                   sprawy=[dict(symbol="Fn.1.2.2025", sprawa_id=10)])
+        def get(endpoint, **fields):
+            return doc if endpoint == "szczegoly-dokumentu" else [row]
+        result = sd.find_integration_document(get, "radix", "GKEP", date(2026, 3, 10))
+        self.assertEqual(result["document_symbol"], doc["symbol"])
+        self.assertEqual(result["day"], "2025-02-01")
+        doc["sprawy"] = []
+        with self.assertRaises(ValueError):
+            sd.find_integration_document(get, "radix", "GKEP", date(2026, 3, 10))
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -102,13 +137,21 @@ class SDProfileTests(unittest.TestCase):
         sd.configure_runtime(self.data, self.path)
         main = runpy.run_path(str(Path(__file__).with_name("run-postman.py")))["main"]
         argv = ["run-postman.py", "--config", str(self.path), "radix-forms", "radix-documents", "folders-empty"]
+        def execute(mode, case_id, fixture):
+            if mode == "radix-forms":
+                self.assertEqual(fixture["SD_RADIX_CODE"], "GKEP")
+                return "FAIL", 200, 2, 3, []
+            self.assertEqual(mode, "folders-empty")
+            return "PASS", 200, 3, 3, []
+
+        empty = lambda cfg: lambda *a, **k: []
         with patch("sys.argv", argv), patch("sys.stderr", new_callable=io.StringIO), patch(
-                "sys.stdout", new_callable=io.StringIO) as out, patch.dict(main.__globals__,
-                client=lambda cfg: lambda *a, **k: [], execute=lambda *a: ("PASS", 200, 3, 3, [])):
+                "sys.stdout", new_callable=io.StringIO) as out, patch.object(sd, "client", empty), patch.dict(
+                main.__globals__, client=empty, execute=execute):
             self.assertEqual(main(), 0)
         results = json.loads(out.getvalue())
-        self.assertEqual(results["4886"]["outcome"], "BLOCKED")
-        self.assertEqual(results["4886"]["probe"], "empty")
+        self.assertEqual(results["4886"]["outcome"], "FAIL")
+        self.assertEqual(results["4887"]["outcome"], "BLOCKED")
         self.assertEqual(results["4887"]["probe"], "no-form")
         self.assertEqual(results["4872"]["outcome"], "PASS")
 
