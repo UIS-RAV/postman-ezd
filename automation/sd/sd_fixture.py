@@ -61,7 +61,7 @@ def configure_runtime(raw, path):
         raise ValueError("Inna instancja w konfiguracji próbek.")
     cfg = configuration(settings, path, read_config)
     cfg.update(case_title_prefix=local.get("case_title_prefix", "AUTO SD"),
-               attachment_name=local.get("attachment_name", "proba-sd.pdf"),
+               attachment_name=local.get("attachment_name", "zalacznik.pdf"),
                attachment_fixture=local.get("attachment_fixture", "proba-sd.pdf"),
                attachment_mime=local.get("attachment_mime", "application/pdf"))
     cfg["ca_cert"] = cfg["ca_cert"] or ssl.get_default_verify_paths().cafile
@@ -798,6 +798,10 @@ def verify_pdf_upload(path):
         rows = get("lista-zalacznikow-w-dokumencie", dokument_id=doc_id)
         matches = [row for row in rows if isinstance(row, dict) and str(row.get("file_id")) == file_id] \
             if isinstance(rows, list) else []
+        if len(matches) != 1:
+            print(f"PDF: liczba wpisów o nadanym ID: {len(matches)}", file=sys.stderr)
+        elif matches[0].get("file_name") != name:
+            print("PDF: nazwa na liście różni się od wysłanej.", file=sys.stderr)
         check("GET", "lista-zalacznikow-w-dokumencie", "Jeden wpis z nadanym ID i nazwą PDF na liście pisma",
               len(matches) == 1 and matches[0].get("file_name") == name)
         received = get("wez-zalacznik", zalacznik_id=file_id)
@@ -806,10 +810,17 @@ def verify_pdf_upload(path):
             decoded = base64.b64decode(content, validate=True) if isinstance(content, str) else None
         except ValueError:
             decoded = None
+        metadata = received if isinstance(received, dict) else {}
+        fields = {"file_id": str(metadata.get("file_id")) == file_id,
+                  "file_name": metadata.get("file_name") == name,
+                  "file_mime": metadata.get("file_mime") == config["attachment_mime"],
+                  "file_size": str(metadata.get("file_size")) == str(len(pdf)),
+                  "file_content": decoded == pdf}
+        differences = [key for key, same in fields.items() if not same]
+        if differences:
+            print("PDF: różnice przy pobraniu: " + ", ".join(differences), file=sys.stderr)
         check("GET", "wez-zalacznik", "Zgodne ID, nazwa, MIME, rozmiar i wszystkie bajty oryginalnego PDF",
-              decoded == pdf and str(received.get("file_id")) == file_id and received.get("file_name") == name
-              and received.get("file_mime") == config["attachment_mime"]
-              and str(received.get("file_size")) == str(len(pdf)))
+              not differences)
     passed = sum(item["passed"] for item in checks)
     return ("PASS" if passed == len(checks) == 3 else "FAIL", http, passed, len(checks), checks)
 
@@ -914,8 +925,10 @@ def verify_case_import(path, repeat):
 def verify_case_transfer(path, invalid):
     config = read_config(path, False)
     receiver = config.get("live", {}).get("transfer") or json.loads(path.with_name(path.stem + "-transfer.json").read_text(encoding="utf-8"))
-    if not nonempty_fields(receiver, "source_manager_station", "recipient_station", "recipient_user_id"):
-        raise ValueError("Brak konfiguracji kierownika źródłowego lub odbiorcy przekazania.")
+    if not nonempty_fields(receiver, "recipient_station", "recipient_user_id"):
+        raise ValueError("Brak odbiorcy przekazania w tej samej komórce.")
+    if not invalid and not nonempty_fields(receiver, "source_manager_station"):
+        raise ValueError("Brak jednoznacznego stanowiska kierownika w komórce nadawcy.")
     source = config["station"] if invalid else receiver["source_manager_station"]
     target = receiver["recipient_station"]
     target_user = receiver["recipient_user_id"]

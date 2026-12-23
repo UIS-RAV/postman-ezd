@@ -6,21 +6,27 @@ Bieżący zakres to testy dymne API. Dla każdej metody priorytetem jest podstaw
 
 ## Próby na wybranym profilu
 
-Numer TR określa zakres. Kolejność wykonywania wynika z mapy runnera. Wybierz profil z uprawnieniami do testów i właściwą klasą JRWA. Nie trzeba odtwarzać bazy. CHECK_ONLY sprawdza profil i dostępne dane bez zapisu. Brak pliku próbki podczas podglądu nie przesądza o wyniku przygotowania w zwykłym przebiegu. Zwykły przebieg tworzy dane w eZD również przy wyłączonym zapisie do Kiwi.
+Numer TR określa zakres. Kolejność wykonywania wynika z mapy runnera. Wybierz profil z uprawnieniami do testów i właściwą klasą JRWA. Nie trzeba odtwarzać bazy. CHECK_ONLY sprawdza profil i dostępne dane dla całego TR niezależnie od statusów w Kiwi. Nie wymaga REPLAY_ALL i nie wykonuje logowań w przeglądarce. Brak pliku próbki podczas podglądu nie przesądza o wyniku przygotowania w zwykłym przebiegu. Zwykły przebieg tworzy dane w eZD również przy wyłączonym zapisie do Kiwi.
 
-Podczas wykonania Playwright korzysta z konta kancelarii na wybranej instancji. W katalogu stanowisk sprawdza login i stanowisko profilu. Do przekazania wybiera tylko jednoznacznego kierownika i odbiorcę z kont testowych skarbnika i jslowacki w tej samej komórce. Dla TC-4865 i TC-4890 rejestruje jedno pismo do użytkownika profilu, jeśli jest jedyną osobą na wskazanym stanowisku. Dla TC-4885 odczytuje do 100 wysłanych przesyłek z DKW i szuka potwierdzenia doręczenia. Nie wykonuje wysyłki. Lokalny wzorzec zwrotki ma pierwszeństwo.
+Podczas wykonania Playwright korzysta z konta kancelarii na wybranej instancji. W katalogu stanowisk sprawdza login i stanowisko profilu. Dla TC-4881 wybiera aktywne stanowisko z rolą `!Kierownik` w tej samej komórce i sprawdza odbiorcę `jslowacki`. TC-4882 korzysta ze stanowiska profilu. Dla TC-4865 i TC-4890 rejestruje jedno pismo do użytkownika profilu. Na współdzielonym stanowisku sprawdza login, stanowisko i jednoznaczne wystąpienie imienia i nazwiska w etykiecie. Dla TC-4885 przegląda wysłane przesyłki DKW, w tym UPD. Nie wykonuje wysyłki. Lokalny wzorzec zwrotki ma pierwszeństwo.
 
 Kody GKEP i DEK_ODP oraz opis formularza wynikają ze scenariuszy Kiwi. Brak wymaganego kodu w odpowiedzi oznacza FAIL. Bez lokalnego wzorca dokumentu runner szuka kandydata z bieżącego i dwóch poprzednich roczników. Z odrębnej metody szczegółów dokumentu odczytuje znak, czas rejestracji i jedną powiązaną sprawę. Porównuje te wartości z listą dla jednego dnia. Brak danych do takiego porównania pozostawia test zablokowany.
 
-### Radix — TC-4887
+### Załączniki PDF (TC-4866, TC-4867, TC-4893)
 
-Jeżeli wybrano TC-4887 i profil Jenkinsa, a na Postmanie nie ma pliku `<instancja>-integrations.json`, automat sprawdza słownik GKEP i trzy roczniki. Dopiero trzy poprawne, puste listy przy zgodnym opisie GKEP uruchamiają przygotowanie. Błąd odczytu, niezgodny słownik lub istniejące rekordy wykluczają automatyczne dopisywanie danych. Sam TC-4886 i tryb CHECK_ONLY niczego nie tworzą.
+Domyślna nazwa wysyłana do API to `zalacznik.pdf`. Lokalny plik wzorcowy nadal nosi nazwę `proba-sd.pdf`. Jeśli profil określa `attachment_name`, używamy jej bez zmian. Porównanie nazwy jest dokładne. Odczyt sprawdza również ID, MIME, długość i zgodność treści z oryginałem.
+
+### Radix (TC-4887) i Arisco (TC-4889)
+
+W pełnym przebiegu z profilem Jenkins administrator sprawdza tylko przełączniki potrzebne wybranym testom dokumentów. Włącza brakujące integracje i potwierdza stan po zapisie. Włączone ustawienia pozostają na instancji. CHECK_ONLY nie zmienia konfiguracji.
+
+Jeżeli wybrano test dokumentów integracji i profil Jenkinsa, a na Postmanie nie ma pliku `<instancja>-integrations.json`, automat sprawdza słownik wybranej integracji (GKEP dla Radix, DEK_ODP dla Arisco) i trzy roczniki. Dopiero trzy poprawne, puste listy przy zgodnym opisie deklaracji uruchamiają przygotowanie. Błąd odczytu, niezgodny słownik lub istniejące rekordy wykluczają automatyczne dopisywanie danych. Same testy formularzy TC-4886 i TC-4888 oraz tryb CHECK_ONLY niczego nie tworzą.
 
 1. API zakłada sprawę na stanowisku i w klasie JRWA profilu. Automat porównuje ID, znak, tytuł, klasę i stanowisko z odczytem szczegółów.
-2. Kancelaria rejestruje w DKP deklarację z formularzem GKEP i dekretuje oryginał na wskazane stanowisko. Pracownik dołącza do własnej sprawy jedno pismo o potwierdzonym numerze i ID.
+2. Kancelaria rejestruje w DKP deklarację z formularzem wyłącznie badanej integracji i dekretuje oryginał na wskazane stanowisko. Pracownik dołącza do własnej sprawy jedno pismo o potwierdzonym numerze i ID.
 3. Automat weryfikuje powiązanie w API. Brak potwierdzenia nie może dać PASS na starszym piśmie. Po przerwaniu sprawdź w logu znak sprawy i numer pisma przed ponowieniem. Dane pozostają na instancji testowej.
 
-Ta ścieżka nie edytuje słowników ani uprawnień. Arisco korzysta z dotychczasowych próbek.
+Ta ścieżka nie edytuje słowników ani uprawnień.
 
 Brak wzorca ogranicza tylko zależne próby. Dla integracji, list podteczek, dokumentów stanowiska i potwierdzeń runner może wykonać ograniczony odczyt. W Allure taki przypadek pozostaje oznaczony jako broken z opisem odpowiedzi. Kiwi zachowuje poprzedni status. Brak kodu formularza wyklucza pobranie dokumentów tej integracji. Przekazanie wymaga jednoznacznego odbiorcy testowego.
 
@@ -29,7 +35,7 @@ Brak wzorca ogranicza tylko zależne próby. Dla integracji, list podteczek, dok
 | 1. Profil i dane referencyjne | TC-4870–4872, 4876–4878, 4885–4890 | Dla pełnych asercji przygotuj podteczki z różnych lat, osoby z oświadczeniami, zwrotkę, formularze i dokumenty integracji oraz pismo zadekretowane na stanowisko. Sprawdź zgodność ID z instancją profilu. |
 | 2. Przygotowanie spraw | TC-4873–4875, 4862–4869 | Runner tworzy własną sprawę z pismem SD, PDF i osobą oraz osobne sprawy dwóch osób. Do odczytów przekazuje ID z bieżącego zapisu. |
 | 3. Odczyty | TC-4862–4878 | Porównanie spraw, dokumentów, PDF, osób, podteczek i oświadczeń z przygotowanymi danymi. |
-| 4. Import i przekazania | TC-4879–4882 | Import używa poprzedniego roku i znaku własnej sprawy z bieżącego uruchomienia. Przed zapisem sprawdza dostępność znaku. Przekazania wymagają obsadzonego stanowiska kierownika i odbiorcy z tej samej komórki. |
+| 4. Import i przekazania | TC-4879–4882 | Import używa poprzedniego roku i znaku własnej sprawy z bieżącego uruchomienia. Przed zapisem sprawdza dostępność znaku. TC-4881 wymaga stanowiska kierownika i odbiorcy z tej samej komórki. |
 | 5. Dane referencyjne i zapisy | TC-4885–4894 | Odczyty zwrotki, integracji i dokumentu na stanowisku. Każdy z czterech testów zapisu tworzy własną sprawę. |
 | 6. Finanse | TC-4883–4884 | Playwright tworzy fakturę. Kancelaria musi mieć dostęp do rejestracji, a w obiegu muszą być dostępne osoby na stanowiskach kierownika JST, merytorycznego i skarbnika. Sprawdzamy opis, następnie status opłacenia. |
 
