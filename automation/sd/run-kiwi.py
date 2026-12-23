@@ -3,6 +3,8 @@
 import argparse
 import json
 import math
+import inspect
+import shlex
 import os
 import re
 import subprocess
@@ -77,6 +79,84 @@ def execute_finance(host, selected, settings=None):
         if process.returncode or not result.is_file():
             raise ValueError(f"Weryfikacja faktury przez Playwright zakończyła się kodem {process.returncode}.")
         return json.loads(result.read_text(encoding="utf-8"))
+
+
+def check_samples(modes):
+    """Read-only checks executed on Postman using its installed fixture validators."""
+    import json
+    import sd_fixture as sd
+    path = sd.DEFAULT_CONFIG
+    issues = []
+    groups = [
+        ("statements", {"statement", "statement-empty", "statement-types"}, sd.prepare_statements),
+        ("integrations", {"radix-forms", "radix-documents", "arisco-forms", "arisco-documents"}, sd.prepare_integrations),
+        ("delivery", {"delivery-confirmation"}, lambda p, _: sd.prepare_delivery(p)),
+        ("station-document", {"station-documents"}, lambda p, _: sd.prepare_station_document(p)),
+    ]
+
+    def transfer(p, _):
+        sample = json.loads(p.with_name(p.stem + "-transfer.json").read_text(encoding="utf-8"))
+        if not sd.nonempty_fields(sample, "source_manager_station", "recipient_station", "recipient_user_id"):
+            raise ValueError
+
+    groups.append(("transfer", {"case-transfer", "case-transfer-invalid"}, transfer))
+    for suffix, required, validate in groups:
+        selected = modes & required
+        if selected:
+            name = path.stem + "-" + suffix + ".json"
+            try:
+                validate(path, selected)
+            except (OSError, ValueError, TypeError, AttributeError, KeyError):
+                issues.append([sorted(selected), "Brak lub błędna próbka " + name])
+    pdf = modes & {"attachments", "attachment", "pdf-upload", "people", "person",
+                   "person-cases", "person-cases-separated"}
+    if pdf:
+        try:
+            sd.read_pdf(path, sd.read_config(path, True))
+        except (OSError, ValueError, TypeError, KeyError):
+            issues.append([sorted(pdf), "Sprawdź plik PDF i jego sumę kontrolną."])
+    folders = modes & {"folders-all", "folders-filter"}
+    if folders:
+        cfg = sd.read_config(path, False)
+        rows = sd.client(cfg)("lista-podteczek")
+        if not isinstance(rows, list) or not rows or not all(
+                sd.nonempty_fields(r, "sprawa_id", "symbol", "sprawa_tytul") for r in rows):
+            issues.append([sorted(folders), "Brak poprawnej listy podteczek na stanowisku."])
+        elif "folders-filter" in folders:
+            years, other = set(), set()
+            for row in rows:
+                parts = row["symbol"].split(".")
+                if len(parts) >= 4 and len(parts[-1]) == 4 and parts[-1].isdigit():
+                    (years if parts[1] == cfg["jrwa"] else other).add(int(parts[-1]))
+            if len(years) < 2 or not years.intersection(other):
+                issues.append([["folders-filter"], f'JRWA {cfg["jrwa"]}: lata {sorted(years)}, '
+                               f'inne klasy {sorted(other)}. Potrzebne dwa lata i inna klasa w jednym z nich.'])
+    return issues
+
+
+def preflight(host, mapped, settings):
+    code = inspect.getsource(check_samples) + """
+import json, sys, sd_fixture as sd
+profile, modes = json.load(sys.stdin)
+if profile:
+    sd.configure_runtime(profile, sd.DEFAULT_CONFIG)
+print(json.dumps(check_samples(set(modes))))
+"""
+    command = (f'cd "$HOME/postman/api-tests/current" && exec env SD_INSTANCE={INSTANCE} '
+               'python3 -B -c ' + shlex.quote(code))
+    modes = [CASES[tc][0] for tc in mapped]
+    result = subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=10",
+         "--", host, command], input=json.dumps([settings, modes]), text=True, capture_output=True, timeout=45)
+    if result.returncode:
+        raise ValueError("Nie udało się odczytać danych kontrolnych na Postmanie.")
+    issues = json.loads(result.stdout)
+    if not isinstance(issues, list):
+        raise ValueError("Nieprawidłowy wynik kontroli próbek.")
+    for group, message in issues:
+        print(", ".join(f"TC-{tc}" for tc in mapped if CASES[tc][0] in group), message, flush=True)
+    if issues:
+        raise ValueError("Braki danych przed testami. Nie rozpoczęto zapisów w eZD ani w Kiwi.")
 
 
 def execute_remote(host, selected, evidence=None, settings=None):
@@ -173,7 +253,7 @@ def build_comment(run_id, tc, execution_id, case_id, outcome, http, passed, tota
     return "\n".join(lines)
 
 
-def run(rpc, run_id, publish, host, *, report=None, replay=False, settings=None):
+def selection(rpc, run_id, publish, replay):
     if publish and replay:
         raise ValueError("Powtórzenie całego TR wymaga wyłączenia zapisu do Kiwi.")
     test_runs = rpc.TestRun.filter({"id": run_id})
@@ -183,16 +263,25 @@ def run(rpc, run_id, publish, host, *, report=None, replay=False, settings=None)
     executions = rpc.TestExecution.filter({"run": run_id})
     if not executions:
         print(f"TR-{run_id} nie zawiera wykonań.")
-        return 2
+        return [], []
     selected = [execution for execution in executions if replay or execution["status"] == IDLE]
     mapped = [execution["case"] for execution in selected if execution["case"] in CASES]
     print(f"TR-{run_id}, {TARGET}, zapis do Kiwi: {publish}, wybrano {len(mapped)} z {len(executions)}.", flush=True)
     if not mapped:
         print("Brak zmapowanych wykonań IDLE. Sprawdź skład TR i statusy w Kiwi.")
-        return 2
+        return [], []
     if len(mapped) != len(set(mapped)):
         raise ValueError("Wybrany TR zawiera powtórzone wykonania tego samego przypadku API SD.")
 
+    return selected, mapped
+
+
+def run(rpc, run_id, publish, host, *, report=None, replay=False, settings=None):
+    selected, mapped = selection(rpc, run_id, publish, replay)
+    if not mapped:
+        return 2
+    if settings:
+        preflight(host, mapped, settings)
     if report is None:
         results = execute_remote(host, mapped, settings=settings)
     else:

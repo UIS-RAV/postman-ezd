@@ -67,8 +67,10 @@ if [ "$WRITE_KIWI" = true ]; then flags="--write"; fi
 if [ "$REPLAY_ALL" = true ]; then flags="$flags --replay"; fi
 python3 - <<'PY' | ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 "env SD_INSTANCE='$EZD_INSTANCE' /opt/ezd-playwright-ts/.venv-kiwi/bin/python ~/ezd-work/api-sd-jenkins/sd_allure.py '$SD_ACTION' '$RUN_ID' '$SD_BATCH' $flags --profile-stdin"
 import json, os
-print(json.dumps({key: os.environ[key] for key in
-    ('EZD_INSTANCE', 'SD_STATION', 'SD_JRWA', 'SD_ROLE', 'SD_TOKEN_ID', 'PROFILE_SECRET')}))
+data = {key: os.environ[key] for key in
+        ('EZD_INSTANCE', 'SD_STATION', 'SD_JRWA', 'SD_ROLE', 'SD_TOKEN_ID')}
+data['PROFILE_SECRET'] = os.environ.get('PROFILE_SECRET', '')
+print(json.dumps(data))
 PY
 '''
   }
@@ -80,12 +82,13 @@ pipeline {
   parameters {
     string(name: 'RUN_ID', defaultValue: '', trim: true, description: 'Numer Test Run z planu API-EZD. Domyślnie wykonuje przypadki IDLE.')
     choice(name: 'PROFILE', choices: choicesList, description: 'Alias | profil | instancja | stanowisko | JRWA. Brak profilu? Wybierz Zapisz w API-PROFILE.')
+    booleanParam(name: 'CHECK_ONLY', defaultValue: false, description: 'Tylko sprawdź profil i dane wymagane przez wybrane testy. Bez zapisów w eZD, Kiwi i na HOSTY.')
     booleanParam(name: 'WRITE_KIWI', defaultValue: false, description: 'Zapisz wyniki i komentarze w Kiwi. Testy tworzą dane w eZD również przy wyłączonym zapisie wyników.')
     booleanParam(name: 'REPLAY_ALL', defaultValue: false, description: 'Powtórz cały TR niezależnie od statusów. Tylko bez zapisu do Kiwi.')
     booleanParam(name: 'PUBLISH_HOSTY', defaultValue: false, description: 'Opublikuj raport Allure na HOSTY w katalogu manual.')
   }
   stages {
-    stage('Kontrola konfiguracji') {
+    stage('Kontrola profilu i danych TR') {
       steps {
         script {
           if (params.PROFILE == 'Odśwież listę' || params.EZD_INSTANCE == 'Odśwież listę') {
@@ -103,6 +106,8 @@ pipeline {
           env.SD_JRWA = row[3]
           env.SD_ROLE = row[4]
           env.SD_TOKEN_ID = row[5]
+          if (params.CHECK_ONLY && (params.WRITE_KIWI || params.PUBLISH_HOSTY)) { error('Podgląd wymaga wyłączenia zapisu i publikacji.') }
+          if (params.CHECK_ONLY) { currentBuild.description = "Kontrola TR-${params.RUN_ID} | ${params.PROFILE}" }
           if (params.WRITE_KIWI && params.REPLAY_ALL) { error('Powtórzenie całego TR wymaga wyłączenia zapisu do Kiwi.') }
           env.SD_BATCH = sh(returnStdout: true, script: 'date +BATCH-%Y%m%d-%H%M%S-%s%N').trim()
           onPlaywright('check')
@@ -110,7 +115,7 @@ pipeline {
       }
     }
     stage('Testy API SD') {
-      when { expression { env.SD_BATCH != null } }
+      when { expression { env.SD_BATCH != null && !params.CHECK_ONLY } }
       steps {
         catchError(buildResult: 'FAILURE', stageResult: 'FAILURE', catchInterruptions: false) {
           script { onPlaywright('run') }
@@ -118,7 +123,7 @@ pipeline {
       }
     }
     stage('Raport Allure') {
-      when { expression { env.SD_BATCH != null } }
+      when { expression { env.SD_BATCH != null && !params.CHECK_ONLY } }
       steps {
         script {
           onPlaywright('generate')
@@ -127,7 +132,7 @@ pipeline {
       }
     }
     stage('Publikacja Allure na HOSTY') {
-      when { expression { env.SD_BATCH != null && params.PUBLISH_HOSTY } }
+      when { expression { env.SD_BATCH != null && !params.CHECK_ONLY && params.PUBLISH_HOSTY } }
       steps { script { onPlaywright('publish') } }
     }
   }
