@@ -72,6 +72,26 @@ async function directory(page, role) {
   }
 }
 
+async function deliveredLetter(page) {
+  const endpoint = '/api.php/dokument/get-all-dokumenty';
+  const response = page.waitForResponse(r => new URL(r.url()).pathname === endpoint &&
+    r.request().method() === 'POST' && r.ok(), { timeout: 15000 });
+  await page.goto('/dokumenty/dkw/wyslane/1');
+  const current = await response;
+  const args = current.request().postDataJSON();
+  const pick = data => data?.resData?.[0]?.[0]?.find(v =>
+    v.status_wyslania === 1 && v.zwrotka_typ == null && v.zwrotka_data > 0 &&
+    !v.zwrotki?.length && v.dokument_id > 0 && v.dokument_wyslany_id > 0 &&
+    /^Rkw\.\d+\.\d+$/i.test(v.numer_przesylki));
+  const entry = pick(await current.json()) || pick(await page.evaluate(async ({ endpoint, args }) => {
+    const http = window.angular.element(document.body).injector().get('$http');
+    return (await http.post(endpoint, { ...args, limit: 100 })).data;
+  }, { endpoint, args }));
+  if (!entry) return undefined;
+  return { document_id: entry.dokument_id, shipment_id: entry.dokument_wyslany_id,
+    rkw: entry.numer_przesylki, received: entry.zwrotka_data };
+}
+
 async function liveSamples(browser, info) {
   const { registerDocumentWithDecree } = require(root + '/flows/ezd/DecreedDocumentRegistrationFlow.ts');
   const { DocumentRegistrationPage } = require(root + '/pages/ezd/DocumentRegistrationPage.ts');
@@ -82,6 +102,11 @@ async function liveSamples(browser, info) {
   try {
     const { page } = await closureActor(browser, info, 'kancelaria', contexts);
     expect(new URL(page.url()).origin).toBe(process.env.BASE_URL);
+    if (cases.includes('4885')) {
+      samples.delivery = await deliveredLetter(page).catch(() => undefined);
+      if (cases.length === 1) return;
+      await page.goto('/dokumenty/dkp/1');
+    }
     await new DocumentRegistrationPage(page).open();
     const matches = (await directory(page, process.env.SD_ROLE)).filter(r => r.station === station);
     expect(matches).toHaveLength(1);

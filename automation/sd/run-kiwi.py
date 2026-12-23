@@ -89,7 +89,7 @@ def check_samples(modes):
     issues = []
     groups = [
         ("statements", {"statement", "statement-types"}, sd.prepare_statements),
-        ("integrations", {"radix-forms", "radix-documents", "arisco-forms", "arisco-documents"}, sd.prepare_integrations),
+        ("integrations", {"radix-forms", "arisco-forms"}, sd.prepare_integrations),
         ("delivery", {"delivery-confirmation"}, lambda p, _: sd.prepare_delivery(p)),
         ("station-document", {"station-documents"}, lambda p, _: sd.prepare_station_document(p)),
     ]
@@ -159,7 +159,7 @@ print(json.dumps(check_samples(set(modes))))
 
 
 def live_samples(selected, settings):
-    wanted = set(selected) & {4865, 4890, 4881, 4882}
+    wanted = set(selected) & {4865, 4890, 4881, 4882, 4885}
     if not wanted or not settings:
         return {}
     root = Path(os.environ.get("EZD_PLAYWRIGHT_ROOT", "/opt/ezd-playwright-ts"))

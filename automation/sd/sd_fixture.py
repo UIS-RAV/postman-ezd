@@ -469,9 +469,14 @@ def prepare_statements(path, modes):
 def prepare_delivery(path):
     config = read_config(path, False)
     sample_path = path.with_name(path.stem + "-delivery.json")
-    if not sample_path.is_file():
-        raise ValueError(f"Brak niezależnie potwierdzonej zwrotki testowej ({sample_path.name}).")
-    sample = json.loads(sample_path.read_text(encoding="utf-8"))
+    if sample_path.is_file():
+        sample = json.loads(sample_path.read_text(encoding="utf-8"))
+    elif config.get("live", {}).get("delivery"):
+        sample = config["live"]["delivery"].copy()
+        sample["confirmed_at"] = datetime.fromtimestamp(
+            sample.pop("received"), ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d %H:%M:%S")
+    else:
+        raise ValueError("Brak niezależnie potwierdzonej zwrotki w DKW.")
     keys = ("document_id", "shipment_id", "rkw", "confirmed_at")
     if not nonempty_fields(sample, *keys):
         raise ValueError("Zwrotka testowa wymaga ID dokumentu, ID przesyłki, RKW i daty doręczenia.")
@@ -515,12 +520,47 @@ def registered_document(path):
                          for key, field in (("ID", "DOCUMENT_ID"), ("SYMBOL", "SYMBOL"), ("TITLE", "TITLE"))}}
 
 
+def find_integration_document(get, system, code, today):
+    # Discover an ID, then take all control fields from document details.
+    for year in range(today.year, today.year - 3, -1):
+        rows = get(system + "-lista-dokumentow", kod_formularza=code,
+                   data_rejestracji_od=f"{year}-01-01",
+                   data_rejestracji_do=min(f"{year}-12-31", today.isoformat()))
+        if not isinstance(rows, list):
+            raise ValueError("Niepoprawna lista dokumentów integracji.")
+        for row in rows[:3]:
+            if not isinstance(row, dict) or row.get("kod_formularza") != code:
+                continue
+            doc_id = str(row.get("dokument_id"))
+            if not doc_id.isdecimal() or int(doc_id) <= 0:
+                continue
+            doc = get("szczegoly-dokumentu", dokument_id=doc_id,
+                      czy_szczegoly_interesantow="false", czy_tresc_zalacznikow="false")
+            if not nonempty_fields(doc, "symbol", "data_rejestracji", "sprawy") or str(doc.get("dokument_id")) != doc_id:
+                continue
+            cases = [c for c in doc["sprawy"] if nonempty_fields(c, "symbol", "sprawa_id")]
+            if len(cases) != 1:
+                continue
+            registered = datetime.fromisoformat(doc["data_rejestracji"])
+            if registered.tzinfo is None:
+                registered = registered.replace(tzinfo=ZoneInfo("Europe/Warsaw"))
+            if registered.year == year:
+                return dict(code=code, day=registered.date().isoformat(), registered_at=registered.isoformat(),
+                            description="Deklaracja wysokości opłaty za gospodarowanie odpadami komunalnymi",
+                            case_id=cases[0]["sprawa_id"], case_symbol=cases[0]["symbol"],
+                            document_id=doc_id, document_symbol=doc["symbol"])
+    raise ValueError(f"{system}: brak dokumentu {code} z potwierdzoną sprawą z ostatnich trzech roczników.")
+
+
 def prepare_integrations(path, modes):
     config = read_config(path, False)
     sample_path = path.with_name(path.stem + "-integrations.json")
     # Stable dictionary contracts from TC-4886 / TC-4888. Never reuse IDs across instances.
     samples = json.loads(sample_path.read_text(encoding="utf-8")) if sample_path.is_file() else {}
     for system, code in (("radix", "GKEP"), ("arisco", "DEK_ODP")):
+        if system + "-documents" in modes and system not in samples:
+            samples[system] = find_integration_document(
+                client(config), system, code, datetime.now(ZoneInfo("Europe/Warsaw")).date())
         if system + "-forms" in modes:
             samples.setdefault(system, {"code": code, "description":
                 "Deklaracja wysokości opłaty za gospodarowanie odpadami komunalnymi"})
