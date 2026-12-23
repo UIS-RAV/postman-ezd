@@ -168,10 +168,32 @@ Nowa instancja z poświadczeniem Jenkins nie wymaga pliku tokenu ani osobnego JS
 
 Kolejność wdrożenia po scaleniu — pakiet API na Postmanie, pliki koordynatora i obsługi profili na Playwright, definicje Jenkinsfile i Jenkinsfile.profile w Jenkinsie. Pierwsze odświeżenie API-SD-TR ze starego formularza obsługuje jeszcze EZD_INSTANCE = Odśwież listę. Następnie API-PROFILE → Podgląd, potem Odśwież listy.
 
+### Wdrożenie API na Playwright
+
+Po scaleniu zmian do main, między uruchomieniami jobów API, jako rav na ezd-playwright:
+
+```bash
+~/deploy-api
+```
+
+Opcjonalnie `~/deploy-api --check` pokazuje wersję i listę zmian bez instalacji.
+Polecenie pobiera main do katalogu tymczasowego, sprawdza składnię Python i Node
+i aktualizuje tylko osiem skryptów API SD, profili i zasilania w `~/ezd-work/api-sd-jenkins`.
+Plik `.deploy-api.json` zapisuje commit i sumy kontrolne. Przy pierwszym uruchomieniu
+istniejące pliki muszą być zgodne z main. Przy różnicach lokalnych porównaj wskazany plik z Git.
+Blokada chroni przed drugim wdrożeniem API. Nie zatrzymuje uruchomionych jobów.
+Skrypt nie zmienia profili, wyników, definicji w Jenkinsie ani pakietu Postmana.
+Dotychczasowe `~/deploy.sh` na Playwright służy do wdrażania testów interfejsu.
+
+Jednorazowa instalacja lub aktualizacja samego polecenia z pobranego repozytorium na Linuksie:
+
+```bash
+install -m 700 runner/deploy_playwright.py "$HOME/deploy-api"
+```
+
 ### Allure
 
-Na serwerze Playwright w `~/ezd-work/api-sd-jenkins/` umieść `sd_allure.py` obok aktualnego
-`run-kiwi.py` i plików finansów. Wymagane są Allure CLI 2 na PATH, zapis do
+Na serwerze Playwright uruchom `~/deploy-api`. Wymagane są Allure CLI 2 na PATH, zapis do
 `/opt/allure-reports` i do publikacji skonfigurowany `/opt/ezd-playwright-ts/scripts/publish_allure_hosty.py`.
 Na Postmanie zaktualizuj pakiet API wraz z plikami `run-postman.py`, `sd_fixture.py` i
 `run-case-read.cjs`. Definicja zadania w Jenkinsie musi odpowiadać plikowi Jenkinsfile.
@@ -293,7 +315,6 @@ Zamknięcie może więc poprzedzać techniczne utworzenie obiektów. Uwzględnij
 
 ### Wdrożenie
 
-Przy przejściu na naturalne tytuły wstrzymaj zasilanie do aktualizacji wszystkich trzech elementów. Starszy seed_job.py wymagał identyfikatora partii w tytule. Na Postmanie wykonaj ~/deploy.sh po scaleniu. Na Playwright umieść seed_job.py, seed-close.spec.cjs
-i seed-playwright.config.cjs w ~/ezd-work/api-sd-jenkins/. W Jenkinsie użyj definicji Jenkinsfile.seed.
+Przy przejściu na naturalne tytuły wstrzymaj zasilanie do aktualizacji wszystkich trzech elementów. Starszy seed_job.py wymagał identyfikatora partii w tytule. Na Postmanie wykonaj `~/deploy.sh` po scaleniu. Na Playwright uruchom `~/deploy-api`. W Jenkinsie użyj definicji Jenkinsfile.seed.
 Dla wywołań zewnętrznych MODE=Zapis zastępuje dawny parametr APPLY. Testy lokalne w automation/sd
 uruchom poleceniem python3 -m unittest test_seed_data.
