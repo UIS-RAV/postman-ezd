@@ -137,10 +137,23 @@ odczytowe.
 [API-SD-TR](Jenkinsfile) wywołuje koordynator na serwerze Playwright.
 Koordynator czyta plan Kiwi 71 i uruchamia testy przez SSH na `postman-api`.
 
-- `RUN_ID` przyjmuje numer przebiegu. Do wykonania kwalifikują się zmapowane przypadki IDLE.
+### Wybór trybu SD_MODE
+
+| Tryb | Zakres | Zapis do Kiwi |
+|---|---|---|
+| FULL (domyślny) | Scenariusze Kiwi z kontrolą danych wzorcowych. Playwright może logować się do eZD, włączać formularze i rejestrować pisma. | Opcjonalnie dla IDLE |
+| SMOKE | Wszystkie zmapowane przypadki TR niezależnie od statusu. Zapytania do eZD tylko przez API z tokenem profilu. Bez kont pomocniczych, przełączania integracji i odczytu zapisanych wzorców biznesowych. | Zablokowany |
+
+**Szybka próba na REO.** Wybierz SMOKE, wpisz 53 w RUN_ID, wybierz profil reorganizacja-reo1 i pozostaw wszystkie pola wyboru wyłączone. Kliknij Buduj. Sam podgląd CHECK_ONLY sprawdza dostęp do API i mapowania, bez prób POST. Oba tryby wykonawcze tworzą trwałe dane testowe przez API, w tym sprawy, importy, pisma, osoby i załączniki.
+
+W SMOKE wynik dotyczy metody, nie zastępuje kryteriów pełnego przypadku w Kiwi. TC-4865 sprawdza ID, tytuł i powiązanie własnego pisma SD. Listy podteczek, formularzy, dokumentów integracji, przekazań na stanowisko i potwierdzeń sprawdzają odpowiedź HTTP, kod biznesowy i strukturę danych. Pusta lista oznacza wyłącznie potwierdzenie kontraktu. TC-4877 sprawdza brak oświadczenia. Pozycje wymagające zgody i rezygnacji (TC-4876, 4878), odbiorcy przekazania (4881–4882) lub własnej faktury (4883–4884) są pomijane. Bez kodu formularza pomijany jest też odczyt listy dokumentów danej integracji.
+
+Konsola liczy różne pary metoda HTTP i ścieżka w zaliczonych asercjach. Dla TR-53 można sprawdzić do 23 z 27 metod. Brak danych do pomijanego scenariusza ma status SKIPPED. Odmowa dostępu, np. HTTP 403, blokuje test i kończy job błędem. Allure rozdziela historię SMOKE i FULL. Raport lokalny wymaga logowania na https://10.10.10.41:8443.
+
+- `RUN_ID` przyjmuje numer przebiegu. W FULL domyślnie kwalifikują się zmapowane przypadki IDLE.
 - `PROFILE` wybiera gotowy profil z API-PROFILE. Lista ogranicza się do instancji we wspólnym katalogu. Zawiera alias, nazwę, host, stanowisko i JRWA.
-- `WRITE_KIWI` włącza zapis wyników i komentarzy. Domyślnie jest wyłączony. W obu trybach operacje POST zapisują dane w eZD.
-- `REPLAY_ALL` pozwala powtórzyć wszystkie przypadki z TR, również zakończone. Domyślnie wyłączony. Włączenie razem z `WRITE_KIWI` zatrzymuje zadanie przed wykonaniem.
+- `WRITE_KIWI` w FULL włącza zapis wyników i komentarzy. Domyślnie jest wyłączony. W obu trybach operacje POST zapisują dane w eZD.
+- `REPLAY_ALL` w FULL pozwala powtórzyć wszystkie przypadki z TR, również zakończone. Domyślnie wyłączony. Włączenie razem z `WRITE_KIWI` zatrzymuje zadanie przed wykonaniem.
 - `PUBLISH_HOSTY` publikuje raport w trybie manualnym przez skrypt Playwright. Domyślnie wyłączony. Nie zmienia Nightly ani latest.
 
 ### Pierwsze uruchomienie dla nowej instancji

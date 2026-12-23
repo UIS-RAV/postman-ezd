@@ -84,6 +84,8 @@ def execute(mode, case_id, fixture=None):
     except (OSError, subprocess.TimeoutExpired, ValueError):
         return None
     status = result.get("outcome") if isinstance(result, dict) else None
+    if status == "BLOCKED" and result.get("caseId") == case_id:
+        REQUESTS.extend(result.get("requests", []))
     if status not in {"PASS", "FAIL"} or result.get("caseId") != case_id:
         return None
     if process.returncode != (0 if status == "PASS" else 1):
@@ -142,9 +144,86 @@ def probe(path, mode, document, cache):
     return "rows" if rows else "empty"
 
 
+# These scenarios need an independent reference, or a controlled recipient.
+# SMOKE never reuses a saved local ID to mutate an existing document.
+SMOKE_SKIP = {
+    4876: "Brak wzorca zgody OSW_1. Pusty wynik sprawdza TC-4877.",
+    4878: "Potrzebne są zgoda i rezygnacja z DKP.",
+    4881: "Wymagany znany odbiorca i stanowisko kierownika.",
+    4882: "Brak potwierdzonego stanowiska odbiorcy.",
+    4883: "Opis wymaga własnej faktury w obiegu.",
+    4884: "Opłacenie wymaga własnej faktury w obiegu.",
+}
+
+
+def smoke_read(tc, config, sample, forms):
+    """Check only the API contract for lists that can legitimately be empty."""
+    get = client(config)
+    today = datetime.now(ZoneInfo("Europe/Warsaw")).date().isoformat()
+    params = {}
+    if tc == 4865:
+        endpoint = "szczegoly-dokumentu"
+        data = get(endpoint, dokument_id=sample["SD_DOCUMENT_ID"],
+                   czy_szczegoly_interesantow="false", czy_tresc_zalacznikow="false")
+        valid = (isinstance(data, dict) and str(data.get("dokument_id")) == sample["SD_DOCUMENT_ID"]
+                 and data.get("dokument_tytul") == sample["SD_DOCUMENT_TITLE"]
+                 and isinstance(data.get("sprawy"), list) and len(data["sprawy"]) == 1
+                 and str(data["sprawy"][0].get("sprawa_id")) == sample["SD_CASE_ID"])
+        label = "ID i tytuł własnego pisma SD oraz ID jego sprawy"
+    else:
+        if tc in (4870, 4871):
+            endpoint = "lista-wszystkich-podteczek" if tc == 4870 else "lista-podteczek"
+            if tc == 4871:
+                params = dict(jrwa=config["jrwa"], rok=today[:4])
+            fields = ("sprawa_id", "symbol", "sprawa_tytul")
+        elif tc == 4885:
+            endpoint = "potwierdzenia-dostarczenia"
+            params = {"dokumenty[0]": sample["SD_DOCUMENT_ID"], "shipments": 1}
+            fields = ("id", "kod_przesylki", "numer_rkw")
+        elif tc == 4890:
+            endpoint = "lista-dokumentow-przekazanych-na-stanowisko"
+            params = dict(data_utworzenia_od=today, data_utworzenia_do=today)
+            fields = ("dokument_id", "dokument_tytul")
+        else:
+            system = "radix" if tc in (4886, 4887) else "arisco"
+            if tc in (4886, 4888):
+                endpoint = system + "-lista-formularzy"
+                fields = ("code", "desc")
+            else:
+                endpoint = system + "-lista-dokumentow"
+                if system not in forms:
+                    forms[system] = get(system + "-lista-formularzy")
+                if forms[system] == []:
+                    return {"outcome": "SKIP", "reason": "Brak formularza " + system + " do filtrowania dokumentów."}
+                code = forms[system][0]["code"]
+                if not isinstance(code, str) or not code.strip():
+                    raise ValueError("Brak kodu formularza")
+                params = dict(kod_formularza=code, data_rejestracji_od=today, data_rejestracji_do=today)
+                fields = ("dokument_id", "kod_formularza", "dokument_data_rejestracji")
+        data = get(endpoint, **params)
+        valid = isinstance(data, list) and all(isinstance(row, dict) and all(k in row for k in fields)
+                                              for row in data)
+        if valid and tc in (4886, 4888):
+            valid = all(all(isinstance(row[k], str) and row[k].strip() for k in fields) for row in data)
+            if valid:
+                forms[system] = data
+        if valid and tc in (4887, 4889):
+            valid = all(row["kod_formularza"] == code and str(row["dokument_data_rejestracji"])[:10] == today
+                        for row in data)
+        if valid and tc == 4885:
+            valid = all(str(row["id"]) == sample["SD_DOCUMENT_ID"] for row in data)
+        label = ("Pusta lista – tylko kontrakt odpowiedzi, bez danych wzorcowych" if data == []
+                 else "Lista i pola: " + ", ".join(fields))
+    checks = [{"method": "GET", "endpoint": endpoint, "name": label, "passed": passed}
+              for label, passed in (("HTTP 200", True), ("JSON, kod biznesowy 200 i pole data", True), (label, valid))]
+    return dict(outcome="PASS" if valid else "FAIL", http=200, passed=2 + int(valid), total=3,
+                checks=checks, empty=data == [])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("modes", nargs="*")
+    parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--invoice-data", action="store_true")
     parser.add_argument("--profile-stdin", action="store_true")
     parser.add_argument("--check-config", action="store_true")
@@ -175,15 +254,17 @@ def main():
     if len(args.modes) != len(modes):
         parser.error("Każdy tryb można wykonać tylko raz.")
     results = {}
-    if modes & FINANCE_MODES and (not args.finance_document_id or args.finance_document_id < 1
+    if not args.smoke and modes & FINANCE_MODES and (not args.finance_document_id or args.finance_document_id < 1
                                   or not args.finance_document_title):
         parser.error("Próba finansowa wymaga ID i tytułu faktury utworzonej w bieżącym przebiegu.")
     fixtures, blocked, cache = {}, {}, {}
+    preparation_requests = {}
 
     def prepare_group(group, loader):
         selected = modes & group
         if not selected:
             return
+        REQUESTS.clear()
         try:
             values = loader(args.config, selected)
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
@@ -191,6 +272,7 @@ def main():
             print(f"Przygotowanie {sorted(selected)}: {reason}", file=sys.stderr)
             for mode in selected:
                 blocked[mode] = reason
+                preparation_requests[mode] = list(REQUESTS)
         else:
             for mode in selected:
                 fixtures[mode] = values
@@ -200,32 +282,68 @@ def main():
             blocked[mode] = reason
         print(f"Przygotowanie {sorted(affected & modes)}: {reason}", file=sys.stderr)
 
-    prepare_group({"document"}, lambda p, _: registered_document(p))
-    prepare_group((DOCUMENT_SUITE - {"document"}) | PERSON_MODES, lambda p, selected:
-                  seed(p, include_person=bool(selected & PERSON_MODES),
-                       required=selected | ({"document"} if "delivery-confirmation" in modes else set()),
-                       failed=partial_failure))
-    prepare_group({"person-cases", "person-cases-separated"}, prepare_person_cases)
-    prepare_group({"person-cases-empty"}, prepare_person_cases)
-    for mode in sorted(modes & FOLDER_MODES):
-        prepare_group({mode}, prepare_folders)
-    for mode in sorted(modes & STATEMENT_MODES):
-        prepare_group({mode}, prepare_statements)
-    for mode in sorted(modes & INTEGRATION_MODES):
-        prepare_group({mode}, prepare_integrations)
-    prepare_group({"delivery-confirmation"}, lambda p, _: prepare_delivery(p))
-    prepare_group({"station-documents"}, lambda p, _: prepare_station_document(p))
-    document = next((v["SD_DOCUMENT_ID"] for v in fixtures.values() if v.get("SD_DOCUMENT_ID")), None)
-    if ("delivery-confirmation" in blocked and not document and not (modes & (DOCUMENT_SUITE | PERSON_MODES))):
-        try:
-            from sd_fixture import create_control_document
-            document = create_control_document(read_config(args.config, False))
-        except (OSError, ValueError) as error:
-            print(f"Przygotowanie dokumentu do potwierdzeń: {error}", file=sys.stderr)
+    smoke_reads = {4865, 4870, 4871, 4885, 4886, 4887, 4888, 4889, 4890}
+    if args.smoke:
+        # Only the selected profile, new API data and the local PDF are used.
+        config = read_config(args.config, False)
+        prepare_group(DOCUMENT_SUITE | PERSON_MODES | {"delivery-confirmation"}, lambda p, selected:
+                      seed(p, include_person=bool(selected & PERSON_MODES), required=selected, failed=partial_failure))
+        prepare_group({"person-cases", "person-cases-separated"}, prepare_person_cases)
+        prepare_group({"person-cases-empty"}, prepare_person_cases)
+        prepare_group({"folders-empty"}, prepare_folders)
+
+        def empty_statement(path, _):
+            blank = prepare_person_cases(path, {"person-cases-empty"})
+            today = datetime.now(ZoneInfo("Europe/Warsaw")).date().isoformat()
+            return dict(blank, SD_STATEMENT_ABSENT_PESEL=blank["SD_PERSON_CASE_EMPTY_PESEL"],
+                        SD_STATEMENT_FROM=today, SD_STATEMENT_TO=today + " 23:59:59")
+        prepare_group({"statement-empty"}, empty_statement)
+    else:
+        prepare_group({"document"}, lambda p, _: registered_document(p))
+        prepare_group((DOCUMENT_SUITE - {"document"}) | PERSON_MODES, lambda p, selected:
+                      seed(p, include_person=bool(selected & PERSON_MODES),
+                           required=selected | ({"document"} if "delivery-confirmation" in modes else set()),
+                           failed=partial_failure))
+        prepare_group({"person-cases", "person-cases-separated"}, prepare_person_cases)
+        prepare_group({"person-cases-empty"}, prepare_person_cases)
+        for mode in sorted(modes & FOLDER_MODES):
+            prepare_group({mode}, prepare_folders)
+        for mode in sorted(modes & STATEMENT_MODES):
+            prepare_group({mode}, prepare_statements)
+        for mode in sorted(modes & INTEGRATION_MODES):
+            prepare_group({mode}, prepare_integrations)
+        prepare_group({"delivery-confirmation"}, lambda p, _: prepare_delivery(p))
+        prepare_group({"station-documents"}, lambda p, _: prepare_station_document(p))
+        document = next((v["SD_DOCUMENT_ID"] for v in fixtures.values() if v.get("SD_DOCUMENT_ID")), None)
+        if ("delivery-confirmation" in blocked and not document and not (modes & (DOCUMENT_SUITE | PERSON_MODES))):
+            try:
+                from sd_fixture import create_control_document
+                document = create_control_document(read_config(args.config, False))
+            except (OSError, ValueError) as error:
+                print(f"Przygotowanie dokumentu do potwierdzeń: {error}", file=sys.stderr)
     for tc, (mode, case_id) in CASES.items():
         if mode not in modes:
             continue
         fixture = fixtures.get(mode)
+        if args.smoke:
+            if tc in SMOKE_SKIP:
+                results[str(tc)] = {"outcome": "SKIP", "reason": SMOKE_SKIP[tc]}
+                continue
+            if mode in blocked:
+                results[str(tc)] = {"outcome": "BLOCKED", "requests": preparation_requests.get(mode, [])}
+                continue
+            if tc in smoke_reads:
+                REQUESTS.clear()
+                started = time.monotonic()
+                try:
+                    record = smoke_read(tc, config, fixture, cache)
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+                    record = {"outcome": "BLOCKED"}
+                    if REQUESTS:
+                        last = REQUESTS[-1]
+                        print(f"TC-{tc}: {last['endpoint']} HTTP {last.get('http')} kod {last.get('code')}", file=sys.stderr)
+                results[str(tc)] = dict(record, requests=list(REQUESTS), duration=round(time.monotonic() - started, 1))
+                continue
         if mode in blocked:
             REQUESTS.clear()
             try:

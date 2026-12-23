@@ -319,28 +319,30 @@ def live_samples(host, selected, settings, *, integration=None, check_forms=Fals
             return {}
 
 
-def execute_remote(host, selected, evidence=None, settings=None):
+def execute_remote(host, selected, evidence=None, settings=None, *, smoke=False):
     command = f'exec env SD_INSTANCE={INSTANCE} python3 "$HOME/postman/api-tests/current/run-postman.py"'
     if settings:
         command += " --profile-stdin"
-    remaining = [tc for tc in selected if tc not in FINANCE_CASES]
-    finance = [tc for tc in selected if tc in FINANCE_CASES]
+    if smoke:
+        command += " --smoke"
+    remaining = [tc for tc in selected if smoke or tc not in FINANCE_CASES]
+    finance = [tc for tc in selected if not smoke and tc in FINANCE_CASES]
     command += " " + " ".join(CASES[tc][0] for tc in remaining)
     try:
         records = {}
         if remaining:
             unconfirmed = set()
-            needed = set(remaining) & INTEGRATIONS.keys()
+            needed = set() if smoke else set(remaining) & INTEGRATIONS.keys()
             forms = live_samples(host, needed, settings, check_forms=True).get("forms", {}) if needed and settings else {}
             if forms:
                 print("Aktywne formularze:", forms["active"], "włączone teraz:", forms["changed"], flush=True)
             live = {}
             for group in ({4876, 4878}, {4885, 4881, 4882}, {4865, 4890}):
-                requested = group.intersection(remaining)
+                requested = set() if smoke else group.intersection(remaining)
                 if requested:
                     live.update(live_samples(host, requested, settings))
             for tc, (_, code) in INTEGRATIONS.items():
-                if settings and tc in remaining:
+                if settings and tc in needed:
                     if INTEGRATIONS[tc][0] + "_forms" not in forms.get("active", []):
                         print(f"TC-{tc}: nie potwierdzono ustawień {code}. Sprawdzam istniejące dane.")
                         continue
@@ -377,6 +379,10 @@ def execute_remote(host, selected, evidence=None, settings=None):
         if not isinstance(record, dict):
             raise ValueError("Nieprawidłowy format wyniku z Postmana.")
         outcome = record.get("outcome")
+        if (smoke and outcome == "SKIP" and int(tc) in {4876, 4878, 4881, 4882, 4883, 4884, 4887, 4889}
+                and isinstance(record.get("reason"), str) and record["reason"].strip()):
+            results[int(tc)] = None
+            continue
         if outcome == "BLOCKED":
             results[int(tc)] = None
             continue
@@ -402,6 +408,8 @@ def execute_remote(host, selected, evidence=None, settings=None):
             for check in checks
         ):
             raise ValueError("Nieprawidłowy opis asercji z Postmana.")
+        if smoke and outcome == "PASS" and (len(checks) != total or not all(c["passed"] for c in checks)):
+            raise ValueError("Brak pełnego potwierdzenia asercji SMOKE.")
         results[int(tc)] = (outcome, http, passed, total, duration, checks)
     if evidence is not None:
         evidence.update(records)
@@ -459,11 +467,33 @@ def selection(rpc, run_id, publish, replay):
     return selected, mapped
 
 
-def run(rpc, run_id, publish, host, *, report=None, replay=False, settings=None):
+def blocked_reason(record):
+    for request in reversed(record.get("requests", [])):
+        method, endpoint, http = (request.get(k) for k in ("method", "endpoint", "http"))
+        if (method in ("GET", "POST") and isinstance(endpoint, str)
+                and re.fullmatch(r"[a-z0-9-]{1,80}", endpoint) and type(http) is int and http != 200):
+            return f"{method} /api.php/api/sd/{endpoint} — HTTP {http}"
+    return "Sprawdź dane, połączenie i dostęp API."
+
+
+def run(rpc, run_id, publish, host, *, report=None, replay=False, settings=None, smoke=False):
+    if smoke:
+        replay = True
     selected, mapped = selection(rpc, run_id, publish, replay)
     if not mapped:
         return 2
-    if report is None:
+    if smoke:
+        evidence = {}
+        results = execute_remote(host, mapped, evidence, settings, smoke=True)
+        if report:
+            report(selected, evidence)
+        methods = {(check.get("method", "GET"), check["endpoint"])
+                   for row in evidence.values() if row["outcome"] == "PASS"
+                   for check in row["checks"] if check.get("namespace", "api/sd") == "api/sd"}
+        print(f"SMOKE: {len(methods)} unikalnych metod SD z zaliczonymi asercjami.")
+        for verb, name in sorted(methods):
+            print("SMOKE PASS", verb, name)
+    elif report is None:
         results = execute_remote(host, mapped, settings=settings)
     else:
         evidence = {}
@@ -481,8 +511,14 @@ def run(rpc, run_id, publish, host, *, report=None, replay=False, settings=None)
         execution_id = execution["id"]
         _, case_id = CASES[tc]
         result = results[tc]
+        if smoke and evidence[str(tc)]["outcome"] == "SKIP":
+            print(f"TC-{tc}: POMINIĘTY — {evidence[str(tc)]['reason']}")
+            continue
+        if smoke and evidence[str(tc)].get("empty"):
+            print(f"TC-{tc}: pusta lista, sprawdzono kontrakt odpowiedzi.")
         if result is None:
-            print(f"TC-{tc}: zablokowany — sprawdź konfigurację, połączenie i dostęp API.")
+            reason = blocked_reason(evidence[str(tc)]) if smoke else "Sprawdź konfigurację, połączenie i dostęp API."
+            print(f"TC-{tc}: zablokowany — {reason}")
             exit_code = max(exit_code, 2)
             continue
         outcome, http, passed, total, duration, checks = result
@@ -508,6 +544,8 @@ def run(rpc, run_id, publish, host, *, report=None, replay=False, settings=None)
         except Exception:
             print(f"TC-{tc}: błąd zapisu wyniku. Sprawdź TE-{execution_id} przed ponowieniem.")
             return 2
+    if smoke and not methods:
+        return 2
     return exit_code
 
 
