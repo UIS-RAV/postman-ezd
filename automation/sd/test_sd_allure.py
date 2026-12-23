@@ -8,6 +8,35 @@ import sd_allure as report
 
 
 class ApiReportTests(unittest.TestCase):
+    def test_generate_prints_url_returned_by_playwright(self):
+        publisher = Mock()
+        publisher.publish_allure_report.return_value = "https://reports.example/TR-53/batch/"
+
+        def generate_report(command, check):
+            widgets = Path(command[-1]) / "widgets"
+            widgets.mkdir(parents=True)
+            report.save(widgets / "summary.json", {"statistic": {"total": 1, "passed": 1}})
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(
+            "sys.modules", kiwi_run_and_sync=publisher
+        ), patch.object(report, "ROOT", Path(tmp)), patch.object(
+            report.subprocess, "run", side_effect=generate_report
+        ), patch("builtins.print") as output:
+            results = Path(tmp) / "results" / "batch"
+            results.mkdir(parents=True)
+            report.save(results.with_suffix(".json"), {"passed": 1})
+            report.generate(results, 53, smoke=True)
+            publisher.publish_allure_report.assert_called_once_with(Path(tmp) / "TR-53" / "batch")
+            output.assert_called_once_with("ALLURE_URL=https://reports.example/TR-53/batch/", flush=True)
+
+    def test_transfer_failure_stops_stage_without_url(self):
+        publisher = Mock()
+        publisher.publish_allure_report.return_value = None
+        with patch.dict("sys.modules", kiwi_run_and_sync=publisher), patch("builtins.print") as output:
+            with self.assertRaisesRegex(ValueError, "Nie udało się opublikować"):
+                report.publish_local(Path("TR-53/batch"))
+            output.assert_not_called()
+
     def test_results_and_redaction(self):
         rows = [{"case": tc, "case__summary": "Test"} for tc in (4862, 4863, 4864)]
         records = {

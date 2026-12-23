@@ -148,7 +148,7 @@ Koordynator czyta plan Kiwi 71 i uruchamia testy przez SSH na `postman-api`.
 
 W SMOKE wynik dotyczy metody, nie zastępuje kryteriów pełnego przypadku w Kiwi. TC-4865 sprawdza ID, tytuł i powiązanie własnego pisma SD. Listy podteczek, formularzy, dokumentów integracji, przekazań na stanowisko i potwierdzeń sprawdzają odpowiedź HTTP, kod biznesowy i strukturę danych. Pusta lista oznacza wyłącznie potwierdzenie kontraktu. TC-4877 sprawdza brak oświadczenia. Pozycje wymagające zgody i rezygnacji (TC-4876, 4878), odbiorcy przekazania (4881–4882) lub własnej faktury (4883–4884) są pomijane. Bez kodu formularza pomijany jest też odczyt listy dokumentów danej integracji.
 
-Konsola liczy różne pary metoda HTTP i ścieżka w zaliczonych asercjach. Dla TR-53 można sprawdzić do 23 z 27 metod. Brak danych do pomijanego scenariusza ma status SKIPPED. Odmowa dostępu, np. HTTP 403, blokuje test i kończy job błędem. Allure rozdziela historię SMOKE i FULL. Raport lokalny wymaga logowania na https://10.10.10.41:8443.
+Konsola liczy różne pary metoda HTTP i ścieżka w zaliczonych asercjach. Dla TR-53 można sprawdzić do 23 z 27 metod. Brak danych do pomijanego scenariusza ma status SKIPPED. Odmowa dostępu, np. HTTP 403, blokuje test i kończy job błędem. Allure rozdziela historię SMOKE i FULL.
 
 - `RUN_ID` przyjmuje numer przebiegu. W FULL domyślnie kwalifikują się zmapowane przypadki IDLE.
 - `PROFILE` wybiera gotowy profil z API-PROFILE. Lista ogranicza się do instancji we wspólnym katalogu. Zawiera alias, nazwę, host, stanowisko i JRWA.
@@ -181,10 +181,14 @@ BROKEN. Błąd testów pozostawia czerwony wynik zadania nawet po udanej publika
 Historia jest oddzielna dla każdego TR i instancji. Załącznik JSON zawiera nazwy parametrów,
 czas i status HTTP oraz dostępny kod biznesowy i liczbę elementów tablicy data.
 Nie zapisujemy wartości parametrów, nagłówków ani treści odpowiedzi.
-Konsola wypisuje `ALLURE_URL` i po publikacji `HOSTY_ALLURE_URL`.
+W trybach SMOKE i FULL etap „Raport Allure” przesyła gotowy raport na wewnętrzny serwer Nginx
+przez `kiwi_run_and_sync.publish_allure_report` z instalacji Playwright. Wymaga tych samych
+uprawnień SSH i rsync co joby Playwright. Dopiero po udanym transferze wypisuje `ALLURE_URL`
+z adresem zwróconym przez tę funkcję. Błąd transferu przerywa etap i pozostawia raport na dysku.
+Dodatkowa publikacja na HOSTY (`HOSTY_ALLURE_URL`) zależy od `PUBLISH_HOSTY`.
 
 Próba pełna bez zmiany wyników Kiwi na olcom2 wymaga RUN_ID=53, PROFILE z aliasem olcom2-dev,
-REPLAY_ALL=true, WRITE_KIWI=false. Aby opublikować raport, ustaw PUBLISH_HOSTY=true.
+REPLAY_ALL=true, WRITE_KIWI=false. Aby dodatkowo opublikować raport na HOSTY, ustaw PUBLISH_HOSTY=true.
 
 Na Postmanie przygotuj osobny `~/postman/api-tests/config/<instancja>.json`.
 Ustaw `base_url` na `https://<instancja>.dev.ezd` i wskaż właściwy token użytkownika,

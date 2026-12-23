@@ -140,7 +140,20 @@ def generate(directory, run_id, smoke=False):
     marker.write_text(batch)
     shutil.rmtree(directory)
     counts.unlink()
-    print(f"ALLURE_URL=https://10.10.10.41:8443/TR-{run_id}/{batch}/")
+    publish_local(target)
+
+
+def publish_local(target):
+    """Use the same Nginx transfer and URL as Playwright's Kiwi jobs."""
+    sys.path.insert(0, str(PUBLISHER.parents[1]))
+    try:
+        from kiwi_run_and_sync import publish_allure_report
+    finally:
+        sys.path.pop(0)
+    url = publish_allure_report(target)
+    if not url:
+        raise ValueError(f"Nie udało się opublikować raportu Allure. Kopia na Playwright: {target}")
+    print(f"ALLURE_URL={url}", flush=True)
 
 
 BATCH = r"BATCH-\d{8}-\d{6}-\d+"
