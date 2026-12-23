@@ -88,7 +88,7 @@ def check_samples(modes):
     path = sd.DEFAULT_CONFIG
     issues = []
     groups = [
-        ("statements", {"statement", "statement-empty", "statement-types"}, sd.prepare_statements),
+        ("statements", {"statement", "statement-types"}, sd.prepare_statements),
         ("integrations", {"radix-forms", "radix-documents", "arisco-forms", "arisco-documents"}, sd.prepare_integrations),
         ("delivery", {"delivery-confirmation"}, lambda p, _: sd.prepare_delivery(p)),
         ("station-document", {"station-documents"}, lambda p, _: sd.prepare_station_document(p)),
@@ -108,8 +108,7 @@ def check_samples(modes):
                 validate(path, selected)
             except (OSError, ValueError, TypeError, AttributeError, KeyError):
                 issues.append([sorted(selected), "Brak lub błędna próbka " + name])
-    pdf = modes & {"attachments", "attachment", "pdf-upload", "people", "person",
-                   "person-cases", "person-cases-separated"}
+    pdf = modes & {"attachments", "attachment", "pdf-upload"}
     if pdf:
         try:
             sd.read_pdf(path, sd.read_config(path, True))
@@ -118,7 +117,10 @@ def check_samples(modes):
     folders = modes & {"folders-all", "folders-filter"}
     if folders:
         cfg = sd.read_config(path, False)
-        rows = sd.client(cfg)("lista-podteczek")
+        try:
+            rows = sd.client(cfg)("lista-podteczek")
+        except (OSError, ValueError):
+            rows = None
         if not isinstance(rows, list) or not rows or not all(
                 sd.nonempty_fields(r, "sprawa_id", "symbol", "sprawa_tytul") for r in rows):
             issues.append([sorted(folders), "Brak poprawnej listy podteczek na stanowisku."])
@@ -156,7 +158,8 @@ print(json.dumps(check_samples(set(modes))))
     for group, message in issues:
         print(", ".join(f"TC-{tc}" for tc in mapped if CASES[tc][0] in group), message, flush=True)
     if issues:
-        raise ValueError("Braki danych przed testami. Nie rozpoczęto zapisów w eZD ani w Kiwi.")
+        print("Braki lokalne dotyczą tylko wymienionych prób. Pozostałe testy mogą działać.")
+    return issues
 
 
 def execute_remote(host, selected, evidence=None, settings=None):
@@ -280,8 +283,6 @@ def run(rpc, run_id, publish, host, *, report=None, replay=False, settings=None)
     selected, mapped = selection(rpc, run_id, publish, replay)
     if not mapped:
         return 2
-    if settings:
-        preflight(host, mapped, settings)
     if report is None:
         results = execute_remote(host, mapped, settings=settings)
     else:

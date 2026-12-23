@@ -66,6 +66,15 @@ def write_results(directory, run_id, executions, records):
         if status == "broken":
             details = ("Brak mapowania API SD." if tc not in RUNNER["CASES"] else
                        "Brak wyniku. Sprawdź przygotowanie danych i połączenia w konsoli Jenkinsa.")
+            probe = record.get("probe")
+            if probe:
+                details = {
+                    "rows": "Metoda zwróciła listę rekordów. Brak niezależnego wzorca do pełnej asercji.",
+                    "empty": "Metoda zwróciła pustą listę z kodem 200. Nie potwierdzono oczekiwanego rekordu.",
+                    "invalid": "Błąd odczytu lub niezgodna struktura odpowiedzi. Sprawdź metryki.",
+                    "no-form": "Brak kodu formularza do pobrania dokumentów.",
+                    "no-document": "Brak własnego dokumentu do sprawdzenia potwierdzeń.",
+                }.get(probe, "Brak danych kontrolnych. Szczegóły w konsoli Jenkinsa.")
         failed = [step["name"] for step in steps if step["status"] == "failed"]
         timings = [f"{m['method']} {m['endpoint']} — HTTP {m.get('http', '?')}, {m.get('ms', '?')} ms"
                    for m in metrics]
@@ -122,7 +131,10 @@ def main():
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--replay", action="store_true")
     parser.add_argument("--profile-stdin", action="store_true")
+    parser.add_argument("--check-only", action="store_true")
     args = parser.parse_args()
+    if args.check_only and args.action != "check":
+        parser.error("Podgląd nie pozwala na wykonanie ani publikację.")
     settings = None
     if args.profile_stdin:
         settings = json.load(sys.stdin)
@@ -147,8 +159,10 @@ def main():
         selected, mapped = RUNNER["selection"](TCMS().exec, args.run_id, args.write, args.replay)
         if not mapped or len(selected) != len(mapped):
             raise SystemExit("Sprawdź zakres i mapowania TR przed wykonaniem.")
-        RUNNER["preflight"]("postman-api", mapped, settings)
-        print("Dostęp i wymagane próbki sprawdzone.")
+        issues = RUNNER["preflight"]("postman-api", mapped, settings)
+        if issues and args.check_only:
+            raise SystemExit("Podgląd wykazał braki próbek. Bez zapisów w eZD i Kiwi.")
+        print("Dostęp potwierdzony. Kontrola danych zakończona.")
     elif args.action == "run":
         from tcms_api import TCMS
         return RUNNER["run"](TCMS().exec, args.run_id, args.write, "postman-api", replay=args.replay, settings=settings,

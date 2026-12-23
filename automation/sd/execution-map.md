@@ -4,16 +4,18 @@ Każdy przebieg zapisu tworzy własne dane testowe. Najpierw przygotowuje próbk
 
 Bieżący zakres to testy dymne API. Dla każdej metody priorytetem jest podstawowa operacja i potwierdzenie jej efektu. Warianty brzegowe z macierzy pozostają zakresem późniejszej regresji.
 
-## Pełny przebieg po odtworzeniu bazy
+## Próby na wybranym profilu
 
-Numer TR określa zakres. Kolejność wykonywania wynika z mapy runnera. Przed startem należy zakończyć odtwarzanie bazy i wybrać jej profil. Sam job nie odtwarza bazy.
+Numer TR określa zakres. Kolejność wykonywania wynika z mapy runnera. Wybierz profil z uprawnieniami do testów i właściwą klasą JRWA. Nie trzeba odtwarzać bazy. CHECK_ONLY sprawdza gotowość pełnych scenariuszy bez zapisu. Zwykły przebieg tworzy dane w eZD również przy wyłączonym zapisie do Kiwi.
+
+Brak wzorca ogranicza tylko zależne próby. Dla integracji, list podteczek, dokumentów stanowiska i potwierdzeń runner może wykonać ograniczony odczyt. W Allure taki przypadek pozostaje oznaczony jako broken z opisem odpowiedzi. Kiwi zachowuje poprzedni status. Brak kodu formularza wyklucza pobranie dokumentów tej integracji. Przekazanie wymaga skonfigurowanego odbiorcy testowego.
 
 | Etap | Przypadki | Dane i zależności |
 |---|---|---|
-| 1. Profil i dane referencyjne | TC-4870–4872, 4876–4878, 4885–4890 | Zapewnij podteczki z różnych lat, osoby z oświadczeniami, zwrotkę, formularze i dokumenty integracji oraz pismo zadekretowane na stanowisko. Po odtworzeniu sprawdź zgodność ID z plikami profilu. |
-| 2. Przygotowanie spraw | TC-4873–4875, 4862–4869 | Runner zakłada osobne sprawy dwóch osób, następnie własną sprawę z zarejestrowanym pismem, PDF i osobą. Do odczytów przekazuje ID z bieżącego zapisu. |
+| 1. Profil i dane referencyjne | TC-4870–4872, 4876–4878, 4885–4890 | Dla pełnych asercji przygotuj podteczki z różnych lat, osoby z oświadczeniami, zwrotkę, formularze i dokumenty integracji oraz pismo zadekretowane na stanowisko. Sprawdź zgodność ID z instancją profilu. |
+| 2. Przygotowanie spraw | TC-4873–4875, 4862–4869 | Runner tworzy własną sprawę z pismem SD, PDF i osobą oraz osobne sprawy dwóch osób. Do odczytów przekazuje ID z bieżącego zapisu. |
 | 3. Odczyty | TC-4862–4878 | Porównanie spraw, dokumentów, PDF, osób, podteczek i oświadczeń z przygotowanymi danymi. |
-| 4. Import i przekazania | TC-4879–4882 | Import korzysta z historycznego roku podteczki i wzorca bieżącego znaku. Przekazania wymagają obsadzonego stanowiska kierownika i odbiorcy z tej samej komórki. |
+| 4. Import i przekazania | TC-4879–4882 | Import używa poprzedniego roku i znaku własnej sprawy z bieżącego uruchomienia. Przed zapisem sprawdza dostępność znaku. Przekazania wymagają obsadzonego stanowiska kierownika i odbiorcy z tej samej komórki. |
 | 5. Dane referencyjne i zapisy | TC-4885–4894 | Odczyty zwrotki, integracji i dokumentu na stanowisku. Każdy z czterech testów zapisu tworzy własną sprawę. |
 | 6. Finanse | TC-4883–4884 | Playwright tworzy fakturę. Kancelaria musi mieć dostęp do rejestracji, a w obiegu muszą być dostępne osoby na stanowiskach kierownika JST, merytorycznego i skarbnika. Sprawdzamy opis, następnie status opłacenia. |
 
@@ -24,7 +26,7 @@ Jeśli przygotowanie faktury się nie powiedzie, koordynator zachowuje wyniki po
 | Kolejność | Metoda | Co przekazujemy dalej | Sprawdzenie i stan automatyzacji |
 |---:|---|---|---|
 | 1 | POST SD `nowa-sprawa` | ID, znak, tytuł, JRWA, termin i stanowisko | TC-4891 tworzy własną sprawę, porównuje dane w szczegółach i potwierdza jeden wpis o nadanym znaku na liście stanowiska. |
-| 2 | POST GEOINFO `dodaj-dokument-przychodzacy`, potem `dodaj-zarejestrowany-dokument-w-sprawie` | ID pisma, numer rejestracji, ID sprawy | Potwierdzić znak w odczycie SD i powiązanie z własną sprawą. Ścieżka użyta do przygotowania TR-55. |
+| 2 | POST SD `nowy-dokument-w-sprawie` | ID pisma, symbol dokumentu, ID sprawy | Potwierdź zgodność ID sprawy i obecność symbolu. TC-4865 nadal porównuje znak w szczegółach. |
 | 3 | POST SD `dodaj-zalacznik-do-dokumentu` | ID PDF, ID pisma, nazwa, MIME i bajty oryginału | TC-4893 tworzy własną sprawę i pismo, dodaje PDF, sprawdza jego wpis na liście załączników i porównuje pobrany plik bajt po bajcie z oryginałem. |
 | 4 | POST SD `dodaj-interesanta-do-dokumentu` | ID syntetycznego interesanta i ID pisma | TC-4894 tworzy własną sprawę i pismo, dodaje osobę fizyczną, potwierdza jedno powiązanie na liście pisma i porównuje dane osoby po ID. |
 | 5 | GET SD `lista-spraw`, `szczegoly-sprawy` | Znak do wyszukania, ID do odczytu szczegółów | TC-4862 i TC-4863 są zautomatyzowane. |
@@ -32,7 +34,7 @@ Jeśli przygotowanie faktury się nie powiedzie, koordynator zachowuje wyniki po
 | 7 | GET SD `lista-zalacznikow-w-dokumencie`, `wez-zalacznik` | ID pisma, ID i nazwa pliku, oczekiwane MIME i SHA-256 | TC-4866 i TC-4867 zaliczone w TR-55. Listę załączników odczytujemy osobną metodą. |
 | 8 | GET SD `lista-interesantow-w-dokumencie`, `wez-interesanta` | ID pisma i interesanta z etapu 4 | TC-4868 sprawdza dokładnie jedno powiązanie z oczekiwaną osobą. TC-4869 sprawdza ID, typ, imię, nazwisko i brak PESEL oraz NIP. |
 
-TC-4892 sprawdza SD `nowy-dokument-w-sprawie`. Tworzy własną sprawę, zapisuje w niej dokument typu `pismo`, odczytuje dokument na liście sprawy i potwierdza w jego szczegółach dokładnie jedno powiązanie z tą sprawą. Do próby wymagającej numeru rejestracji używamy pisma przychodzącego z etapu 2.
+TC-4892 sprawdza SD `nowy-dokument-w-sprawie`. Tworzy własną sprawę, zapisuje w niej dokument typu `pismo`, odczytuje dokument na liście sprawy i potwierdza w jego szczegółach dokładnie jedno powiązanie z tą sprawą. Numer rejestracji DKP wymaga osobnego pisma przychodzącego. Symbol dokumentu SD może różnić się od znaku zwracanego w szczegółach. Taka rozbieżność pozostawia TC-4865 niezaliczony.
 
 ## Pozostałe bloki
 

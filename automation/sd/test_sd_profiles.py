@@ -14,6 +14,14 @@ class SDProfileTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
+        from datetime import timezone
+        for target in ("zoneinfo.ZoneInfo", "sd_fixture.ZoneInfo"):
+            zone = patch(target, return_value=timezone.utc)
+            zone.start()
+            self.addCleanup(zone.stop)
+        certificates = patch("ssl.get_default_verify_paths")
+        certificates.start().return_value.cafile = "system-ca"
+        self.addCleanup(certificates.stop)
         self.path = Path(folder.name) / "demo.json"
         overrides = patch.multiple(sd, INSTANCE="demo", ORIGIN="https://demo.dev.ezd",
                                    DEFAULT_CONFIG=self.path, _runtime=None)
@@ -46,7 +54,7 @@ class SDProfileTests(unittest.TestCase):
                 patch("sys.stdout", new_callable=io.StringIO) as out:
             runner["main"]()
         self.assertEqual(json.loads(out.getvalue())["4885"]["outcome"], "BLOCKED")
-        self.assertIn("demo-delivery.json", log.getvalue())
+        self.assertIn("TC-4885", log.getvalue())
 
     def test_preflight_checks_only_selected_cases(self):
         runner = runpy.run_path(str(Path(__file__).with_name("run-kiwi.py")))
@@ -64,21 +72,75 @@ class SDProfileTests(unittest.TestCase):
             rows.pop(0)
             self.assertEqual(len(check({"folders-filter"})), 1)
 
-    def test_preflight_blocks_writes(self):
-        from unittest.mock import Mock
+    def test_partial_preflight_is_advisory_for_regular_runs(self):
         runner = runpy.run_path(str(Path(__file__).with_name("run-kiwi.py")))
-        rpc = Mock()
-        rpc.TestRun.filter.return_value = [{"plan": 71}]
-        rpc.TestExecution.filter.return_value = [{"status": 1, "case": 4871}]
         with patch("subprocess.run") as remote, patch("sys.stdout", new_callable=io.StringIO):
             remote.return_value.returncode = 0
             remote.return_value.stdout = json.dumps([[["folders-filter"], "Brak danych"]])
-            with self.assertRaisesRegex(ValueError, "Braki danych"):
-                runner["run"](rpc, 53, True, "postman-api", settings=self.data)
-            self.assertEqual(remote.call_count, 1)
+            issues = runner["preflight"]("postman-api", [4871], self.data)
+            self.assertEqual(len(issues), 1)
             self.assertNotIn(self.data["PROFILE_SECRET"], str(remote.call_args.args))
-        rpc.TestExecution.update.assert_not_called()
-        rpc.TestExecution.add_comment.assert_not_called()
+
+    def test_automatic_pdf_without_file(self):
+        sd.configure_runtime(self.data, self.path)
+        cfg = sd.read_config(self.path, True)
+        self.assertTrue(sd.read_pdf(self.path, cfg).startswith(b"%PDF-"))
+
+    def test_partial_seed_preserves_case_and_never_uses_geoinfo(self):
+        sd.configure_runtime(self.data, self.path)
+        with patch.object(sd, "writer") as writer, patch("sys.stderr", new_callable=io.StringIO):
+            writer.return_value.side_effect = [{"id": 29, "symbol": "Fn.0000.1.2026"}, ValueError("500")]
+            missing = set()
+            case = sd.seed(self.path, required={"list", "details", "document"},
+                           failed=lambda modes, msg: missing.update(modes))
+            self.assertEqual(missing, {"document"})
+            self.assertEqual(case["SD_CASE_ID"], "29")
+            self.assertEqual([c.args for c in writer.return_value.call_args_list],
+                             [("sd", "nowa-sprawa"), ("sd", "nowy-dokument-w-sprawie")])
+
+    def test_no_reference_never_passes_real_case(self):
+        sd.configure_runtime(self.data, self.path)
+        main = runpy.run_path(str(Path(__file__).with_name("run-postman.py")))["main"]
+        argv = ["run-postman.py", "--config", str(self.path), "radix-forms", "radix-documents", "folders-empty"]
+        with patch("sys.argv", argv), patch("sys.stderr", new_callable=io.StringIO), patch(
+                "sys.stdout", new_callable=io.StringIO) as out, patch.dict(main.__globals__,
+                client=lambda cfg: lambda *a, **k: [], execute=lambda *a: ("PASS", 200, 3, 3, [])):
+            self.assertEqual(main(), 0)
+        results = json.loads(out.getvalue())
+        self.assertEqual(results["4886"]["outcome"], "BLOCKED")
+        self.assertEqual(results["4886"]["probe"], "empty")
+        self.assertEqual(results["4887"]["probe"], "no-form")
+        self.assertEqual(results["4872"]["outcome"], "PASS")
+
+    def test_import_never_posts_on_collision_without_folders(self):
+        from datetime import datetime, timezone
+        year = datetime.now(timezone.utc).year
+        sd.configure_runtime(self.data, self.path)
+        sign = f"Fn.0000.1.{year}.CM"
+        def get(endpoint, **filters):
+            self.assertEqual(endpoint, "lista-spraw")
+            if "symbol_sprawy" in filters:
+                self.assertEqual(filters["symbol_sprawy"], f"Fn.0000.12345.{year - 1}")
+                return [{"symbol": filters["symbol_sprawy"] + ".CM"}]
+            return [{"sprawa_id": 9, "symbol": sign}]
+
+        with patch.object(sd, "_reference_cases", {("st_1", "9", sign)}), patch.object(
+                sd, "client", return_value=get), patch.object(sd.random, "randrange", return_value=12345), patch.object(
+                sd, "post_form") as submit, self.assertRaisesRegex(ValueError, "zajęty"):
+            sd.verify_case_import(self.path, False)
+        submit.assert_not_called()
+
+    def test_radix_documents_use_discovered_code_and_never_promote_to_pass(self):
+        sd.configure_runtime(self.data, self.path)
+        probe = runpy.run_path(str(Path(__file__).with_name("run-postman.py")))["probe"]
+        def get(endpoint, **filters):
+            if endpoint == "radix-lista-formularzy":
+                return [{"code": "F1", "desc": "Test"}]
+            self.assertEqual(endpoint, "radix-lista-dokumentow")
+            self.assertEqual(filters["kod_formularza"], "F1")
+            return [{"kod_formularza": "F2", "dokument_data_rejestracji": filters["data_rejestracji_od"]}]
+        with patch.dict(probe.__globals__, client=lambda cfg: get):
+            self.assertEqual(probe(self.path, "radix-documents", None, {}), "invalid")
 
     def test_report_stage_without_secret(self):
         pipeline = Path(__file__).with_name("Jenkinsfile").read_text(encoding="utf-8")
