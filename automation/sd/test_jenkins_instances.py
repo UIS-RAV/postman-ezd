@@ -28,10 +28,18 @@ class JenkinsInstances(unittest.TestCase):
         ]:
             with self.subTest(check=check, replay=replay, write=write):
                 env = dict(os.environ, CHECK_ONLY=str(check).lower(), REPLAY_ALL=str(replay).lower(),
-                           WRITE_KIWI=str(write).lower())
+                           WRITE_KIWI=str(write).lower(), SD_MODE="FULL")
                 actual = subprocess.check_output([bash, '-eu', '-c', flags + 'printf %s "$flags"'],
                                                  env=env, text=True)
                 self.assertEqual(actual, expected)
+                env["SD_MODE"] = "SMOKE"
+                smoke = subprocess.run([bash, '-eu', '-c', flags + 'printf %s "$flags"'],
+                                       env=env, text=True, capture_output=True)
+                if write:
+                    self.assertNotEqual(smoke.returncode, 0)
+                else:
+                    self.assertEqual(smoke.returncode, 0)
+                    self.assertEqual(smoke.stdout, ("--smoke " + expected).strip())
 
     def setUp(self):
         files = ['Jenkinsfile', 'Jenkinsfile.profile', 'Jenkinsfile.seed', 'Jenkinsfile.standard']

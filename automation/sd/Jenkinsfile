@@ -70,6 +70,10 @@ elif [ "$WRITE_KIWI" = true ]; then
 elif [ "$REPLAY_ALL" = true ]; then
   flags="--replay"
 fi
+if [ "${SD_MODE:-FULL}" = SMOKE ]; then
+  [ "$WRITE_KIWI" = false ] || exit 2
+  flags="--smoke${flags:+ $flags}"
+fi
 python3 - <<'PY' | ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 "env SD_INSTANCE='$EZD_INSTANCE' /opt/ezd-playwright-ts/.venv-kiwi/bin/python ~/ezd-work/api-sd-jenkins/sd_allure.py '$SD_ACTION' '$RUN_ID' '$SD_BATCH' $flags --profile-stdin"
 import json, os
 data = {key: os.environ[key] for key in
@@ -85,6 +89,7 @@ pipeline {
   agent any
   options { disableConcurrentBuilds(); skipDefaultCheckout() }
   parameters {
+    choice(name: 'SD_MODE', choices: ['FULL', 'SMOKE'], description: 'FULL – pełne testy z przygotowaniem danych w eZD przez Playwright. SMOKE – tylko token API, cały TR bez zapisu do Kiwi. Tworzy dane testowe przez API. Braki danych są raportowane osobno.')
     string(name: 'RUN_ID', defaultValue: '', trim: true, description: 'Numer Test Run z planu API-EZD. Domyślnie wykonuje przypadki IDLE.')
     choice(name: 'PROFILE', choices: choicesList, description: 'Alias | profil | instancja | stanowisko | JRWA. Brak profilu? Wybierz Zapisz w API-PROFILE.')
     booleanParam(name: 'CHECK_ONLY', defaultValue: false, description: 'Sprawdź profil i dane dla całego TR niezależnie od statusów w Kiwi. REPLAY_ALL jest zbędne. Bez uruchamiania testów i zapisów w eZD, Kiwi i na HOSTY.')
@@ -101,6 +106,10 @@ pipeline {
             return
           }
           if (params.EZD_INSTANCE) { error('Otwórz ponownie formularz i wybierz profil zamiast samej instancji.') }
+          env.SD_MODE = params.SD_MODE ?: 'FULL'
+          if (!(env.SD_MODE in ['FULL', 'SMOKE'])) { error('Nieznany tryb API SD.') }
+          if (env.SD_MODE == 'SMOKE' && params.WRITE_KIWI) { error('Zapis do Kiwi wymaga FULL.') }
+          echo "Tryb API SD: ${env.SD_MODE} | ${params.PROFILE}"
           def row = profiles[params.PROFILE]
           if (!row) { error('Nieaktualny profil. Sprawdź API-PROFILE i otwórz formularz ponownie.') }
           if (row[5] != '-' && (!(row[5] ==~ /[A-Za-z0-9_-]+/) || !row[5].startsWith("ezd-api-${row[1]}-"))) {
@@ -132,7 +141,7 @@ pipeline {
       steps {
         script {
           onPlaywright('generate')
-          currentBuild.description = "TR-${params.RUN_ID} | ${params.PROFILE} | ${env.SD_BATCH}"
+          currentBuild.description = "${env.SD_MODE} | TR-${params.RUN_ID} | ${params.PROFILE} | ${env.SD_BATCH}"
         }
       }
     }

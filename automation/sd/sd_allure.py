@@ -39,16 +39,21 @@ def metadata(request):
     }
 
 
-def write_results(directory, run_id, executions, records):
+def write_results(directory, run_id, executions, records, smoke=False):
+    prefix = "SMOKE " if smoke else ""
     directory.mkdir(parents=True, exist_ok=False)
     (directory / "environment.properties").write_text(
-        f"Instance={TARGET}\nKiwi=TR-{run_id}\nBatch={directory.name}\n", encoding="utf-8")
+        f"Mode={prefix.strip() or 'FULL'}\nInstance={TARGET}\nKiwi=TR-{run_id}\nBatch={directory.name}\n", encoding="utf-8")
     totals = {"passed": 0, "failed": 0, "broken": 0}
+    if smoke:
+        totals["skipped"] = 0
     for execution in executions:
         tc = execution["case"]
         record = records.get(str(tc), {})
         uid = str(uuid4())
         status = {"PASS": "passed", "FAIL": "failed"}.get(record.get("outcome"), "broken")
+        if smoke and record.get("outcome") == "SKIP":
+            status = "skipped"
         totals[status] += 1
         start = record.get("start", time.time_ns() // 1_000_000)
         steps = []
@@ -63,6 +68,8 @@ def write_results(directory, run_id, executions, records):
         expected = 500 if RUNNER["CASES"].get(tc, (None,))[0] == "case-transfer-invalid" else 200
         details = (f"HTTP oczekiwany {expected}, otrzymany {record.get('http', 'brak')}. "
                    f"Asercje {record.get('passed', 0)}/{record.get('total', 0)}.")
+        if status == "skipped":
+            details = record["reason"]
         if status == "broken":
             details = ("Brak mapowania API SD." if tc not in RUNNER["CASES"] else
                        "Brak wyniku. Sprawdź przygotowanie danych i połączenia w konsoli Jenkinsa.")
@@ -89,12 +96,14 @@ def write_results(directory, run_id, executions, records):
             }.get(tc)
             if hint:
                 details += " " + hint
+        if smoke and status == "broken":
+            details = RUNNER["blocked_reason"](record)
         failed = [step["name"] for step in steps if step["status"] == "failed"]
         timings = [f"{m['method']} {m['endpoint']} — HTTP {m.get('http', '?')}, {m.get('ms', '?')} ms"
                    for m in metrics]
         result = {
-            "uuid": uid, "historyId": f"api-sd-{INSTANCE}-{tc}", "testCaseId": f"api-sd-{tc}",
-            "name": f"TC-{tc} | {execution['case__summary']}", "fullName": f"API SD.TC-{tc}",
+            "uuid": uid, "historyId": f"{prefix}api-sd-{INSTANCE}-{tc}", "testCaseId": f"api-sd-{tc}",
+            "name": f"{prefix}TC-{tc} | {execution['case__summary']}", "fullName": f"API SD.TC-{tc}",
             "status": status, "stage": "finished", "start": start, "stop": record.get("stop", start),
             "description": "\n\n".join([details, *timings]),
             "labels": [{"name": "suite", "value": "API SD"}, {"name": "framework", "value": "Postman"}],
@@ -109,11 +118,11 @@ def write_results(directory, run_id, executions, records):
     print("Allure:", totals, flush=True)
 
 
-def generate(directory, run_id):
+def generate(directory, run_id, smoke=False):
     batch = directory.name
     parent = ROOT / f"TR-{run_id}"
     target = parent / batch
-    marker = directory.parent / f"{INSTANCE}-TR-{run_id}.last"
+    marker = directory.parent / (("smoke-" if smoke else "") + f"{INSTANCE}-TR-{run_id}.last")
     counts = directory.parent / (batch + ".json")
     totals = json.loads(counts.read_text())
     parent.mkdir(exist_ok=True)
@@ -131,7 +140,7 @@ def generate(directory, run_id):
     marker.write_text(batch)
     shutil.rmtree(directory)
     counts.unlink()
-    print(f"ALLURE_URL=http://10.10.10.41:8080/TR-{run_id}/{batch}/")
+    print(f"ALLURE_URL=https://10.10.10.41:8443/TR-{run_id}/{batch}/")
 
 
 BATCH = r"BATCH-\d{8}-\d{6}-\d+"
@@ -146,7 +155,12 @@ def main():
     parser.add_argument("--replay", action="store_true")
     parser.add_argument("--profile-stdin", action="store_true")
     parser.add_argument("--check-only", action="store_true")
+    parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
+    if args.smoke and args.write:
+        parser.error("SMOKE nie zapisuje wyników do Kiwi.")
+    if args.smoke:
+        args.replay = True
     if args.check_only and args.action != "check":
         parser.error("Podgląd nie pozwala na wykonanie ani publikację.")
     settings = None
@@ -173,18 +187,18 @@ def main():
         selected, mapped = RUNNER["selection"](TCMS().exec, args.run_id, args.write, args.replay)
         if not mapped or len(selected) != len(mapped):
             raise SystemExit("Sprawdź zakres i mapowania TR przed wykonaniem.")
-        issues = RUNNER["preflight"]("postman-api", mapped, settings)
+        issues = [] if args.smoke else RUNNER["preflight"]("postman-api", mapped, settings)
         if issues and args.check_only:
             raise SystemExit("Podgląd wykazał braki próbek. Bez zapisów w eZD i Kiwi.")
-        print("Dostęp potwierdzony. Kontrola danych zakończona.")
+        print("SMOKE: dostęp API potwierdzony, bez logowania do interfejsu." if args.smoke else "Dostęp potwierdzony. Kontrola danych zakończona.")
     elif args.action == "run":
         from tcms_api import TCMS
         return RUNNER["run"](TCMS().exec, args.run_id, args.write, "postman-api", replay=args.replay, settings=settings,
-                             report=lambda rows, records: write_results(directory, args.run_id, rows, records))
+                             smoke=args.smoke, report=lambda rows, records: write_results(directory, args.run_id, rows, records, args.smoke))
     elif args.action == "generate":
         if not directory.is_dir():
             raise SystemExit("Brak wyników dla tej partii. Sprawdź etap wykonania.")
-        generate(directory, args.run_id)
+        generate(directory, args.run_id, args.smoke)
     else:
         subprocess.run(["python3", str(PUBLISHER), "--run-id", str(args.run_id), "--batch", args.batch,
                         "--manual", "--apply"], check=True)
