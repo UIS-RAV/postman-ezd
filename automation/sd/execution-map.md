@@ -12,6 +12,16 @@ Podczas wykonania Playwright korzysta z konta kancelarii na wybranej instancji. 
 
 Kody GKEP i DEK_ODP oraz opis formularza wynikają ze scenariuszy Kiwi. Brak wymaganego kodu w odpowiedzi oznacza FAIL. Bez lokalnego wzorca dokumentu runner szuka kandydata z bieżącego i dwóch poprzednich roczników. Z odrębnej metody szczegółów dokumentu odczytuje znak, czas rejestracji i jedną powiązaną sprawę. Porównuje te wartości z listą dla jednego dnia. Brak danych do takiego porównania pozostawia test zablokowany.
 
+### Radix — TC-4887
+
+Jeżeli wybrano TC-4887 i profil Jenkinsa, a na Postmanie nie ma pliku `<instancja>-integrations.json`, automat sprawdza słownik GKEP i trzy roczniki. Dopiero trzy poprawne, puste listy przy zgodnym opisie GKEP uruchamiają przygotowanie. Błąd odczytu, niezgodny słownik lub istniejące rekordy wykluczają automatyczne dopisywanie danych. Sam TC-4886 i tryb CHECK_ONLY niczego nie tworzą.
+
+1. API zakłada sprawę na stanowisku i w klasie JRWA profilu. Automat porównuje ID, znak, tytuł, klasę i stanowisko z odczytem szczegółów.
+2. Kancelaria rejestruje w DKP deklarację z formularzem GKEP i dekretuje oryginał na wskazane stanowisko. Pracownik dołącza do własnej sprawy jedno pismo o potwierdzonym numerze i ID.
+3. Automat weryfikuje powiązanie w API. Brak potwierdzenia nie może dać PASS na starszym piśmie. Po przerwaniu sprawdź w logu znak sprawy i numer pisma przed ponowieniem. Dane pozostają na instancji testowej.
+
+Ta ścieżka nie edytuje słowników ani uprawnień. Arisco korzysta z dotychczasowych próbek.
+
 Brak wzorca ogranicza tylko zależne próby. Dla integracji, list podteczek, dokumentów stanowiska i potwierdzeń runner może wykonać ograniczony odczyt. W Allure taki przypadek pozostaje oznaczony jako broken z opisem odpowiedzi. Kiwi zachowuje poprzedni status. Brak kodu formularza wyklucza pobranie dokumentów tej integracji. Przekazanie wymaga jednoznacznego odbiorcy testowego.
 
 | Etap | Przypadki | Dane i zależności |

@@ -164,8 +164,94 @@ print(json.dumps(check_samples(set(modes), dynamic=bool(profile))))
     return issues
 
 
-def live_samples(host, selected, settings):
+def radix_case():
+    """Runs on Postman only for a full TC-4887 execution with a Jenkins profile."""
+    import sd_fixture as sd
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    path = sd.DEFAULT_CONFIG
+    if path.with_name(path.stem + "-integrations.json").exists():
+        return None
+    cfg = sd.read_config(path, False)
+    get = sd.client(cfg)
+    forms = get("radix-lista-formularzy")
+    if not isinstance(forms, list) or [f.get("desc") for f in forms if f.get("code") == "GKEP"] != [
+            "Deklaracja wysokości opłaty za gospodarowanie odpadami komunalnymi"]:
+        return None
+    now = datetime.now(ZoneInfo("Europe/Warsaw"))
+    # Never compensate for HTTP errors, malformed replies or partially configured documents by writing.
+    for year in range(now.year, now.year - 3, -1):
+        rows = get("radix-lista-dokumentow", kod_formularza="GKEP", data_rejestracji_od=f"{year}-01-01",
+                   data_rejestracji_do=min(f"{year}-12-31", now.date().isoformat()))
+        if rows != []:
+            return None
+    title, _ = sd.case_titles(cfg["jrwa"], [], set())
+    deadline = (now + timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S")
+    http, body = sd.post_new_case(cfg, title, deadline)
+    case = body.get("data")
+    if http != 200 or body.get("code") != 200 or not sd.nonempty_fields(case, "id", "symbol"):
+        raise ValueError("Brak potwierdzenia utworzenia sprawy Radix.")
+    cid = str(case["id"])
+    if not cid.isdecimal() or int(cid) < 1:
+        raise ValueError("Brak ID sprawy Radix.")
+    saved = get("szczegoly-sprawy", sprawa_id=cid, czy_lista_dokumentow="false",
+                czy_szczegoly_interesantow="false", czy_tresc_zalacznikow="false")
+    expected = dict(sprawa_id=cid, symbol=case["symbol"], stanowisko_id=cfg["station"],
+                    jrwa_symbol=cfg["jrwa"], tytul_sprawy=title)
+    if not all(str(saved.get(k)) == v for k, v in expected.items()):
+        raise ValueError("Niezgodna sprawa lub stanowisko Radix.")
+    return {"id": cid, "symbol": case["symbol"]}
+
+
+def verify_radix(case, document):
+    import sd_fixture as sd
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    get = sd.client(sd.read_config(sd.DEFAULT_CONFIG, False))
+
+    def own(endpoint, **filters):
+        rows = get(endpoint, **filters)
+        if endpoint != "radix-lista-dokumentow":
+            return rows
+        return [r for r in rows if str(r["dokument_id"]) == str(document["id"])]
+
+    sample = sd.find_integration_document(own, "radix", "GKEP", datetime.now(ZoneInfo("Europe/Warsaw")).date())
+    return (sample["document_symbol"] == document["symbol"] and str(sample["case_id"]) == case["id"]
+            and sample["case_symbol"] == case["symbol"])
+
+
+def radix_remote(host, settings, operation, *args):
+    code = inspect.getsource(operation) + """
+import json, sys, sd_fixture as sd
+settings, args = json.load(sys.stdin)
+sd.configure_runtime(settings, sd.DEFAULT_CONFIG)
+print(json.dumps(""" + operation.__name__ + """(*args)))
+"""
+    command = (f'cd "$HOME/postman/api-tests/current" && exec env SD_INSTANCE={INSTANCE} '
+               'python3 -B -c ' + shlex.quote(code))
+    process = subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "--", host, command],
+        input=json.dumps([settings, args]), capture_output=True, text=True, timeout=100, check=True)
+    return json.loads(process.stdout)
+
+
+def prepare_radix(host, settings):
+    case = radix_remote(host, settings, radix_case)
+    if not case:
+        return
+    print("Radix — własna sprawa", case["symbol"], "ID", case["id"], flush=True)
+    doc = live_samples(host, [4887], settings, radix=case).get("radix")
+    if not doc:
+        raise ValueError("Nie potwierdzono przypisania GKEP do sprawy.")
+    print("Radix — dołączono", doc["symbol"], "ID", doc["id"], flush=True)
+    if radix_remote(host, settings, verify_radix, case, doc) is not True:
+        raise ValueError("API nie potwierdziło powiązania dokumentu GKEP.")
+
+
+def live_samples(host, selected, settings, *, radix=None):
     wanted = set(selected) & {4865, 4890, 4881, 4882, 4885, 4876, 4878}
+    if radix:
+        wanted = {4887}
     if not wanted or not settings:
         return {}
     # Do not create additional synthetic people or query DKW when explicit data exists.
@@ -191,6 +277,8 @@ def live_samples(host, selected, settings):
                "SD_STATION": settings["SD_STATION"], "SD_JRWA": settings["SD_JRWA"],
                "SD_LIVE_CASES": ",".join(map(str, sorted(wanted))),
                "SD_FINANCE_ARTIFACTS": str(Path(directory) / "artifacts")}
+        if radix:
+            env["SD_RADIX_CASE"] = json.dumps(radix)
         try:
             subprocess.run(["node", str(root / "node_modules/@playwright/test/cli.js"), "test",
                             "--config", str(Path(__file__).with_name("finance-playwright.config.cjs"))],
@@ -213,6 +301,13 @@ def execute_remote(host, selected, evidence=None, settings=None):
     try:
         records = {}
         if remaining:
+            radix_error = False
+            if settings and 4887 in remaining:
+                try:
+                    prepare_radix(host, settings)
+                except (OSError, ValueError, subprocess.SubprocessError):
+                    radix_error = True
+                    print("TC-4887: brak potwierdzenia przygotowania lub powiązania GKEP.")
             live = live_samples(host, remaining, settings)
             process = subprocess.run(
                 ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
@@ -224,6 +319,8 @@ def execute_remote(host, selected, evidence=None, settings=None):
             if process.returncode:
                 raise ValueError(f"Wykonanie API na Postmanie zakończyło się kodem {process.returncode}.")
             records = json.loads(process.stdout)
+            if radix_error and records.get("4887", {}).get("outcome") == "PASS":
+                records["4887"] = {"outcome": "BLOCKED"}
         if finance and isinstance(records, dict):
             try:
                 records.update(execute_finance(host, finance, settings))
