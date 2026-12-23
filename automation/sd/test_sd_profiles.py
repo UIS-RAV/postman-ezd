@@ -46,6 +46,30 @@ class SDProfileTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sd.find_integration_document(get, "radix", "GKEP", date(2026, 3, 10))
 
+    def test_statement_pair_is_required_only_for_type_comparison(self):
+        records = {"consent": {"pesel": "90210100002", "date": 1798027309, "document": 81}}
+        cfg = dict(station="unit", ca_cert="ca", token="dummy", live={"statements": records})
+        with patch.object(sd, "read_config", return_value=cfg):
+            single = sd.prepare_statements(self.path, {"statement"})
+            self.assertEqual(single["SD_STATEMENT_CONSENT_DOCUMENT"], "81")
+            with self.assertRaises(ValueError):
+                sd.prepare_statements(self.path, {"statement-types"})
+            records["withdrawal"] = dict(records["consent"], document=82)
+            with self.assertRaises(ValueError):
+                sd.prepare_statements(self.path, {"statement-types"})
+            records["withdrawal"]["pesel"] = "90210100017"
+            pair = sd.prepare_statements(self.path, {"statement-types"})
+            self.assertEqual(pair["SD_STATEMENT_WITHDRAWAL_DATE"], "2026-12-23")
+
+    def test_delivery_needs_rkw_and_independent_timestamp(self):
+        entry = dict(document_id=10, shipment_id=20, rkw="Rkw.3.2026", received=1798027309)
+        cfg = dict(station="unit", ca_cert="ca", token="dummy", live={"delivery": entry})
+        with patch.object(sd, "read_config", return_value=cfg):
+            self.assertEqual(sd.prepare_delivery(self.path)["SD_DELIVERY_SHIPMENT_ID"], "20")
+            entry["rkw"] = ""
+            with self.assertRaises(ValueError):
+                sd.prepare_delivery(self.path)
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)

@@ -60,7 +60,7 @@ async function directory(page, role) {
     if (!row) return [];
     return window.angular.element(row).scope().$select.items.flatMap(item =>
       (item.users || []).filter(user => user.user_username === login).map(user => ({
-        station: item.id, name: item.name, id: Number(user.user_id),
+        station: item.id, name: item.name, id: Number(user.user_id), login,
         unit: item.name.match(/\[([^\]]+)\]/)?.[1],
       })));
   }, login);
@@ -167,6 +167,7 @@ async function liveSamples(browser, info) {
         samples.statements.consent = await statement(page, true);
         if (cases.includes('4878')) samples.statements.withdrawal = await statement(page, false);
       } catch {
+        if (!samples.statements.consent) delete samples.statements;
         // Keep a saved consent if only the second registration failed.
       } finally {
         page.setDefaultTimeout(0);
@@ -198,7 +199,12 @@ async function liveSamples(browser, info) {
       }
     }
     const decree = getDecreeCopyData();
-    if (cases.some(id => ['4865', '4890'].includes(id)) && source.name === decree.copy.option) {
+    if (cases.some(id => ['4865', '4890'].includes(id))) {
+      // Only a single assignee on the exact station of the configured test login.
+      const option = source.name.match(/^(.+?) \[[^\]]+\] \(([^,()]+)\)$/);
+      expect(option).toBeTruthy();
+      const recipient = { role: process.env.SD_ROLE, login: source.login, query: source.login,
+        position: option[1], name: option[2], option: source.name };
       const data = getRegistrationData();
       const address = ' przy ul. ' + ['Polnej', 'Leśnej', 'Słonecznej', 'Spacerowej'][Math.floor(Math.random() * 4)]
         + ' ' + require('node:crypto').randomInt(1, 150) + ' lok. ' + require('node:crypto').randomInt(1, 60) + '.';
@@ -207,7 +213,7 @@ async function liveSamples(browser, info) {
         : 'Kopia akt nieruchomości' + address;
       await page.goto('/dokumenty/dkp/');
       const number = await registerDocumentWithDecree(page, { data, title, source: decree.source,
-        recipients: [{ recipient: decree.copy, type: 'original' }], beforeSave: async () => {} });
+        recipients: [{ recipient, type: 'original' }], beforeSave: async () => {} });
       const row = page.locator(data.documentRowSelector).filter({ hasText: number });
       await expect(row).toHaveCount(1, { timeout: 60000 });
       const doc = await row.evaluate(el => {

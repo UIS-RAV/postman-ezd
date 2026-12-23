@@ -571,6 +571,8 @@ def prepare_integrations(path, modes):
     sample_path = path.with_name(path.stem + "-integrations.json")
     # Stable dictionary contracts from TC-4886 / TC-4888. Never reuse IDs across instances.
     samples = json.loads(sample_path.read_text(encoding="utf-8")) if sample_path.is_file() else {}
+    if not isinstance(samples, dict):
+        raise ValueError("Niepoprawna konfiguracja formularzy integracji.")
     for system, code in (("radix", "GKEP"), ("arisco", "DEK_ODP")):
         if system + "-documents" in modes and system not in samples:
             samples[system] = find_integration_document(

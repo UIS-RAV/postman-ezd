@@ -81,7 +81,7 @@ def execute_finance(host, selected, settings=None):
         return json.loads(result.read_text(encoding="utf-8"))
 
 
-def check_samples(modes):
+def check_samples(modes, *, dynamic=False):
     """Read-only checks executed on Postman using its installed fixture validators."""
     import json
     import sd_fixture as sd
@@ -91,7 +91,7 @@ def check_samples(modes):
         ("statements", {"statement", "statement-types"}, sd.prepare_statements),
         ("integrations", {"radix-forms", "arisco-forms"}, sd.prepare_integrations),
         ("delivery", {"delivery-confirmation"}, lambda p, _: sd.prepare_delivery(p)),
-        ("station-document", {"station-documents"}, lambda p, _: sd.prepare_station_document(p)),
+        ("station-document", {"document", "station-documents"}, lambda p, _: sd.prepare_station_document(p)),
     ]
 
     def transfer(p, _):
@@ -104,6 +104,9 @@ def check_samples(modes):
         selected = modes & required
         if selected:
             name = path.stem + "-" + suffix + ".json"
+            if dynamic and suffix != "integrations" and not path.with_name(name).is_file():
+                # No data writes during CHECK_ONLY. The UI step runs only in the full execution.
+                continue
             try:
                 validate(path, selected)
             except (OSError, ValueError, TypeError, AttributeError, KeyError):
@@ -133,12 +136,15 @@ def check_samples(modes):
 
 
 def preflight(host, mapped, settings):
+    if settings:
+        print("Podgląd nie tworzy danych. Podczas wykonania sprawdzamy stanowiska, DKP, DKW, "
+              "OSW_1 i dokumenty integracji zależnie od wybranych przypadków.")
     code = inspect.getsource(check_samples) + """
 import json, sys, sd_fixture as sd
 profile, modes = json.load(sys.stdin)
 if profile:
     sd.configure_runtime(profile, sd.DEFAULT_CONFIG)
-print(json.dumps(check_samples(set(modes))))
+print(json.dumps(check_samples(set(modes), dynamic=bool(profile))))
 """
     command = (f'cd "$HOME/postman/api-tests/current" && exec env SD_INSTANCE={INSTANCE} '
                'python3 -B -c ' + shlex.quote(code))
