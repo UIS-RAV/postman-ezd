@@ -13,6 +13,49 @@ const { getRegistrationData } = require(root + '/config/registration.ts');
 const { invoicePdf } = require(root + '/config/paperInvoice.ts');
 const runCommand = promisify(execFile);
 
+// The labels may be visible before the default template and the employee directory are ready.
+async function invoiceActors(page, actors, assigned) {
+  const control = page.locator('.ui-select-container[ng-model="$ctrl.constantData.obieg.input.nadzor.stanowisko"]');
+  return control.evaluate(async (el, { actors, assigned }) => {
+    const angular = window.angular;
+    const ctrl = angular.element(el).scope().$ctrl;
+    const flow = ctrl.constantData.obieg;
+    const injector = angular.element(document.body).injector();
+    const pending = injector.get('$http').pendingRequests.some(r =>
+      /faktury-szablony\/|get-required-form-faktura-obieg|get-stanowisko-info/.test(r.url));
+    if (!ctrl.initialized || pending || !Array.isArray(flow.szablonyObiegu)) return ['inicjalizacja obiegu'];
+    const missing = [];
+    for (const [stage, actor] of Object.entries(actors)) {
+      if (assigned) {
+        const input = flow.input[stage];
+        const users = flow.userLists[stage]?.filter(v => v.name === actor.name);
+        if (!input || input.userReset || String(input.stanowisko?.id) !== actor.stationId ||
+            users?.length !== 1 || !users[0].id || input.user?.id !== users[0].id ||
+            input.user.name !== actor.name) missing.push(stage);
+      } else {
+        const station = flow.stanowiska?.filter(v => String(v.id) === actor.stationId);
+        const info = await injector.get('CfgService').get('stanowiska/get-stanowisko-info', actor.stationId);
+        const users = info?.data?.users?.filter(v => v.stanowisko_podstawa !== 'zastepstwo' &&
+          (v.user_name + ' ' + v.user_surname).trim() === actor.name);
+        if (station?.length !== 1 || users?.length !== 1) missing.push(stage);
+      }
+    }
+    return missing;
+  }, { actors, assigned });
+}
+
+async function assignInvoice(page, form, actors) {
+  const deadline = Date.now() + 60000;
+  const remaining = () => Math.max(1, deadline - Date.now());
+  await expect.poll(() => invoiceActors(page, actors, false), {
+    timeout: remaining(), message: 'Faktura — etapy bez gotowego stanowiska i jednoznacznej osoby',
+  }).toEqual([]);
+  await form.assign(actors);
+  await expect.poll(() => invoiceActors(page, actors, true), {
+    timeout: remaining(), message: 'Faktura — etapy bez potwierdzonej pary stanowisko i osoba przed zapisem',
+  }).toEqual([]);
+}
+
 async function registerInvoice(page, info, actors, generated) {
   expect(generated.number).toMatch(/^FV\/\d{5}\/\d{2}\/\d{4}$/);
   expect(generated.title).toMatch(/^Faktura za [\p{L} ]+ – FV\/\d{5}\/\d{2}\/\d{4}$/u);
@@ -34,7 +77,7 @@ async function registerInvoice(page, info, actors, generated) {
     'Netto: 100.00 PLN', 'VAT: 23.00 PLN', 'Brutto: 123.00 PLN', 'Sposob platnosci: przelew',
   ]));
   await form.fill(data);
-  await form.assign(actors);
+  await assignInvoice(page, form, actors);
   await form.capture('Faktura przed rejestracją', { expected: data, actors });
   const cfg = getRegistrationData();
   const [number] = await Promise.all([
@@ -74,22 +117,42 @@ async function directory(page, role) {
 
 async function deliveredLetter(page) {
   const endpoint = '/api.php/dokument/get-all-dokumenty';
-  const response = page.waitForResponse(r => new URL(r.url()).pathname === endpoint &&
-    r.request().method() === 'POST' && r.ok(), { timeout: 15000 });
-  await page.goto('/dokumenty/dkw/wyslane/1');
-  const current = await response;
+  const deadline = Date.now() + 15000;
+  const response = page.waitForResponse(r => {
+    if (new URL(r.url()).pathname !== endpoint || r.request().method() !== 'POST') return false;
+    const args = r.request().postDataJSON();
+    return args?.stateName === 'kancelaria.dkw.sent' && args.rejestr === 'rej_wyslanych' &&
+      Number(args.offset) === 0;
+  }, { timeout: 15000 });
+  const [current] = await Promise.all([response, page.goto('/dokumenty/dkw/wyslane/1', {
+    waitUntil: 'domcontentloaded', timeout: 15000,
+  })]);
+  if (!current.ok()) throw Error('DKW HTTP ' + current.status());
   const args = current.request().postDataJSON();
-  const pick = data => data?.resData?.[0]?.[0]?.find(v =>
-    v.status_wyslania === 1 && v.zwrotka_typ == null && v.zwrotka_data > 0 &&
-    !v.zwrotki?.length && v.dokument_id > 0 && v.dokument_wyslany_id > 0 &&
-    /^Rkw\.\d+\.\d+$/i.test(v.numer_przesylki));
-  const entry = pick(await current.json()) || pick(await page.evaluate(async ({ endpoint, args }) => {
-    const http = window.angular.element(document.body).injector().get('$http');
-    return (await http.post(endpoint, { ...args, limit: 100 })).data;
-  }, { endpoint, args }));
-  if (!entry) return undefined;
-  return { document_id: entry.dokument_id, shipment_id: entry.dokument_wyslany_id,
-    rkw: entry.numer_przesylki, received: entry.zwrotka_data };
+  let data = await current.json();
+  let offset = 0;
+  // Continue from the actual first page, preserving station, filters and sort order.
+  for (;;) {
+    const rows = data?.resData?.[0]?.[0];
+    const count = Number(data?.resData?.all ?? data?.resData?.[0]?.[1]);
+    if (!Array.isArray(rows)) throw Error('Niepoprawna odpowiedź listy DKW');
+    const entry = rows.find(v =>
+      v.status_wyslania === 1 && v.zwrotka_typ == null && v.zwrotka_data > 0 &&
+      !v.zwrotki?.length && v.dokument_id > 0 && v.dokument_wyslany_id > 0 &&
+      /^Rkw\.\d+\.\d+$/i.test(v.numer_przesylki));
+    if (entry) return { document_id: entry.dokument_id, shipment_id: entry.dokument_wyslany_id,
+      rkw: entry.numer_przesylki, received: entry.zwrotka_data };
+    offset += rows.length;
+    if (!rows.length || !Number.isSafeInteger(count) || offset >= count) {
+      throw Error('Brak pasującej zwrotki, przejrzano ' + offset + ' wpisów DKW');
+    }
+    const timeout = deadline - Date.now();
+    if (timeout <= 0) throw Error('Limit odczytu DKW po ' + offset + ' wpisach');
+    data = await page.evaluate(async ({ endpoint, args, timeout }) => {
+      const http = window.angular.element(document.body).injector().get('$http');
+      return (await http.post(endpoint, args, { timeout })).data;
+    }, { endpoint, args: { ...args, offset, limit: 100 }, timeout });
+  }
 }
 
 async function ensurePreferred(page, own) {
@@ -257,7 +320,16 @@ async function liveSamples(browser, info) {
       await page.goto('/dokumenty/dkp/1');
     }
     if (cases.includes('4885')) {
-      samples.delivery = await deliveredLetter(page).catch(() => undefined);
+      // A late DKP response must never serve as the reference for TC-4885.
+      const tab = await page.context().newPage();
+      try {
+        samples.delivery = await deliveredLetter(tab);
+      } catch (error) {
+        samples.deliveryIssue = /^(DKW HTTP |Brak pasującej zwrotki|Limit odczytu DKW|Niepoprawna odpowiedź listy DKW)/.test(error.message)
+          ? error.message : 'Nie udało się odczytać listy wysłanych DKW';
+      } finally {
+        await tab.close();
+      }
       if (cases.length === 1) return;
       await page.goto('/dokumenty/dkp/1');
     }

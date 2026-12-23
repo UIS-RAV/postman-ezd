@@ -284,6 +284,9 @@ def live_samples(host, selected, settings, *, radix=None):
                             "--config", str(Path(__file__).with_name("finance-playwright.config.cjs"))],
                            env=env, capture_output=True, timeout=160, check=False)
             data = json.loads(result.read_text(encoding="utf-8"))
+            issue = data.pop("deliveryIssue", None)
+            if issue:
+                print("TC-4885:", issue, flush=True)
             print("Dane z eZD:", sorted(data))
             return data
         except (OSError, ValueError, subprocess.SubprocessError):
