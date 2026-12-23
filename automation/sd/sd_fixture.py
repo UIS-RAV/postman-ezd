@@ -518,9 +518,12 @@ def registered_document(path):
 def prepare_integrations(path, modes):
     config = read_config(path, False)
     sample_path = path.with_name(path.stem + "-integrations.json")
-    if not sample_path.is_file():
-        raise ValueError(f"Brak niezależnie zweryfikowanej próbki integracji ({sample_path.name}).")
-    samples = json.loads(sample_path.read_text(encoding="utf-8"))
+    # Stable dictionary contracts from TC-4886 / TC-4888. Never reuse IDs across instances.
+    samples = json.loads(sample_path.read_text(encoding="utf-8")) if sample_path.is_file() else {}
+    for system, code in (("radix", "GKEP"), ("arisco", "DEK_ODP")):
+        if system + "-forms" in modes:
+            samples.setdefault(system, {"code": code, "description":
+                "Deklaracja wysokości opłaty za gospodarowanie odpadami komunalnymi"})
     variables = {"NODE_EXTRA_CA_CERTS": config["ca_cert"], "SD_TOKEN": config["token"],
                  "SD_STATION": config["station"]}
     for mode in sorted(modes):

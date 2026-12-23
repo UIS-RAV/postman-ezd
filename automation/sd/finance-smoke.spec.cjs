@@ -103,9 +103,11 @@ async function liveSamples(browser, info) {
     const decree = getDecreeCopyData();
     if (cases.some(id => ['4865', '4890'].includes(id)) && source.name === decree.copy.option) {
       const data = getRegistrationData();
+      const address = ' przy ul. ' + ['Polnej', 'Leśnej', 'Słonecznej', 'Spacerowej'][Math.floor(Math.random() * 4)]
+        + ' ' + require('node:crypto').randomInt(1, 150) + ' lok. ' + require('node:crypto').randomInt(1, 60) + '.';
       const title = process.env.SD_JRWA === '3125'
-        ? 'Wniosek o wydanie zaświadczenia o niezaleganiu z podatkiem od nieruchomości'
-        : 'Wniosek o udostępnienie kopii akt sprawy';
+        ? 'Podatek od nieruchomości' + address
+        : 'Kopia akt nieruchomości' + address;
       await page.goto('/dokumenty/dkp/');
       const number = await registerDocumentWithDecree(page, { data, title, source: decree.source,
         recipients: [{ recipient: decree.copy, type: 'original' }], beforeSave: async () => {} });
