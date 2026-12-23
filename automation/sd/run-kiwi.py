@@ -53,13 +53,20 @@ CASES = {
 FINANCE_CASES = {4883, 4884}
 
 
-def execute_finance(host, selected):
+def execute_finance(host, selected, settings=None):
     root = Path(os.environ.get("EZD_PLAYWRIGHT_ROOT", "/opt/ezd-playwright-ts"))
     with TemporaryDirectory(prefix="sd-finance-") as directory:
         result = Path(directory) / "result.json"
         env = {**os.environ, "SD_FINANCE_WORKER_HOST": host, "SD_INSTANCE": INSTANCE, "BASE_URL": TARGET,
                "SD_FINANCE_MODES": ",".join(CASES[tc][0] for tc in selected),
                "SD_FINANCE_RESULT": str(result), "SD_FINANCE_ARTIFACTS": str(Path(directory) / "artifacts")}
+        if settings:
+            env["SD_ROLE"] = settings["SD_ROLE"]
+            # Private directory, removed after the isolated Playwright worker exits.
+            profile = Path(directory) / "profile.json"
+            with os.fdopen(os.open(profile, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as stream:
+                json.dump(settings, stream)
+            env["SD_PROFILE_PATH"] = str(profile)
         process = subprocess.run(
             ["node", str(root / "node_modules/@playwright/test/cli.js"), "test",
              "--config", str(Path(__file__).with_name("finance-playwright.config.cjs"))],
@@ -72,8 +79,10 @@ def execute_finance(host, selected):
         return json.loads(result.read_text(encoding="utf-8"))
 
 
-def execute_remote(host, selected, evidence=None):
+def execute_remote(host, selected, evidence=None, settings=None):
     command = f'exec env SD_INSTANCE={INSTANCE} python3 "$HOME/postman/api-tests/current/run-postman.py"'
+    if settings:
+        command += " --profile-stdin"
     remaining = [tc for tc in selected if tc not in FINANCE_CASES]
     finance = [tc for tc in selected if tc in FINANCE_CASES]
     command += " " + " ".join(CASES[tc][0] for tc in remaining)
@@ -81,9 +90,9 @@ def execute_remote(host, selected, evidence=None):
         records = {}
         if remaining:
             process = subprocess.run(
-                ["ssh", "-n", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+                ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
                  "-o", "ConnectTimeout=10", "--", host, command],
-                capture_output=True, text=True, timeout=600, check=False,
+                input=json.dumps(settings) if settings else "", capture_output=True, text=True, timeout=600, check=False,
             )
             if process.stderr.strip():
                 print(process.stderr.strip())
@@ -92,7 +101,7 @@ def execute_remote(host, selected, evidence=None):
             records = json.loads(process.stdout)
         if finance and isinstance(records, dict):
             try:
-                records.update(execute_finance(host, finance))
+                records.update(execute_finance(host, finance, settings))
             except (OSError, ValueError, subprocess.TimeoutExpired) as error:
                 print(f"Finanse: {error}. Zachowano wyniki pozostałych metod.")
                 records.update({str(tc): {"outcome": "BLOCKED"} for tc in finance})
@@ -164,7 +173,7 @@ def build_comment(run_id, tc, execution_id, case_id, outcome, http, passed, tota
     return "\n".join(lines)
 
 
-def run(rpc, run_id, publish, host, *, report=None, replay=False):
+def run(rpc, run_id, publish, host, *, report=None, replay=False, settings=None):
     if publish and replay:
         raise ValueError("Powtórzenie całego TR wymaga wyłączenia zapisu do Kiwi.")
     test_runs = rpc.TestRun.filter({"id": run_id})
@@ -185,11 +194,11 @@ def run(rpc, run_id, publish, host, *, report=None, replay=False):
         raise ValueError("Wybrany TR zawiera powtórzone wykonania tego samego przypadku API SD.")
 
     if report is None:
-        results = execute_remote(host, mapped)
+        results = execute_remote(host, mapped, settings=settings)
     else:
         evidence = {}
         try:
-            results = execute_remote(host, mapped, evidence)
+            results = execute_remote(host, mapped, evidence, settings)
         finally:
             report(selected, evidence)
     exit_code = 0 if mapped else 2

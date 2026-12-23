@@ -26,10 +26,18 @@ class ProfilesTest(unittest.TestCase):
         browser.assert_called_once_with("demo", "st_1", "pracownik", [], check_jrwa="0000")
         self.assertNotIn("TOKEN", row)
 
+    def test_auto_station_and_name(self):
+        with patch.object(profiles.seed_job, "postman", return_value=self.preview) as post, \
+                patch.object(profiles.seed_job, "browser", return_value="st_1") as browser:
+            row = profiles.validate(dict(self.raw, STATION="", PROFILE_NAME=""))
+        self.assertEqual(row["PROFILE_NAME"], "demo-pracownik")
+        self.assertEqual(post.call_args.args[0]["STATION"], "st_1")
+        browser.assert_called_once_with("demo", "", "pracownik", [], check_jrwa="0000")
+
     def test_invalid_inputs(self):
         for key, value in (("EZD_INSTANCE", "example.org"), ("PROFILE_NAME", "../outside"),
                            ("TOKEN_ID", "ezd-api-other-user"), ("TOKEN", ""),
-                           ("STANDARD_ROLE", "bad;role"), ("JRWA", "00,01"), ("STATION", "")):
+                           ("STANDARD_ROLE", "bad;role"), ("JRWA", "00,01"), ("STATION", "bad/id")):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 profiles.validate(dict(self.raw, **{key: value}))
 

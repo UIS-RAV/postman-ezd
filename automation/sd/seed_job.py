@@ -31,7 +31,9 @@ def browser(instance, station, role, cases, check_jrwa=None):
         raise SystemExit("Niepoprawna instancja lub profil Playwright.")
     with tempfile.TemporaryDirectory(prefix="seed-close-") as tmp:
         manifest = Path(tmp) / "manifest.json"
-        manifest.write_text(json.dumps(dict(station=station, role=role, cases=cases, check_jrwa=check_jrwa)))
+        result = Path(tmp) / "station.txt"
+        manifest.write_text(json.dumps(dict(station=station, role=role, cases=cases, check_jrwa=check_jrwa,
+                                            station_result=str(result) if check_jrwa and not station else None)))
         env = dict(os.environ, SD_INSTANCE=instance, BASE_URL=f"https://{instance}.dev.ezd",
                    SEED_MANIFEST=str(manifest), SEED_ARTIFACTS=tmp + "/output")
         proc = subprocess.run(["node", str(ROOT / "node_modules/@playwright/test/cli.js"), "test",
@@ -39,6 +41,9 @@ def browser(instance, station, role, cases, check_jrwa=None):
                               cwd=ROOT, env=env, stdout=sys.stderr)
         if proc.returncode:
             raise SystemExit("Sprawdź profil, stanowisko i komunikat Playwright. Nie ponawiaj zapisu w ciemno.")
+
+        if check_jrwa and not station:
+            return result.read_text(encoding="utf-8")
 
 
 def run(settings):

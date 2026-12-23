@@ -63,7 +63,7 @@ test('API SD: przygotowanie własnej faktury i weryfikacja finansowa', async ({ 
     const office = await login('kancelaria');
     const supervisor = await login('kierownik_jst');
     const nadzor = await sharingIdentity(supervisor);
-    const merytoryczny = await sharingIdentity(await login('merytoryczny'));
+    const merytoryczny = await sharingIdentity(await login(process.env.SD_ROLE || 'merytoryczny'));
     const skarbnik = await sharingIdentity(await login('skarbnik'));
     const worker = 'exec env SD_INSTANCE=' + instance + ' python3 "$HOME/postman/api-tests/current/run-postman.py" ';
     const ssh = ['-n', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10',
@@ -76,7 +76,13 @@ test('API SD: przygotowanie własnej faktury i weryfikacja finansowa', async ({ 
     console.log(`Własna faktura testowa: ${invoice.number}, ID ${invoice.id}`);
 
     const command = worker + modes.join(' ') + ` --finance-document-id ${invoice.id} --finance-document-title '${invoice.data.title}'`;
-    const { stdout, stderr } = await runCommand('ssh', [...ssh, command], { timeout: 120_000 });
+    const profile = process.env.SD_PROFILE_PATH;
+    const input = profile ? fs.readFileSync(profile) : null;
+    if (profile) fs.unlinkSync(profile);
+    const task = runCommand('ssh', input ? [...ssh.slice(1), command + ' --profile-stdin'] : [...ssh, command],
+      { timeout: 120_000 });
+    if (input) task.child.stdin.end(input);
+    const { stdout, stderr } = await task;
     if (stderr.trim()) console.log(stderr.trim());
     const results = JSON.parse(stdout);
     const description = results['4883'];

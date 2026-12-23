@@ -138,10 +138,22 @@ odczytowe.
 Koordynator czyta plan Kiwi 71 i uruchamia testy przez SSH na `postman-api`.
 
 - `RUN_ID` przyjmuje numer przebiegu. Do wykonania kwalifikują się zmapowane przypadki IDLE.
-- `EZD_INSTANCE` wybiera alias ze wspólnej listy. Przed wywołaniem Postmana job zamienia np. `olcom2-dev` na `olcom2`.
+- `PROFILE` wybiera gotowy profil z API-PROFILE. Lista ogranicza się do instancji we wspólnym katalogu. Zawiera alias, nazwę, host, stanowisko i JRWA.
 - `WRITE_KIWI` włącza zapis wyników i komentarzy. Domyślnie jest wyłączony. W obu trybach operacje POST zapisują dane w eZD.
 - `REPLAY_ALL` pozwala powtórzyć wszystkie przypadki z TR, również zakończone. Domyślnie wyłączony. Włączenie razem z `WRITE_KIWI` zatrzymuje zadanie przed wykonaniem.
 - `PUBLISH_HOSTY` publikuje raport w trybie manualnym przez skrypt Playwright. Domyślnie wyłączony. Nie zmienia Nightly ani latest.
+
+### Pierwsze uruchomienie dla nowej instancji
+
+1. W Jenkins Credentials dodaj raz **Secret text** z tokenem użytkownika SD. ID ma postać `ezd-api-<host bez .dev.ezd>-<login>`, np. `ezd-api-ezd-1-11-2-0-cmilosz`.
+2. W **API-PROFILE** wybierz **Zapisz**, instancję i poświadczenie z listy. Potwierdź rolę Playwright oraz klasę JRWA. Puste STATION pobiera aktywne stanowisko tej roli. Puste PROFILE_NAME nadaje nazwę host-rola. Zapis zawsze sprawdza dostęp przed dodaniem profilu. Przy zmianie wpisz dotychczasową nazwę i zaznacz REPLACE.
+3. W **API-SD-TR** wybierz PROFILE i RUN_ID. Dla próby wszystkich przypadków planu TP-71 w TR-53 wybierz 53, zaznacz REPLAY_ALL i pozostaw WRITE_KIWI wyłączone. Po zmianie profilu otwórz formularz ponownie.
+
+Token Jenkins jest przekazywany przez standardowe wejście SSH. Na czas obsługi finansów plik w prywatnym katalogu Playwright ma uprawnienia 0600 i jest usuwany po odczycie lub przy wyjściu z kontekstu. Puste TOKEN_ID zachowuje tryb lokalny dotychczasowego olcom2. Wybór poświadczenia Jenkins wyklucza zastąpienie go tokenem lokalnym.
+
+Nowa instancja z poświadczeniem Jenkins nie wymaga pliku tokenu ani osobnego JSON z połączeniem. Nadal obowiązują zaufane CA, PDF (domyślnie config/proba-sd.pdf), właściwe role oraz dane referencyjne na Postmanie. Brak plików `<host>-{statements,delivery,station-document,integrations,transfer}.json` blokuje przypisane przypadki i powoduje niepowodzenie przebiegu. Nie kopiuj wzorców z innej bazy.
+
+Kolejność wdrożenia po scaleniu — pakiet API na Postmanie, pliki koordynatora i obsługi profili na Playwright, definicje Jenkinsfile i Jenkinsfile.profile w Jenkinsie. Pierwsze odświeżenie API-SD-TR ze starego formularza obsługuje jeszcze EZD_INSTANCE = Odśwież listę. Następnie API-PROFILE → Podgląd, potem Odśwież listy.
 
 ### Allure
 
@@ -158,7 +170,7 @@ czas i status HTTP oraz dostępny kod biznesowy i liczbę elementów tablicy dat
 Nie zapisujemy wartości parametrów, nagłówków ani treści odpowiedzi.
 Konsola wypisuje `ALLURE_URL` i po publikacji `HOSTY_ALLURE_URL`.
 
-Próba pełna bez zmiany wyników Kiwi na olcom2 wymaga RUN_ID=53, EZD_INSTANCE=olcom2-dev,
+Próba pełna bez zmiany wyników Kiwi na olcom2 wymaga RUN_ID=53, PROFILE z aliasem olcom2-dev,
 REPLAY_ALL=true, WRITE_KIWI=false. Aby opublikować raport, ustaw PUBLISH_HOSTY=true.
 
 Na Postmanie przygotuj osobny `~/postman/api-tests/config/<instancja>.json`.
@@ -179,7 +191,7 @@ Wszystkie cztery joby API czytają na węźle Jenkinsa `/opt/jenkins-test-automa
 - **API-PROFILE → Podgląd → Console Output** pokazuje wszystkie aliasy i adresy, zapisane ustawienia zasilania oraz źródło tokenu. Nie pobiera wartości tokenów, nie sprawdza ich ważności i nie zapisuje profili.
 - Alias wskazuje adres. Na przykład `rc-reo` oznacza `https://reorganizacja.dev.ezd`. Do nazw plików Postmana i ID poświadczeń używaj nazwy hosta bez domeny (tutaj `reorganizacja`).
 - Profil zasilania zapamiętuje stanowisko, JRWA, rolę i sposób dostępu dla danego hosta. STANDARD pokazuje też instancje bez tych ustawień. Ich wybór zatrzyma job przed zapisem. W API-ZASILANIE możesz podać ustawienia ręcznie.
-- API-SD-TR używa konfiguracji testów SD na Postmanie. Sam wpis w katalogu nie zapewnia dostępu API ani danych do testów.
+- API-SD-TR pobiera stanowisko, JRWA, rolę i ID poświadczenia z tego samego profilu co oba joby zasilające. Osobne próbki testowe muszą odpowiadać danej bazie.
 
 ### Profil w Jenkinsie
 
@@ -197,7 +209,7 @@ Wszystkie cztery joby API czytają na węźle Jenkinsa `/opt/jenkins-test-automa
 
 3. Ustaw ACTION na **Sprawdź**. Job sprawdzi odczyt API, logowanie istniejącym profilem Playwright, stanowisko oraz dostępność klasy końcowej. Nie utworzy spraw. Podgląd nie potwierdza praw zapisu.
 4. **Zapisz** powtarza kontrolę i po sukcesie zapisuje profil. REPLACE zezwala na zastąpienie istniejącego wpisu. Playwright przechowuje ustawienia i ID poświadczenia w `~/.config/rav-playwright/seed-profiles/` bez wartości tokenu.
-5. Job automatycznie odświeża obie listy bez zasilania. Przeładuj formularz i wybierz PROFILE. Jeśli odświeżanie nie zakończyło się pomyślnie, użyj **Odśwież listy** w API-PROFILE. Profil określa instancję, stanowisko, domyślną JRWA i STANDARD_ROLE. Pola tokenu w jobie zasilającym pozostaw puste. Konfiguracja **Ręcznie** jest dostępna tylko w API-ZASILANIE.
+5. Job automatycznie odświeża trzy listy bez zasilania. Przeładuj formularz i wybierz PROFILE. Jeśli odświeżanie nie zakończyło się pomyślnie, użyj **Odśwież listy** w API-PROFILE. Profil określa instancję, stanowisko, domyślną JRWA i STANDARD_ROLE. Pola tokenu w jobie zasilającym pozostaw puste. Konfiguracja **Ręcznie** jest dostępna tylko w API-ZASILANIE.
 
 Przy instalacji umieść seed_profiles.py obok seed_job.py na Playwright i zaktualizuj seed-close.spec.cjs. W tym samym folderze Jenkins skonfiguruj trzy joby z Jenkinsfile.profile, Jenkinsfile.seed i Jenkinsfile.standard.
 

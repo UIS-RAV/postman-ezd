@@ -37,7 +37,49 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+# One profile per worker process. Keep fixture paths bound to the selected host.
+_runtime = None
+
+
+def configure_runtime(raw, path):
+    from seed_data import configuration
+    global _runtime
+    if path != DEFAULT_CONFIG or raw["EZD_INSTANCE"] != INSTANCE:
+        raise ValueError("Profil nie odpowiada docelowej instancji SD.")
+    key, token = raw["SD_TOKEN_ID"], raw["PROFILE_SECRET"]
+    if key == "-":
+        if token:
+            raise ValueError("Nieoczekiwany token dla profilu lokalnego.")
+    elif not re.fullmatch(f"ezd-api-{INSTANCE}-[A-Za-z0-9_-]+", key) or not token:
+        raise ValueError("Brak właściwego poświadczenia Jenkins dla profilu SD.")
+    if not re.fullmatch(r"[\w.-]{1,128}", raw["SD_STATION"]) or not re.fullmatch(
+            r"[A-Za-z0-9_-]{1,32}", raw["SD_JRWA"]):
+        raise ValueError("Niepoprawne stanowisko lub JRWA.")
+    settings = dict(TOKEN=token, STATION=raw["SD_STATION"], JRWA=raw["SD_JRWA"])
+    local = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    if local and local.get("base_url", "https://olcom2.dev.ezd") != ORIGIN:
+        raise ValueError("Inna instancja w konfiguracji próbek.")
+    cfg = configuration(settings, path, read_config)
+    cfg.update(case_title_prefix=local.get("case_title_prefix", "AUTO SD"),
+               attachment_name=local.get("attachment_name", "proba-sd.pdf"),
+               attachment_fixture=local.get("attachment_fixture", "proba-sd.pdf"),
+               attachment_mime=local.get("attachment_mime", "application/pdf"))
+    cfg["ca_cert"] = cfg["ca_cert"] or ssl.get_default_verify_paths().cafile
+    if not cfg["ca_cert"]:
+        raise ValueError("Brak certyfikatu CA dla SD.")
+    _runtime = cfg
+
+
 def read_config(path, needs_attachment):
+    if _runtime is not None and path == DEFAULT_CONFIG:
+        config = _runtime.copy()
+        if needs_attachment:
+            fixture = Path(config["attachment_fixture"]).expanduser()
+            pdf = (path.parent / fixture).read_bytes()
+            if not pdf.startswith(b"%PDF-"):
+                raise ValueError("Niepoprawny testowy PDF.")
+            config["attachment_sha256"] = hashlib.sha256(pdf).hexdigest()
+        return config
     with path.open(encoding="utf-8") as file:
         config = json.load(file)
     required = ["station", "jrwa", "case_title_prefix", "ca_cert", "token_file"]

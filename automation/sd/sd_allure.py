@@ -7,6 +7,7 @@ import runpy
 import shutil
 import subprocess
 import time
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -120,7 +121,15 @@ def main():
     parser.add_argument("batch")
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--replay", action="store_true")
+    parser.add_argument("--profile-stdin", action="store_true")
     args = parser.parse_args()
+    settings = None
+    if args.profile_stdin:
+        settings = json.load(sys.stdin)
+        if settings["EZD_INSTANCE"] != INSTANCE or not re.fullmatch("[a-z0-9_]+", settings["SD_ROLE"]):
+            raise SystemExit("Niezgodny profil API SD.")
+        if args.action in ("check", "run") and (settings["SD_TOKEN_ID"] == "-") == bool(settings["PROFILE_SECRET"]):
+            raise SystemExit("Brak zgodnego poświadczenia Jenkins.")
     if args.run_id <= 0 or not re.fullmatch(BATCH, args.batch) or (args.write and args.replay):
         parser.error("Sprawdź numer TR, identyfikator partii i tryb zapisu.")
     directory = HOME / "results" / args.batch
@@ -128,15 +137,16 @@ def main():
         if not shutil.which("allure") or not os.access(ROOT, os.W_OK):
             raise SystemExit("Sprawdź Allure i katalog raportów na Playwright.")
         profile = subprocess.run(
-            ["ssh", "-n", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "postman-api",
-             f'exec env SD_INSTANCE={INSTANCE} python3 "$HOME/postman/api-tests/current/run-postman.py" --check-config'],
-            capture_output=True, text=True, timeout=20)
+            ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "postman-api",
+             f'exec env SD_INSTANCE={INSTANCE} python3 "$HOME/postman/api-tests/current/run-postman.py" --check-config'
+             + (" --profile-stdin" if settings else "")],
+            input=json.dumps(settings) if settings else "", capture_output=True, text=True, timeout=20)
         if profile.returncode or profile.stdout.strip() != TARGET:
             raise SystemExit(f"Postman nie potwierdził profilu {INSTANCE}. Sprawdź konfigurację i token.")
         print(f"TR-{args.run_id}, {TARGET}, zapis do Kiwi: {args.write}, cały TR: {args.replay}")
     elif args.action == "run":
         from tcms_api import TCMS
-        return RUNNER["run"](TCMS().exec, args.run_id, args.write, "postman-api", replay=args.replay,
+        return RUNNER["run"](TCMS().exec, args.run_id, args.write, "postman-api", replay=args.replay, settings=settings,
                              report=lambda rows, records: write_results(directory, args.run_id, rows, records))
     elif args.action == "generate":
         if not directory.is_dir():

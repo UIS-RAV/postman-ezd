@@ -28,17 +28,48 @@ PY
 }
 def aliases = instances.keySet().toList()
 
+def profiles = [:]
+node {
+  def lines = sh(returnStdout: true, script: '''ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 'python3 -B -u ~/ezd-work/api-sd-jenkins/seed_profiles.py list'
+''').trim()
+  for (String line : lines.readLines()) {
+    def fields = line.split(';', -1)
+    if (fields.size() != 6) { error('Niepoprawna lista profili.') }
+    for (String alias : aliases) {
+      if (instances[alias] == fields[1]) {
+        profiles[alias + ' | ' + fields[0]] = fields
+      }
+    }
+  }
+}
+def choicesList = profiles.keySet().toList()
+choicesList.add('Odśwież listę')
+
 def onPlaywright(String action) {
+  if (action in ['check', 'run'] && env.SD_TOKEN_ID != '-') {
+    withCredentials([string(credentialsId: env.SD_TOKEN_ID, variable: 'PROFILE_SECRET')]) {
+      invokeSD(action)
+    }
+  } else {
+    withEnv(['PROFILE_SECRET=']) { invokeSD(action) }
+  }
+}
+
+def invokeSD(String action) {
   withEnv(["SD_ACTION=${action}"]) {
-    sh '''
-set -eu
+    sh '''#!/bin/bash
+set -euo pipefail
 case "$RUN_ID" in ''|0|*[!0-9]*) echo "Podaj dodatni numer TR."; exit 2 ;; esac
 case "$EZD_INSTANCE" in ''|*[!a-z0-9-]*) echo "Niepoprawna nazwa instancji."; exit 2 ;; esac
 case "$SD_BATCH" in ''|*[!0-9BATCH-]*) exit 2 ;; esac
 flags=""
 if [ "$WRITE_KIWI" = true ]; then flags="--write"; fi
 if [ "$REPLAY_ALL" = true ]; then flags="$flags --replay"; fi
-ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 "env SD_INSTANCE='$EZD_INSTANCE' /opt/ezd-playwright-ts/.venv-kiwi/bin/python ~/ezd-work/api-sd-jenkins/sd_allure.py '$SD_ACTION' '$RUN_ID' '$SD_BATCH' $flags"
+python3 - <<'PY' | ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 "env SD_INSTANCE='$EZD_INSTANCE' /opt/ezd-playwright-ts/.venv-kiwi/bin/python ~/ezd-work/api-sd-jenkins/sd_allure.py '$SD_ACTION' '$RUN_ID' '$SD_BATCH' $flags --profile-stdin"
+import json, os
+print(json.dumps({key: os.environ[key] for key in
+    ('EZD_INSTANCE', 'SD_STATION', 'SD_JRWA', 'SD_ROLE', 'SD_TOKEN_ID', 'PROFILE_SECRET')}))
+PY
 '''
   }
 }
@@ -48,7 +79,7 @@ pipeline {
   options { disableConcurrentBuilds(); skipDefaultCheckout() }
   parameters {
     string(name: 'RUN_ID', defaultValue: '', trim: true, description: 'Numer Test Run z planu API-EZD. Domyślnie wykonuje przypadki IDLE.')
-    choice(name: 'EZD_INSTANCE', choices: aliases + ['Odśwież listę'], description: 'Wybierz alias z ezd-instances.json.')
+    choice(name: 'PROFILE', choices: choicesList, description: 'Alias | profil | instancja | stanowisko | JRWA. Brak profilu? Wybierz Zapisz w API-PROFILE.')
     booleanParam(name: 'WRITE_KIWI', defaultValue: false, description: 'Zapisz wyniki i komentarze w Kiwi. Testy tworzą dane w eZD również przy wyłączonym zapisie wyników.')
     booleanParam(name: 'REPLAY_ALL', defaultValue: false, description: 'Powtórz cały TR niezależnie od statusów. Tylko bez zapisu do Kiwi.')
     booleanParam(name: 'PUBLISH_HOSTY', defaultValue: false, description: 'Opublikuj raport Allure na HOSTY w katalogu manual.')
@@ -57,13 +88,21 @@ pipeline {
     stage('Kontrola konfiguracji') {
       steps {
         script {
-          if (params.EZD_INSTANCE == 'Odśwież listę') {
-            currentBuild.description = 'Odświeżono listę instancji'
+          if (params.PROFILE == 'Odśwież listę' || params.EZD_INSTANCE == 'Odśwież listę') {
+            currentBuild.description = 'Odświeżono listę profili'
             return
           }
-          def host = instances[params.EZD_INSTANCE]
-          if (!host) { error('Nieaktualny alias instancji eZD.') }
-          env.EZD_INSTANCE = host
+          if (params.EZD_INSTANCE) { error('Otwórz ponownie formularz i wybierz profil zamiast samej instancji.') }
+          def row = profiles[params.PROFILE]
+          if (!row) { error('Nieaktualny profil. Sprawdź API-PROFILE i otwórz formularz ponownie.') }
+          if (row[5] != '-' && (!(row[5] ==~ /[A-Za-z0-9_-]+/) || !row[5].startsWith("ezd-api-${row[1]}-"))) {
+            error('Poświadczenie nie pasuje do instancji profilu.')
+          }
+          env.EZD_INSTANCE = row[1]
+          env.SD_STATION = row[2]
+          env.SD_JRWA = row[3]
+          env.SD_ROLE = row[4]
+          env.SD_TOKEN_ID = row[5]
           if (params.WRITE_KIWI && params.REPLAY_ALL) { error('Powtórzenie całego TR wymaga wyłączenia zapisu do Kiwi.') }
           env.SD_BATCH = sh(returnStdout: true, script: 'date +BATCH-%Y%m%d-%H%M%S-%s%N').trim()
           onPlaywright('check')
@@ -71,7 +110,7 @@ pipeline {
       }
     }
     stage('Testy API SD') {
-      when { expression { params.EZD_INSTANCE != 'Odśwież listę' } }
+      when { expression { env.SD_BATCH != null } }
       steps {
         catchError(buildResult: 'FAILURE', stageResult: 'FAILURE', catchInterruptions: false) {
           script { onPlaywright('run') }
@@ -79,22 +118,22 @@ pipeline {
       }
     }
     stage('Raport Allure') {
-      when { expression { params.EZD_INSTANCE != 'Odśwież listę' } }
+      when { expression { env.SD_BATCH != null } }
       steps {
         script {
           onPlaywright('generate')
-          currentBuild.description = "TR-${params.RUN_ID} | ${params.EZD_INSTANCE} | ${env.SD_BATCH}"
+          currentBuild.description = "TR-${params.RUN_ID} | ${params.PROFILE} | ${env.SD_BATCH}"
         }
       }
     }
     stage('Publikacja Allure na HOSTY') {
-      when { expression { params.EZD_INSTANCE != 'Odśwież listę' && params.PUBLISH_HOSTY } }
+      when { expression { env.SD_BATCH != null && params.PUBLISH_HOSTY } }
       steps { script { onPlaywright('publish') } }
     }
   }
   post {
     always {
-      echo "TR-${params.RUN_ID} | ${params.EZD_INSTANCE} | Kiwi: ${params.WRITE_KIWI} | HOSTY: ${params.PUBLISH_HOSTY} | ${currentBuild.currentResult}"
+      echo "TR-${params.RUN_ID} | ${params.PROFILE} | Kiwi: ${params.WRITE_KIWI} | HOSTY: ${params.PUBLISH_HOSTY} | ${currentBuild.currentResult}"
     }
   }
 }
