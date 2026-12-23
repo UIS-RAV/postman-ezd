@@ -16,7 +16,7 @@ from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_ope
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from seed_data import INVOICE_SERVICES, add_person, case_titles, check_person, person_data, person_form
+from seed_data import make_pdf, INVOICE_SERVICES, add_person, case_titles, check_person, person_data, person_form
 
 # One run-postman process handles one run. Never rely on a unique title.
 _used_titles = set()
@@ -75,7 +75,9 @@ def read_config(path, needs_attachment):
         config = _runtime.copy()
         if needs_attachment:
             fixture = Path(config["attachment_fixture"]).expanduser()
-            pdf = (path.parent / fixture).read_bytes()
+            if not (path.parent / fixture).exists() and fixture == Path("proba-sd.pdf"):
+                config["generated_pdf"] = make_pdf("Pismo testowe")
+            pdf = config.get("generated_pdf") or (path.parent / fixture).read_bytes()
             if not pdf.startswith(b"%PDF-"):
                 raise ValueError("Niepoprawny testowy PDF.")
             config["attachment_sha256"] = hashlib.sha256(pdf).hexdigest()
@@ -289,7 +291,7 @@ def prepare_folders(path, modes):
 
 def read_pdf(path, config):
     fixture = Path(config["attachment_fixture"]).expanduser()
-    pdf = (fixture if fixture.is_absolute() else path.parent / fixture).read_bytes()
+    pdf = config.get("generated_pdf") or (fixture if fixture.is_absolute() else path.parent / fixture).read_bytes()
     if not pdf.startswith(b"%PDF-") or hashlib.sha256(pdf).hexdigest() != config["attachment_sha256"]:
         raise ValueError("Przygotowanie danych: nieprawidłowy lub zmieniony PDF.")
     return pdf
@@ -325,58 +327,65 @@ def writer(config):
     return post
 
 
-def seed(path, *, include_person=False, person_pesel=None):
-    config = read_config(path, True)
-    pdf = read_pdf(path, config)
+def seed(path, *, include_person=False, person_pesel=None, required=None, failed=None):
+    config = read_config(path, False)
+    need_pdf = required is None or bool(required & {"attachments", "attachment"})
     post = writer(config)
     now = datetime.now(ZoneInfo("Europe/Warsaw"))
-    title, (document_title,) = case_titles(config["jrwa"], [("DKP", "pismo")], _used_titles)
+    title, (document_title,) = case_titles(config["jrwa"], [("OUT", "pismo")], _used_titles)
     case = post("sd", "nowa-sprawa", tytul_sprawy=title, symbol_jrwa=config["jrwa"],
                 termin_sprawy=(now + timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S"))
     if not nonempty_fields(case, "id", "symbol"):
         raise ValueError("nowa-sprawa: brak ID lub znaku utworzonej sprawy.")
     case_id = str(case["id"])
     _reference_cases.add((config["station"], case_id, str(case["symbol"])))
-    document = post("geoinfo", "dodaj-dokument-przychodzacy", dokument_tytul=document_title,
-                    typ_dokumentu="pismo", data_wplywu=now.date().isoformat(),
-                    data_widniejaca_na_pismie=now.date().isoformat())
-    if not nonempty_fields(document, "dokument_id", "symbol"):
-        raise ValueError(f"Sprawa {case_id}: rejestracja pisma nie zwróciła ID lub znaku.")
-    document_id = str(document["dokument_id"])
-    post("geoinfo", "dodaj-zarejestrowany-dokument-w-sprawie", returns_data=False,
-         sprawa_id=case_id, dokument_id=document_id)
-    attachment = post("sd", "dodaj-zalacznik-do-dokumentu", dokument_id=document_id,
-                      file_name=config["attachment_name"], file_mime=config["attachment_mime"],
-                      file_content=base64.b64encode(pdf).decode("ascii"))
-    if not nonempty_fields(attachment, "file_id", "dokument_id") or str(attachment["dokument_id"]) != document_id:
-        raise ValueError(f"Dokument {document_id}: brak potwierdzenia ID i przypisania PDF.")
-    person = {}
+    print(f"Sprawa SD: {case['symbol']} (ID {case_id})", file=sys.stderr)
+    values = dict(NODE_EXTRA_CA_CERTS=config["ca_cert"], SD_TOKEN=config["token"],
+                  SD_STATION=config["station"], SD_JRWA=config["jrwa"], SD_CASE_ID=case_id,
+                  SD_CASE_SYMBOL=str(case["symbol"]), SD_CASE_TITLE=title)
+    if required is not None and required <= {"list", "details"}:
+        return values
+    try:
+        document = post("sd", "nowy-dokument-w-sprawie", sprawa_id=case_id,
+                        dokument_tytul=document_title, typ_dokumentu="pismo")
+        if (not nonempty_fields(document, "dokument_id", "symbol_dokumentu")
+                or str(document.get("sprawa_id")) != case_id
+                or not str(document["dokument_id"]).isdecimal() or int(document["dokument_id"]) <= 0):
+            raise ValueError(f"Sprawa {case_id}: brak potwierdzonego powiązania dokumentu SD.")
+        document_id = str(document["dokument_id"])
+    except (OSError, ValueError) as error:
+        if failed is None:
+            raise
+        failed(required - {"list", "details"}, str(error))
+        return values
+    values.update(SD_DOCUMENT_ID=document_id, SD_DOCUMENT_SYMBOL=str(document["symbol_dokumentu"]),
+                  SD_DOCUMENT_TITLE=document_title)
+    if need_pdf:
+        try:
+            config = read_config(path, True)
+            pdf = read_pdf(path, config)
+            attachment = post("sd", "dodaj-zalacznik-do-dokumentu", dokument_id=document_id,
+                              file_name=config["attachment_name"], file_mime=config["attachment_mime"],
+                              file_content=base64.b64encode(pdf).decode("ascii"))
+            if not nonempty_fields(attachment, "file_id", "dokument_id") or str(attachment["dokument_id"]) != document_id:
+                raise ValueError(f"Dokument {document_id}: brak potwierdzenia ID i przypisania PDF.")
+            values.update(SD_ATTACHMENT_ID=str(attachment["file_id"]), SD_ATTACHMENT_NAME=config["attachment_name"],
+                          SD_ATTACHMENT_MIME=config["attachment_mime"], SD_ATTACHMENT_SHA256=config["attachment_sha256"])
+        except (OSError, ValueError) as error:
+            if failed is None:
+                raise
+            failed({"attachments", "attachment"}, str(error))
     if include_person:
-        fields = person_data(person_pesel)
-        person_id = add_person(post, client(config), document_id, fields)
-        person = {
-            "SD_PERSON_ID": person_id,
-            "SD_PERSON_FIRST_NAME": fields["imie"],
-            "SD_PERSON_LAST_NAME": fields["nazwisko"],
-            "SD_PERSON_NAME": fields["nazwa"],
-        }
-    return {
-        "NODE_EXTRA_CA_CERTS": config["ca_cert"],
-        "SD_TOKEN": config["token"],
-        "SD_STATION": config["station"],
-        "SD_JRWA": config["jrwa"],
-        "SD_CASE_ID": case_id,
-        "SD_CASE_SYMBOL": str(case["symbol"]),
-        "SD_CASE_TITLE": title,
-        "SD_DOCUMENT_ID": document_id,
-        "SD_DOCUMENT_SYMBOL": str(document["symbol"]),
-        "SD_DOCUMENT_TITLE": document_title,
-        "SD_ATTACHMENT_ID": str(attachment["file_id"]),
-        "SD_ATTACHMENT_NAME": config["attachment_name"],
-        "SD_ATTACHMENT_MIME": config["attachment_mime"],
-        "SD_ATTACHMENT_SHA256": config["attachment_sha256"],
-        **person,
-    }
+        try:
+            fields = person_data(person_pesel)
+            person_id = add_person(post, client(config), document_id, fields)
+            values.update(SD_PERSON_ID=person_id, SD_PERSON_FIRST_NAME=fields["imie"],
+                          SD_PERSON_LAST_NAME=fields["nazwisko"], SD_PERSON_NAME=fields["nazwa"])
+        except (OSError, ValueError) as error:
+            if failed is None:
+                raise
+            failed({"people", "person"}, str(error))
+    return values
 
 
 def prepare_person_cases(path, modes):
@@ -404,7 +413,7 @@ def prepare_person_cases(path, modes):
     if modes & {"person-cases", "person-cases-separated"}:
         for label in ("A", "B") if "person-cases-separated" in modes else ("A",):
             pesel = unused_pesel()
-            sample = seed(path, include_person=True, person_pesel=pesel)
+            sample = seed(path, include_person=True, person_pesel=pesel, required={"person"})
             variables.update({
                 f"SD_PERSON_CASE_{label}_PESEL": pesel,
                 f"SD_PERSON_CASE_{label}_ID": sample["SD_CASE_ID"],
@@ -416,6 +425,12 @@ def prepare_person_cases(path, modes):
 def prepare_statements(path, modes):
     config = read_config(path, False)
     sample_path = path.with_name(path.stem + "-statements.json")
+    if modes == {"statement-empty"} and not sample_path.is_file():
+        now = datetime.now(ZoneInfo("Europe/Warsaw"))
+        blank = prepare_person_cases(path, {"person-cases-empty"})
+        return {**blank, "SD_STATEMENT_ABSENT_PESEL": blank["SD_PERSON_CASE_EMPTY_PESEL"],
+                "SD_STATEMENT_FROM": now.date().isoformat(),
+                "SD_STATEMENT_TO": now.strftime("%Y-%m-%d 23:59:59")}
     if not sample_path.is_file():
         raise ValueError(f"Brak zweryfikowanej próbki oświadczeń ({sample_path.name}).")
     sample = json.loads(sample_path.read_text(encoding="utf-8"))
@@ -729,21 +744,11 @@ def verify_case_import(path, repeat):
     get = client(config)
     jrwa = config["jrwa"]
     now = datetime.now(ZoneInfo("Europe/Warsaw"))
-    # Borrow a real unit prefix and a historical JRWA year from reference data.
-    # This keeps the import outside the current numbering sequence.
-    folders = get("lista-podteczek", jrwa=jrwa)
-    if not isinstance(folders, list):
-        raise ValueError("Nie można odczytać podteczek z klasą JRWA do próby importu.")
-    reference = []
-    for row in folders:
-        parts = str(row.get("symbol", "")).split(".")
-        if len(parts) >= 4 and parts[1] == jrwa and parts[-1].isdigit() and len(parts[-1]) == 4:
-            year = int(parts[-1])
-            if year < now.year:
-                reference.append((year, parts[0]))
-    if not reference:
-        raise ValueError(f"Brak podteczki z historycznym rokiem i klasą JRWA {jrwa} do próby importu.")
-    year = max(year for year, _ in reference)
+    # Stay out of current numbering. Never infer ownership from another user's title.
+    year = now.year - 1
+    if not any(station == config["station"] and f".{jrwa}." in symbol
+               for station, _, symbol in _reference_cases):
+        seed(path, required={"list"})
     own_cases = get("lista-spraw", jrwa=jrwa)
     if not isinstance(own_cases, list):
         raise ValueError("Nie można odczytać znaku referencyjnej sprawy testowej.")
@@ -751,7 +756,7 @@ def verify_case_import(path, repeat):
     for row in own_cases:
         parts = str(row.get("symbol", "")).split(".")
         reference_key = (config["station"], str(row.get("sprawa_id")), str(row.get("symbol")))
-        if ((reference_key in _reference_cases or str(row.get("sprawa_tytul", "")).startswith(config["case_title_prefix"]))
+        if (reference_key in _reference_cases
                 and len(parts) in (4, 5) and parts[1] == jrwa and parts[3] == str(now.year)):
             patterns.add((parts[0], tuple(parts[4:])))
     if len(patterns) != 1:

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Execute local SD API cases without connecting to Kiwi."""
 import argparse
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import json
 import os
 from pathlib import Path
@@ -65,7 +67,7 @@ FINANCE_MODES = {"finance-description", "finance-paid"}
 INTEGRATION_MODES = {"radix-forms", "radix-documents", "arisco-forms", "arisco-documents"}
 
 
-from sd_fixture import REQUESTS
+from sd_fixture import REQUESTS, client
 
 
 def execute(mode, case_id, fixture=None):
@@ -96,6 +98,48 @@ def execute(mode, case_id, fixture=None):
         return None
     REQUESTS.extend(result.get("requests", []))
     return status, http, passed, total, result.get("checks", [])
+
+
+def probe(path, mode, document, cache):
+    """Probe only the wire contract. Never turn this into a reference-case PASS."""
+    if mode not in INTEGRATION_MODES | {"folders-all", "folders-filter", "station-documents", "delivery-confirmation"}:
+        return "missing"
+    if mode == "delivery-confirmation" and not document:
+        return "no-document"
+    config = read_config(path, False)
+    get = client(config)
+    today = datetime.now(ZoneInfo("Europe/Warsaw")).date().isoformat()
+    if mode in INTEGRATION_MODES:
+        system, kind = mode.split("-")
+        if system not in cache:
+            rows = get(system + "-lista-formularzy")
+            if not isinstance(rows, list) or not all(isinstance(r, dict) and all(
+                    isinstance(r.get(k), str) and r[k].strip() for k in ("code", "desc")) for r in rows):
+                return "invalid"
+            cache[system] = rows
+        rows = cache[system]
+        if kind == "documents":
+            if not rows:
+                return "no-form"
+            code = rows[0]["code"]
+            rows = get(system + "-lista-dokumentow", kod_formularza=code,
+                       data_rejestracji_od=today, data_rejestracji_do=today)
+            if not isinstance(rows, list) or not all(isinstance(r, dict) and r.get("kod_formularza") == code
+                    and str(r.get("dokument_data_rejestracji", ""))[:10] == today for r in rows):
+                return "invalid"
+    elif mode == "station-documents":
+        rows = get("lista-dokumentow-przekazanych-na-stanowisko",
+                   data_utworzenia_od=today, data_utworzenia_do=today)
+    elif mode == "delivery-confirmation" and document:
+        rows = get("potwierdzenia-dostarczenia", **{"dokumenty[0]": document, "shipments": 1})
+    elif mode in {"folders-all", "folders-filter"}:
+        params = {"jrwa": config["jrwa"], "rok": today[:4]} if mode == "folders-filter" else {}
+        rows = get("lista-podteczek" if params else "lista-wszystkich-podteczek", **params)
+    else:
+        return "missing"
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        return "invalid"
+    return "rows" if rows else "empty"
 
 
 def main():
@@ -131,65 +175,64 @@ def main():
     if len(args.modes) != len(modes):
         parser.error("Każdy tryb można wykonać tylko raz.")
     results = {}
-    for group, suffix in [(STATEMENT_MODES, "statements"), (TRANSFER_MODES, "transfer"),
-                          (INTEGRATION_MODES, "integrations"), ({"station-documents"}, "station-document"),
-                          ({"delivery-confirmation"}, "delivery")]:
-        sample = args.config.with_name(args.config.stem + "-" + suffix + ".json")
-        if modes & group and not sample.is_file():
-            for tc, (mode, _) in CASES.items():
-                if mode in modes & group:
-                    print(f"TC-{tc}: brak próbki {sample.name}.", file=sys.stderr)
-                    results[str(tc)] = {"outcome": "BLOCKED"}
-            modes -= group
-    folder_modes = modes & FOLDER_MODES
-    person_case_modes = modes & PERSON_CASE_MODES
-    statement_modes = modes & STATEMENT_MODES
-    finance_modes = modes & FINANCE_MODES
-    if finance_modes and (not args.finance_document_id or args.finance_document_id < 1
-                          or not args.finance_document_title):
+    if modes & FINANCE_MODES and (not args.finance_document_id or args.finance_document_id < 1
+                                  or not args.finance_document_title):
         parser.error("Próba finansowa wymaga ID i tytułu faktury utworzonej w bieżącym przebiegu.")
-    delivery_modes = modes & {"delivery-confirmation"}
-    integration_modes = modes & INTEGRATION_MODES
-    station_modes = modes & {"station-documents"}
-    document_modes = (modes - FOLDER_MODES - PERSON_CASE_MODES - STATEMENT_MODES - IMPORT_MODES
-                      - TRANSFER_MODES - FINANCE_MODES - delivery_modes - integration_modes - station_modes
-                      - CREATE_MODES)
-    include_person = bool(document_modes & PERSON_MODES)
-    seed_fixture = include_person or DOCUMENT_SUITE <= document_modes
-    try:
-        fixture = prepare_folders(args.config, folder_modes) if folder_modes else {}
-        if person_case_modes:
-            fixture.update(prepare_person_cases(args.config, person_case_modes))
-        if statement_modes:
-            fixture.update(prepare_statements(args.config, statement_modes))
-        if delivery_modes:
-            fixture.update(prepare_delivery(args.config))
-        if integration_modes:
-            fixture.update(prepare_integrations(args.config, integration_modes))
-        if station_modes:
-            fixture.update(prepare_station_document(args.config))
-        if document_modes:
-            fixture.update(seed(args.config, include_person=include_person) if seed_fixture
-                           else prepare(args.config, document_modes))
-    except (OSError, ValueError) as error:
-        print(f"Przygotowanie próbki SD: {error}", file=sys.stderr)
-        return 2
-    if seed_fixture:
-        print(f'Utworzona próbka SD: sprawa {fixture["SD_CASE_SYMBOL"]} (ID {fixture["SD_CASE_ID"]}), '
-              f'pismo {fixture["SD_DOCUMENT_SYMBOL"]} (ID {fixture["SD_DOCUMENT_ID"]}), '
-              f'PDF ID {fixture["SD_ATTACHMENT_ID"]}', file=sys.stderr)
-        if include_person:
-            print(f'Interesant testowy ID {fixture["SD_PERSON_ID"]}', file=sys.stderr)
-    elif document_modes:
-        print("Wylosowana sprawa kontrolna: " + fixture["SD_CASE_SYMBOL"], file=sys.stderr)
-    if "folders-filter" in folder_modes:
-        print(f'Podteczki kontrolne: JRWA {fixture["SD_JRWA"]}, rok {fixture["SD_FOLDER_YEAR"]}',
-              file=sys.stderr)
-    if "person-cases-separated" in person_case_modes:
-        print(f'Sprawy kontrolne interesantów: ID {fixture["SD_PERSON_CASE_A_ID"]} '
-              f'i {fixture["SD_PERSON_CASE_B_ID"]}', file=sys.stderr)
+    fixtures, blocked, cache = {}, {}, {}
+
+    def prepare_group(group, loader):
+        selected = modes & group
+        if not selected:
+            return
+        try:
+            values = loader(args.config, selected)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+            reason = str(error) if isinstance(error, ValueError) and not isinstance(error, json.JSONDecodeError) else type(error).__name__
+            print(f"Przygotowanie {sorted(selected)}: {reason}", file=sys.stderr)
+            for mode in selected:
+                blocked[mode] = reason
+        else:
+            for mode in selected:
+                fixtures[mode] = values
+
+    def partial_failure(affected, reason):
+        for mode in affected & modes:
+            blocked[mode] = reason
+        print(f"Przygotowanie {sorted(affected & modes)}: {reason}", file=sys.stderr)
+
+    prepare_group(DOCUMENT_SUITE | PERSON_MODES, lambda p, selected:
+                  seed(p, include_person=bool(selected & PERSON_MODES),
+                       required=selected | ({"document"} if "delivery-confirmation" in modes else set()),
+                       failed=partial_failure))
+    prepare_group({"person-cases", "person-cases-separated"}, prepare_person_cases)
+    prepare_group({"person-cases-empty"}, prepare_person_cases)
+    for mode in sorted(modes & FOLDER_MODES):
+        prepare_group({mode}, prepare_folders)
+    for mode in sorted(modes & STATEMENT_MODES):
+        prepare_group({mode}, prepare_statements)
+    for mode in sorted(modes & INTEGRATION_MODES):
+        prepare_group({mode}, prepare_integrations)
+    prepare_group({"delivery-confirmation"}, lambda p, _: prepare_delivery(p))
+    prepare_group({"station-documents"}, lambda p, _: prepare_station_document(p))
+    document = next((v["SD_DOCUMENT_ID"] for v in fixtures.values() if v.get("SD_DOCUMENT_ID")), None)
+    if ("delivery-confirmation" in blocked and not document and not (modes & (DOCUMENT_SUITE | PERSON_MODES))):
+        try:
+            from sd_fixture import create_control_document
+            document = create_control_document(read_config(args.config, False))
+        except (OSError, ValueError) as error:
+            print(f"Przygotowanie dokumentu do potwierdzeń: {error}", file=sys.stderr)
     for tc, (mode, case_id) in CASES.items():
         if mode not in modes:
+            continue
+        fixture = fixtures.get(mode)
+        if mode in blocked:
+            REQUESTS.clear()
+            try:
+                status = probe(args.config, mode, document, cache)
+            except (OSError, ValueError, TypeError, KeyError):
+                status = "invalid"
+            print(f"TC-{tc}: bez pełnej próbki, kontrola odpowiedzi: {status}", file=sys.stderr)
+            results[str(tc)] = {"outcome": "BLOCKED", "probe": status, "requests": list(REQUESTS)}
             continue
         REQUESTS.clear()
         start_ms = time.time_ns() // 1_000_000
@@ -210,7 +253,7 @@ def main():
                     result = verify_case_transfer(args.config, invalid=mode == "case-transfer-invalid")
                 else:
                     result = verify_finance(args.config, mode, args.finance_document_id, args.finance_document_title)
-            except (OSError, ValueError) as error:
+            except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
                 print(f"TC-{tc}: {error}", file=sys.stderr)
                 result = None
         else:
