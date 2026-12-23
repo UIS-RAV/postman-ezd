@@ -11,6 +11,44 @@ import sd_fixture as sd
 
 
 class SDProfileTests(unittest.TestCase):
+    def test_radix_creation_requires_three_empty_years_and_valid_dictionary(self):
+        runner = runpy.run_path(str(Path(__file__).with_name("run-kiwi.py")))
+        forms = [dict(code="GKEP", desc="Deklaracja wysokości opłaty za gospodarowanie odpadami komunalnymi")]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sd, "DEFAULT_CONFIG", Path(tmp) / "rc.json"), \
+                patch.object(sd, "read_config", return_value={"jrwa": "3125", "station": "unit"}), \
+                patch.object(sd, "client") as client, patch.object(sd, "post_new_case") as post:
+            get = client.return_value
+            for values in ([[]], [forms, None], [forms, [], [], [{"dokument_id": 1}]]):
+                get.side_effect = values
+                self.assertIsNone(runner["radix_case"]())
+            get.side_effect = OSError("offline")
+            with self.assertRaises(OSError):
+                runner["radix_case"]()
+            post.assert_not_called()
+            get.side_effect = [forms, [], [], [], {"sprawa_id": 34, "symbol": "Fn.3125.1.2026",
+                                                 "stanowisko_id": "unit", "jrwa_symbol": "3125",
+                                                 "tytul_sprawy": "Podatek"}]
+            post.return_value = (200, {"code": 200, "data": {"id": 34, "symbol": "Fn.3125.1.2026"}})
+            with patch.object(sd, "case_titles", return_value=("Podatek", [])):
+                self.assertEqual(runner["radix_case"](), {"id": "34", "symbol": "Fn.3125.1.2026"})
+            post.assert_called_once()
+            (Path(tmp) / "rc-integrations.json").write_text("{}")
+            self.assertIsNone(runner["radix_case"]())
+            post.assert_called_once()
+
+    def test_radix_checks_fresh_document_even_with_an_older_sample(self):
+        runner = runpy.run_path(str(Path(__file__).with_name("run-kiwi.py")))
+        case, doc = dict(id="72", symbol="Fn.72"), dict(id=14, symbol="L.dz.14")
+        def discover(get, system, code, today):
+            self.assertEqual(get("radix-lista-dokumentow"), [{"dokument_id": 14}])
+            return dict(document_symbol="L.dz.14", case_id=72, case_symbol="Fn.72")
+        with patch.object(sd, "read_config"), patch.object(sd, "client") as client, \
+                patch.object(sd, "find_integration_document", side_effect=discover):
+            client.return_value.return_value = [{"dokument_id": 12}, {"dokument_id": 14}]
+            self.assertTrue(runner["verify_radix"](case, doc))
+            self.assertFalse(runner["verify_radix"](dict(case, id="73"), doc))
+            self.assertFalse(runner["verify_radix"](case, dict(doc, symbol="L.dz.12")))
+
     def test_folder_filters_preserve_both_negative_controls(self):
         rows = [{"symbol": "Fn." + suffix} for suffix in
                 ("1000.1.2024", "1000.2.2025", "2000.1.2025")]

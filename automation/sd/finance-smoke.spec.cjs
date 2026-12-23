@@ -185,6 +185,52 @@ async function statement(page, consent) {
   return { pesel, document: saved.dokument_id, date };
 }
 
+async function registerRadix(browser, info, contexts, page, recipient, source, station) {
+  const { registerDocumentWithDecree } = require(root + '/flows/ezd/DecreedDocumentRegistrationFlow.ts');
+  const own = JSON.parse(process.env.SD_RADIX_CASE);
+  expect(own.id).toMatch(/^[1-9]\d*$/);
+  const { page: employee } = await closureActor(browser, info, process.env.SD_ROLE, contexts);
+  const route = '/' + own.id + '/' + encodeURIComponent(station);
+  await employee.goto('/sprawy/szczegoly' + route);
+  expect(new URL(employee.url()).origin).toBe(process.env.BASE_URL);
+  await expect(employee.getByText('Sprawa: ' + own.symbol, { exact: true })).toBeVisible();
+
+  const data = getRegistrationData();
+  const street = ['Lipowej', 'Leśnej', 'Makowej', 'Polnej'][require('node:crypto').randomInt(4)];
+  const title = 'Deklaracja opłaty za odpady przy ul. ' + street + ' ' + require('node:crypto').randomInt(1, 200);
+  await page.goto('/dokumenty/dkp/');
+  const number = await registerDocumentWithDecree(page, { data, title, source,
+    recipients: [{ recipient, type: 'original' }], beforeSave: async () => {
+      const toggle = page.locator('#dokument_view_for_radix_forms');
+      if (!(await toggle.isChecked())) await toggle.locator('+ ins').click();
+      await expect(toggle).toBeChecked();
+      const form = page.locator('select[ng-model="constantData.radix_form"]');
+      await form.selectOption('GKEP');
+      await expect(form).toHaveValue('GKEP');
+      await expect(page.locator('#dokument_view_for_arisco_forms:checked')).toHaveCount(0);
+    } });
+  const doc = await page.locator(data.documentRowSelector).filter({ hasText: number }).evaluate(el => {
+    const v = window.angular.element(el).scope().value;
+    return { id: v.dokument_id, title: v.dokument_tytul, symbol: v.rejestr_symbol_liczba };
+  });
+  expect(doc.title).toBe(title);
+  expect(doc.symbol).toBe(number);
+  expect(doc.id).toBeGreaterThan(0);
+
+  await employee.goto('/sprawy/dokument' + route + '/1');
+  await expect(employee.locator('body')).toContainText(own.symbol);
+  const row = employee.locator('tbody tr').filter({ hasText: number }).filter({ hasText: '(ID ' + doc.id + ')' });
+  await expect(row).toHaveCount(1, { timeout: 20000 });
+  await expect(employee.locator('tbody input:checked')).toHaveCount(0);
+  await row.locator('.checkmark').click();
+  await expect(row.locator('input[type=checkbox]')).toBeChecked();
+  await expect(employee.locator('tbody input:checked')).toHaveCount(1);
+  await employee.getByText('Dodaj wybrane do sprawy', { exact: false }).click();
+  await employee.waitForURL(url => url.pathname === '/sprawy/szczegoly' + route);
+  await expect(employee.locator('body')).toContainText(number);
+  return { id: doc.id, symbol: doc.symbol };
+}
+
 async function liveSamples(browser, info) {
   const { registerDocumentWithDecree } = require(root + '/flows/ezd/DecreedDocumentRegistrationFlow.ts');
   const { DocumentRegistrationPage } = require(root + '/pages/ezd/DocumentRegistrationPage.ts');
@@ -234,12 +280,16 @@ async function liveSamples(browser, info) {
       }
     }
     const decree = getDecreeCopyData();
-    if (cases.some(id => ['4865', '4890'].includes(id))) {
+    if (cases.some(id => ['4865', '4890', '4887'].includes(id))) {
       // Only a single assignee on the exact station of the configured test login.
       const option = source.name.match(/^(.+?) \[[^\]]+\] \(([^,()]+)\)$/);
       expect(option).toBeTruthy();
       const recipient = { role: process.env.SD_ROLE, login: source.login, query: source.login,
         position: option[1], name: option[2], option: source.name };
+      if (cases.includes('4887')) {
+        samples.radix = await registerRadix(browser, info, contexts, page, recipient, decree.source, station);
+        return;
+      }
       const data = getRegistrationData();
       const address = ' przy ul. ' + ['Polnej', 'Leśnej', 'Słonecznej', 'Spacerowej'][Math.floor(Math.random() * 4)]
         + ' ' + require('node:crypto').randomInt(1, 150) + ' lok. ' + require('node:crypto').randomInt(1, 60) + '.';
