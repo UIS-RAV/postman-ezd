@@ -35,6 +35,7 @@ set -euo pipefail
 python3 - <<'PY' | ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 'python3 -B -u ~/ezd-work/api-sd-jenkins/seed_profiles.py'
 import json, os
 data = {key: os.environ.get(key, "") for key in ('PROFILE_NAME','EZD_INSTANCE','STATION','JRWA','STANDARD_ROLE','TOKEN_ID','ACTION','REPLACE')}
+data['TOKEN_ID'] = os.environ.get('SD_CREDENTIAL_ID', '')
 data['TOKEN'] = os.environ.get('PROFILE_SECRET', '')
 print(json.dumps(data))
 PY
@@ -45,13 +46,13 @@ pipeline {
   agent none
   options { disableConcurrentBuilds(); skipDefaultCheckout() }
   parameters {
-    choice(name: 'ACTION', choices: ['Podgląd', 'Sprawdź', 'Zapisz', 'Odśwież listy'], description: 'Podgląd pokazuje wszystkie instancje i profile w konsoli bez logowania do eZD. Sprawdź testuje połączenie. Zapisz sprawdza profil i dodaje go do obu formularzy. Odśwież listy ponawia publikację.')
-    string(name: 'PROFILE_NAME', defaultValue: '', trim: true, description: 'Nazwa profilu, np. reorganizacja-reo1. Litery bez polskich znaków, cyfry, myślnik i podkreślenie.')
-    choice(name: 'EZD_INSTANCE', choices: aliases, description: 'Wybierz alias z ezd-instances.json.')
-    string(name: 'STATION', defaultValue: '', trim: true, description: 'ID aktywnego stanowiska użytkownika API i Playwright.')
-    string(name: 'JRWA', defaultValue: '3125', trim: true, description: 'Jedna domyślna klasa końcowa, np. 0000.')
-    string(name: 'STANDARD_ROLE', defaultValue: 'merytoryczny', trim: true, description: 'Identyfikator profilu Playwright, np. pracownikreo1.')
-    string(name: 'TOKEN_ID', defaultValue: '', trim: true, description: 'ID Jenkins Secret text, np. ezd-api-reorganizacja-pracownikreo1. Nie wpisuj tokenu. Puste tylko dla istniejącego profilu Postmana.')
+    choice(name: 'ACTION', choices: ['Podgląd', 'Sprawdź', 'Zapisz', 'Odśwież listy'], description: 'Podgląd pokazuje wszystkie instancje i profile w konsoli bez logowania do eZD. Sprawdź testuje połączenie. Zapisz sprawdza profil i dodaje go do formularzy zasilania i API-SD-TR. Odśwież listy ponawia publikację.')
+    choice(name: 'EZD_INSTANCE', choices: aliases, description: '1. Wybierz instancję eZD.')
+    credentials(name: 'TOKEN_ID', credentialType: 'org.jenkinsci.plugins.plaincredentials.impl.StringCredentialsImpl', defaultValue: '', required: false, description: '2. Wybierz Secret text użytkownika API. ID ma postać ezd-api-<host bez .dev.ezd>-<login>. Puste używa lokalnego tokenu Postmana, jeśli istnieje.')
+    string(name: 'STANDARD_ROLE', defaultValue: 'merytoryczny', trim: true, description: '3. Profil użytkownika Playwright odpowiadający tokenowi. Dla cmilosz zostaw merytoryczny.')
+    string(name: 'JRWA', defaultValue: '3125', trim: true, description: '4. Aktywna klasa końcowa. Jeśli pasuje, zostaw 3125 i wybierz Zapisz.')
+    string(name: 'STATION', defaultValue: '', trim: true, description: 'Opcjonalnie. Puste pobiera aktywne stanowisko po zalogowaniu. Wpisane ID wymusza sprawdzenie zgodności.')
+    string(name: 'PROFILE_NAME', defaultValue: '', trim: true, description: 'Opcjonalnie. Puste tworzy nazwę z hosta i roli. Przy zmianie istniejącego profilu wpisz jego nazwę.')
     booleanParam(name: 'REPLACE', defaultValue: false, description: 'Zastąp istniejący profil o podanej nazwie dopiero po poprawnej weryfikacji.')
   }
   stages {
@@ -98,6 +99,7 @@ pipeline {
           def target = instances[params.EZD_INSTANCE]
           if (!target || !(target ==~ /[a-z0-9][a-z0-9-]{0,62}/)) { error('Niepoprawna instancja.') }
           env.EZD_INSTANCE = target
+          env.SD_CREDENTIAL_ID = params.TOKEN_ID ?: ''
           currentBuild.description = "${params.ACTION} | ${target}"
           if (params.TOKEN_ID) {
             if (!(params.TOKEN_ID ==~ /[a-zA-Z0-9_-]+/) || !params.TOKEN_ID.startsWith("ezd-api-${target}-")) {
@@ -107,7 +109,7 @@ pipeline {
               validateProfile()
             }
           } else {
-            validateProfile()
+            withEnv(['PROFILE_SECRET=']) { validateProfile() }
           }
         }
       }
@@ -116,10 +118,7 @@ pipeline {
       when { expression { params.ACTION in ['Zapisz', 'Odśwież listy'] } }
       steps {
         script {
-          if (params.ACTION == 'Odśwież listy') {
-            build job: 'API-SD-TR', wait: true, parameters: [string(name: 'EZD_INSTANCE', value: 'Odśwież listę')]
-          }
-          for (String jobName : ['API-ZASILANIE', 'API-ZASILANIE-STANDARD']) {
+          for (String jobName : ['API-SD-TR', 'API-ZASILANIE', 'API-ZASILANIE-STANDARD']) {
             build job: jobName, wait: true, parameters: [string(name: 'PROFILE', value: 'Odśwież listę')]
           }
         }

@@ -102,6 +102,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("modes", nargs="*")
     parser.add_argument("--invoice-data", action="store_true")
+    parser.add_argument("--profile-stdin", action="store_true")
     parser.add_argument("--check-config", action="store_true")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--finance-document-id", type=int)
@@ -111,6 +112,15 @@ def main():
         from seed_data import invoice_data
         print(json.dumps(invoice_data()))
         return 0
+    if args.profile_stdin:
+        from sd_fixture import configure_runtime, client
+        try:
+            configure_runtime(json.load(sys.stdin), args.config)
+            if args.check_config:
+                cfg = read_config(args.config, False)
+                client(cfg)("lista-spraw", jrwa=cfg["jrwa"])
+        except (OSError, KeyError, TypeError, ValueError):
+            parser.error("Sprawdź profil API-PROFILE, token użytkownika, stanowisko, JRWA i CA na Postmanie.")
     if args.check_config:
         read_config(args.config, False)
         print(TARGET)
@@ -120,6 +130,17 @@ def main():
     modes = set(args.modes)
     if len(args.modes) != len(modes):
         parser.error("Każdy tryb można wykonać tylko raz.")
+    results = {}
+    for group, suffix in [(STATEMENT_MODES, "statements"), (TRANSFER_MODES, "transfer"),
+                          (INTEGRATION_MODES, "integrations"), ({"station-documents"}, "station-document"),
+                          ({"delivery-confirmation"}, "delivery")]:
+        sample = args.config.with_name(args.config.stem + "-" + suffix + ".json")
+        if modes & group and not sample.is_file():
+            for tc, (mode, _) in CASES.items():
+                if mode in modes & group:
+                    print(f"TC-{tc}: brak próbki {sample.name}.", file=sys.stderr)
+                    results[str(tc)] = {"outcome": "BLOCKED"}
+            modes -= group
     folder_modes = modes & FOLDER_MODES
     person_case_modes = modes & PERSON_CASE_MODES
     statement_modes = modes & STATEMENT_MODES
@@ -167,7 +188,6 @@ def main():
     if "person-cases-separated" in person_case_modes:
         print(f'Sprawy kontrolne interesantów: ID {fixture["SD_PERSON_CASE_A_ID"]} '
               f'i {fixture["SD_PERSON_CASE_B_ID"]}', file=sys.stderr)
-    results = {}
     for tc, (mode, case_id) in CASES.items():
         if mode not in modes:
             continue

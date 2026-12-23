@@ -45,9 +45,17 @@ def catalogue():
 
 
 def validate(raw):
-    row = profile(raw)
+    discover = not raw["STATION"].strip()
+    if not raw["PROFILE_NAME"].strip():
+        host = raw["EZD_INSTANCE"].removesuffix(".dev.ezd")
+        raw = dict(raw, PROFILE_NAME=host + "-" + raw["STANDARD_ROLE"])
+    row = profile(dict(raw, STATION="auto") if discover else raw)
     if bool(row["TOKEN_ID"]) != bool(raw.get("TOKEN")):
         raise ValueError("Brak zgodnego poświadczenia Jenkins.")
+    if discover:
+        station = seed_job.browser(row["EZD_INSTANCE"], "", row["STANDARD_ROLE"], [], check_jrwa=row["JRWA"])
+        row = profile(dict(row, STATION=station))
+        print("Aktywne stanowisko: " + row["STATION"])
     request = dict(row, TOKEN=raw.get("TOKEN", ""), CASES="1", DKP="0", OUTGOING="0",
                    YEARS="", TYPES="pismo", APPLY="false", CLOSE="false")
     rows = seed_job.postman(request)
@@ -56,8 +64,9 @@ def validate(raw):
             or rows[1].get("apply") is not False or rows[2].get("jrwa") != row["JRWA"]
             or rows[-1].get("result") != "PREVIEW"):
         raise ValueError("Podgląd API nie potwierdził instancji, stanowiska i JRWA.")
-    seed_job.browser(row["EZD_INSTANCE"], row["STATION"], row["STANDARD_ROLE"], [],
-                     check_jrwa=row["JRWA"])
+    if not discover:
+        seed_job.browser(row["EZD_INSTANCE"], row["STATION"], row["STANDARD_ROLE"], [],
+                         check_jrwa=row["JRWA"])
     print("OK: odczyt API, profil Playwright, stanowisko i klasa JRWA.")
     return row
 

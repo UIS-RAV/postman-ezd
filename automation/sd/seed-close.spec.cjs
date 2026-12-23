@@ -27,7 +27,7 @@ async function chooseDate(page, input, iso) {
 }
 
 test('Zasilanie — profil i zakończenie własnych spraw', async ({ browser }, info) => {
-  const { station, role, cases, check_jrwa } = JSON.parse(fs.readFileSync(process.env.SEED_MANIFEST, 'utf8'));
+  const { station: requested, role, cases, check_jrwa, station_result } = JSON.parse(fs.readFileSync(process.env.SEED_MANIFEST, 'utf8'));
   test.setTimeout(120000 + cases.length * 90000);
   const contexts = [];
   try {
@@ -35,7 +35,11 @@ test('Zasilanie — profil i zakończenie własnych spraw', async ({ browser }, 
     const { page } = actor;
     const origin = 'https://' + process.env.SD_INSTANCE + '.dev.ezd';
     expect(new URL(page.url()).origin).toBe(origin);
-    expect((await sharingIdentity(page)).stationId, 'Profil musi mieć aktywne stanowisko użytkownika API').toBe(station);
+    const station = (await sharingIdentity(page)).stationId;
+    expect(station).toMatch(/^[a-zA-Z0-9_.-]{1,128}$/);
+    if (requested || !check_jrwa) {
+      expect(station, 'Profil musi mieć aktywne stanowisko użytkownika API').toBe(requested);
+    }
     if (check_jrwa) {
       expect(cases).toHaveLength(0);
       const available = await page.evaluate(async ({ station, code }) => {
@@ -45,6 +49,7 @@ test('Zasilanie — profil i zakończenie własnych spraw', async ({ browser }, 
         return result.data.some(item => item.jrwa_symbol === code && item.jrwa_koncowa && item.jrwa_status === 'aktywny');
       }, { station, code: check_jrwa });
       expect(available, 'Brak aktywnej klasy końcowej JRWA ' + check_jrwa + ' na stanowisku ' + station).toBe(true);
+      if (station_result) fs.writeFileSync(station_result, station, { mode: 0o600 });
     }
     for (const c of cases) {
       expect(c.id).toMatch(/^[1-9]\d*$/);
