@@ -92,6 +92,31 @@ async function deliveredLetter(page) {
     rkw: entry.numer_przesylki, received: entry.zwrotka_data };
 }
 
+async function ensurePreferred(page, own) {
+  expect(String(own.id)).toMatch(/^[1-9][0-9]*$/);
+  expect(own.box).toMatch(/^\/sdtest\d+\/SkrytkaESP$/);
+  const edit = async () => {
+    await page.goto('/interesant/' + own.id + '/edit');
+    const box = page.locator('[ng-model="x.interesant_adres_skrytki"]:visible');
+    await expect(box).toHaveValue(own.box);
+    const field = page.locator('[ng-model="interesant.interesant_pesel"]:visible');
+    if ((await field.inputValue()).replace(/\D/g,'') !== own.pesel) throw Error('Inna osoba');
+    return page.locator('[ng-model="x.preferred"]:visible');
+  };
+  const preferred = await edit();
+  if (await preferred.isChecked()) return;
+  await preferred.check();
+  const [resp] = await Promise.all([
+    page.waitForResponse(r => new URL(r.url()).pathname === '/api.php/interesant/edit-save'
+      && r.request().method() === 'POST', { timeout: 15000 }),
+    page.getByText('Zapisz interesanta', { exact: true }).filter({ visible: true }).click(),
+  ]);
+  const result = await resp.json();
+  expect(resp.ok()).toBe(true);
+  expect(String(result.resData.interesant_id)).toBe(String(own.id));
+  await expect(await edit()).toBeChecked();
+}
+
 // A synthetic PESEL with a future birth date. Never reuse an existing person.
 async function statement(page, consent) {
   const { randomInt } = require('node:crypto');
@@ -147,6 +172,16 @@ async function statement(page, consent) {
   await expect.poll(read, { timeout: 15000 }).toMatchObject({ title });
   const { date } = await read();
   expect(date).toBeGreaterThan(0);
+  await page.goto('/dokumenty/dokument/' + saved.dokument_id);
+  const parties = page.locator('tr[ng-repeat="x in interesanciTab"]');
+  await expect(parties).toHaveCount(1);
+  const own = await parties.evaluate(e => {
+    const x = window.angular.element(e).scope().x;
+    return { id: x.interesant_id, pesel: x.interesant_pesel, box: x.interesant_adres_skrytki };
+  });
+  if (String(own.pesel) !== pesel || own.box !== box) throw Error('Niezgodne dane osoby testowej');
+  await ensurePreferred(page, own);
+  await page.goto('/dokumenty/dkp/1');
   return { pesel, document: saved.dokument_id, date };
 }
 
