@@ -63,9 +63,13 @@ case "$RUN_ID" in ''|0|*[!0-9]*) echo "Podaj dodatni numer TR."; exit 2 ;; esac
 case "$EZD_INSTANCE" in ''|*[!a-z0-9-]*) echo "Niepoprawna nazwa instancji."; exit 2 ;; esac
 case "$SD_BATCH" in ''|*[!0-9BATCH-]*) exit 2 ;; esac
 flags=""
-if [ "${CHECK_ONLY:-false}" = true ]; then flags="--check-only"; fi
-if [ "$WRITE_KIWI" = true ]; then flags="--write"; fi
-if [ "$REPLAY_ALL" = true ]; then flags="$flags --replay"; fi
+if [ "${CHECK_ONLY:-false}" = true ]; then
+  flags="--check-only --replay"
+elif [ "$WRITE_KIWI" = true ]; then
+  flags="--write"
+elif [ "$REPLAY_ALL" = true ]; then
+  flags="--replay"
+fi
 python3 - <<'PY' | ssh -F /dev/null -T -i /var/lib/jenkins/.ssh/id_ed25519_playwright -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/jenkins/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=8 rav@10.10.10.43 "env SD_INSTANCE='$EZD_INSTANCE' /opt/ezd-playwright-ts/.venv-kiwi/bin/python ~/ezd-work/api-sd-jenkins/sd_allure.py '$SD_ACTION' '$RUN_ID' '$SD_BATCH' $flags --profile-stdin"
 import json, os
 data = {key: os.environ[key] for key in
@@ -83,7 +87,7 @@ pipeline {
   parameters {
     string(name: 'RUN_ID', defaultValue: '', trim: true, description: 'Numer Test Run z planu API-EZD. Domyślnie wykonuje przypadki IDLE.')
     choice(name: 'PROFILE', choices: choicesList, description: 'Alias | profil | instancja | stanowisko | JRWA. Brak profilu? Wybierz Zapisz w API-PROFILE.')
-    booleanParam(name: 'CHECK_ONLY', defaultValue: false, description: 'Tylko sprawdź profil i dane wymagane przez wybrane testy. Bez zapisów w eZD, Kiwi i na HOSTY.')
+    booleanParam(name: 'CHECK_ONLY', defaultValue: false, description: 'Sprawdź profil i dane dla całego TR niezależnie od statusów w Kiwi. REPLAY_ALL jest zbędne. Bez uruchamiania testów i zapisów w eZD, Kiwi i na HOSTY.')
     booleanParam(name: 'WRITE_KIWI', defaultValue: false, description: 'Zapisz wyniki i komentarze w Kiwi. Testy tworzą dane w eZD również przy wyłączonym zapisie wyników.')
     booleanParam(name: 'REPLAY_ALL', defaultValue: false, description: 'Powtórz cały TR niezależnie od statusów. Tylko bez zapisu do Kiwi.')
     booleanParam(name: 'PUBLISH_HOSTY', defaultValue: false, description: 'Opublikuj raport Allure na HOSTY w katalogu manual.')

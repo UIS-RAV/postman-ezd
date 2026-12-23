@@ -1,5 +1,7 @@
 import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -7,6 +9,30 @@ import unittest
 
 
 class JenkinsInstances(unittest.TestCase):
+    def test_sd_run_flags(self):
+        script = Path(__file__).with_name('Jenkinsfile').read_text(encoding='utf-8')
+        flags = script[script.index('flags=""'):script.index("python3 - <<'PY' | ssh", script.index('flags=""'))]
+        bash = shutil.which('bash')
+        if os.name == 'nt':
+            git_bash = Path(os.environ.get('ProgramFiles', 'C:/Program Files')) / 'Git/bin/bash.exe'
+            if git_bash.is_file():
+                bash = str(git_bash)
+        if not bash:
+            self.skipTest('Bash required to run the Jenkins shell fragment')
+        for check, replay, write, expected in [
+            (True, False, False, '--check-only --replay'),
+            (True, True, False, '--check-only --replay'),
+            (False, False, False, ''),
+            (False, True, False, '--replay'),
+            (False, False, True, '--write'),
+        ]:
+            with self.subTest(check=check, replay=replay, write=write):
+                env = dict(os.environ, CHECK_ONLY=str(check).lower(), REPLAY_ALL=str(replay).lower(),
+                           WRITE_KIWI=str(write).lower())
+                actual = subprocess.check_output([bash, '-eu', '-c', flags + 'printf %s "$flags"'],
+                                                 env=env, text=True)
+                self.assertEqual(actual, expected)
+
     def setUp(self):
         files = ['Jenkinsfile', 'Jenkinsfile.profile', 'Jenkinsfile.seed', 'Jenkinsfile.standard']
         readers = [Path(__file__).with_name(f).read_text(encoding='utf-8').split(
