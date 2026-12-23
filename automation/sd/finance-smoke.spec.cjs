@@ -47,7 +47,229 @@ async function registerInvoice(page, info, actors, generated) {
   return { id, number, data };
 }
 
-test('API SD: przygotowanie własnej faktury i weryfikacja finansowa', async ({ browser }, info) => {
+// Read the directory on the selected instance. Never pick an arbitrary employee.
+async function directory(page, role) {
+  const { getTestAccountDetails } = require(root + '/utils/testAccounts.cjs');
+  const login = getTestAccountDetails(role).username;
+  const picker = page.locator('su-dekretacja-dokumentu #stanowiska_ac_dekretacja');
+  await picker.getByLabel('Select box activate').click();
+  const search = page.getByRole('searchbox', { name: 'Select box' });
+  await search.fill(login);
+  const items = () => picker.evaluate((el, login) => {
+    const row = el.querySelector('.ui-select-choices-row');
+    if (!row) return [];
+    return window.angular.element(row).scope().$select.items.flatMap(item =>
+      (item.users || []).filter(user => user.user_username === login).map(user => ({
+        station: item.id, name: item.name, id: Number(user.user_id), login,
+        unit: item.name.match(/\[([^\]]+)\]/)?.[1],
+      })));
+  }, login);
+  try {
+    await expect.poll(items, { timeout: 8000 }).not.toHaveLength(0);
+    return await items();
+  } finally {
+    await search.press('Escape');
+  }
+}
+
+async function deliveredLetter(page) {
+  const endpoint = '/api.php/dokument/get-all-dokumenty';
+  const response = page.waitForResponse(r => new URL(r.url()).pathname === endpoint &&
+    r.request().method() === 'POST' && r.ok(), { timeout: 15000 });
+  await page.goto('/dokumenty/dkw/wyslane/1');
+  const current = await response;
+  const args = current.request().postDataJSON();
+  const pick = data => data?.resData?.[0]?.[0]?.find(v =>
+    v.status_wyslania === 1 && v.zwrotka_typ == null && v.zwrotka_data > 0 &&
+    !v.zwrotki?.length && v.dokument_id > 0 && v.dokument_wyslany_id > 0 &&
+    /^Rkw\.\d+\.\d+$/i.test(v.numer_przesylki));
+  const entry = pick(await current.json()) || pick(await page.evaluate(async ({ endpoint, args }) => {
+    const http = window.angular.element(document.body).injector().get('$http');
+    return (await http.post(endpoint, { ...args, limit: 100 })).data;
+  }, { endpoint, args }));
+  if (!entry) return undefined;
+  return { document_id: entry.dokument_id, shipment_id: entry.dokument_wyslany_id,
+    rkw: entry.numer_przesylki, received: entry.zwrotka_data };
+}
+
+async function ensurePreferred(page, own) {
+  expect(String(own.id)).toMatch(/^[1-9][0-9]*$/);
+  expect(own.box).toMatch(/^\/sdtest\d+\/SkrytkaESP$/);
+  const edit = async () => {
+    await page.goto('/interesant/' + own.id + '/edit');
+    const box = page.locator('[ng-model="x.interesant_adres_skrytki"]:visible');
+    await expect(box).toHaveValue(own.box);
+    const field = page.locator('[ng-model="interesant.interesant_pesel"]:visible');
+    if ((await field.inputValue()).replace(/\D/g,'') !== own.pesel) throw Error('Inna osoba');
+    return page.locator('[ng-model="x.preferred"]:visible');
+  };
+  const preferred = await edit();
+  if (await preferred.isChecked()) return;
+  await preferred.check();
+  const [resp] = await Promise.all([
+    page.waitForResponse(r => new URL(r.url()).pathname === '/api.php/interesant/edit-save'
+      && r.request().method() === 'POST', { timeout: 15000 }),
+    page.getByText('Zapisz interesanta', { exact: true }).filter({ visible: true }).click(),
+  ]);
+  const result = await resp.json();
+  expect(resp.ok()).toBe(true);
+  expect(String(result.resData.interesant_id)).toBe(String(own.id));
+  await expect(await edit()).toBeChecked();
+}
+
+// A synthetic PESEL with a future birth date. Never reuse an existing person.
+async function statement(page, consent) {
+  const { randomInt } = require('node:crypto');
+  const { DocumentRegistrationPage } = require(root + '/pages/ezd/DocumentRegistrationPage.ts');
+  const first = consent ? ['Ewa', 'Joanna', 'Barbara'][randomInt(3)] : ['Jan', 'Adam', 'Tomasz'][randomInt(3)];
+  const last = consent ? ['Nowicka', 'Wolska', 'Kowalska'][randomInt(3)] : ['Nowicki', 'Wolski', 'Kowalski'][randomInt(3)];
+  const digits = '90' + randomInt(21, 33) + String(randomInt(1, 29)).padStart(2, '0')
+    + randomInt(100, 1000) + (randomInt(5) * 2 + (consent ? 0 : 1));
+  const sum = [...digits].reduce((n, d, i) => n + Number(d) * [1, 3, 7, 9][i % 4], 0);
+  const pesel = digits + (10 - sum % 10) % 10;
+  const box = '/sdtest' + randomInt(10000000, 100000000) + '/SkrytkaESP';
+  const form = new DocumentRegistrationPage(page);
+  await form.open();
+  const field = key => page.locator('[ng-model="' + key + '"]:visible');
+  await field('modelSzablon').selectOption('OSW_1');
+  await page.locator('[ng-click*="modal_interesanci.open"]:visible').click();
+  await page.locator('button[ng-click*="addInteresant"]:visible').click();
+  await field('interesant.interesant_typ').selectOption({ label: 'Osoba fizyczna' });
+  await field('interesant.interesant_imie').fill(first);
+  await field('interesant.interesant_nazwisko').fill(last);
+  const id = field('interesant.interesant_pesel');
+  await id.pressSequentially(pesel);
+  await id.press('Tab');
+  await page.locator('[ng-click="continueInteresantCreate()"]:not([disabled])').click({ timeout: 8000 });
+  await field('x.adres').fill(box);
+  await field('x.preferred').check();
+  await page.locator('input[value="Zapisz interesanta"]:visible').click();
+  const address = page.locator('#zgoda_skrytka');
+  await expect(address).toBeEnabled({ timeout: 12000 });
+  const tax = page.locator('tr').filter({ has: page.locator('#zgoda_2') });
+  const choice = tax.locator('.text-left').filter({ hasText: consent ? /^\s*Zgoda\s*$/ : /^\s*Rezygnacja\s*$/ });
+  await choice.locator('ins').click();
+  await expect(choice.locator('input')).toBeChecked();
+  await address.fill(box);
+  const data = getRegistrationData();
+  const title = (consent ? 'Zgoda na e-doręczenia' : 'Rezygnacja z e-doręczeń') + ' – ' + first + ' ' + last;
+  await form.fillTitle(title);
+  await form.attach(data.attachment);
+  await require(root + '/utils/registrationDates.ts').completeRegistrationDates(page);
+  const [response] = await Promise.all([
+    page.waitForResponse(r => new URL(r.url()).pathname === '/api.php/dokument/save'
+      && r.request().method() === 'POST', { timeout: 20000 }),
+    page.getByRole('button', { name: 'Zapisz', exact: true }).click(),
+  ]);
+  expect(response.ok()).toBe(true);
+  const saved = await response.json();
+  expect(Number(saved.dokument_id)).toBeGreaterThan(0);
+  const read = () => page.locator(data.documentRowSelector).evaluateAll((rows, id) => {
+    const row = rows.map(e => window.angular.element(e).scope()?.value)
+      .find(v => v && String(v.dokument_id) === String(id));
+    return row && { title: row.dokument_tytul, date: row.dokument_data_rejestracji };
+  }, saved.dokument_id);
+  await expect.poll(read, { timeout: 15000 }).toMatchObject({ title });
+  const { date } = await read();
+  expect(date).toBeGreaterThan(0);
+  await page.goto('/dokumenty/dokument/' + saved.dokument_id);
+  const parties = page.locator('tr[ng-repeat="x in interesanciTab"]');
+  await expect(parties).toHaveCount(1);
+  const own = await parties.evaluate(e => {
+    const x = window.angular.element(e).scope().x;
+    return { id: x.interesant_id, pesel: x.interesant_pesel, box: x.interesant_adres_skrytki };
+  });
+  if (String(own.pesel) !== pesel || own.box !== box) throw Error('Niezgodne dane osoby testowej');
+  await ensurePreferred(page, own);
+  await page.goto('/dokumenty/dkp/1');
+  return { pesel, document: saved.dokument_id, date };
+}
+
+async function liveSamples(browser, info) {
+  const { registerDocumentWithDecree } = require(root + '/flows/ezd/DecreedDocumentRegistrationFlow.ts');
+  const { DocumentRegistrationPage } = require(root + '/pages/ezd/DocumentRegistrationPage.ts');
+  const { getDecreeCopyData } = require(root + '/config/decreeCopy.ts');
+  const contexts = [], samples = {};
+  const cases = process.env.SD_LIVE_CASES.split(',');
+  const station = process.env.SD_STATION;
+  try {
+    const { page } = await closureActor(browser, info, 'kancelaria', contexts);
+    expect(new URL(page.url()).origin).toBe(process.env.BASE_URL);
+    if (cases.some(id => ['4876', '4878'].includes(id))) {
+      page.setDefaultTimeout(8000);
+      samples.statements = {};
+      try {
+        samples.statements.consent = await statement(page, true);
+        if (cases.includes('4878')) samples.statements.withdrawal = await statement(page, false);
+      } catch {
+        if (!samples.statements.consent) delete samples.statements;
+        // Keep a saved consent if only the second registration failed.
+      } finally {
+        page.setDefaultTimeout(0);
+      }
+      if (cases.every(id => ['4876', '4878'].includes(id))) return;
+      await page.goto('/dokumenty/dkp/1');
+    }
+    if (cases.includes('4885')) {
+      samples.delivery = await deliveredLetter(page).catch(() => undefined);
+      if (cases.length === 1) return;
+      await page.goto('/dokumenty/dkp/1');
+    }
+    await new DocumentRegistrationPage(page).open();
+    const matches = (await directory(page, process.env.SD_ROLE)).filter(r => r.station === station);
+    expect(matches).toHaveLength(1);
+    const [source] = matches;
+    if (source.unit && cases.some(id => ['4881', '4882'].includes(id))) {
+      try {
+        const managers = (await directory(page, 'skarbnik')).filter(r =>
+          r.unit === source.unit && /^Kierownik /.test(r.name));
+        const recipients = (await directory(page, 'jslowacki')).filter(r =>
+          r.unit === source.unit && r.station !== station && r.id !== source.id);
+        expect(managers).toHaveLength(1);
+        expect(recipients).toHaveLength(1);
+        samples.transfer = { source_manager_station: managers[0].station,
+          recipient_station: recipients[0].station, recipient_user_id: recipients[0].id };
+      } catch {
+        // A missing second test account must not block document checks.
+      }
+    }
+    const decree = getDecreeCopyData();
+    if (cases.some(id => ['4865', '4890'].includes(id))) {
+      // Only a single assignee on the exact station of the configured test login.
+      const option = source.name.match(/^(.+?) \[[^\]]+\] \(([^,()]+)\)$/);
+      expect(option).toBeTruthy();
+      const recipient = { role: process.env.SD_ROLE, login: source.login, query: source.login,
+        position: option[1], name: option[2], option: source.name };
+      const data = getRegistrationData();
+      const address = ' przy ul. ' + ['Polnej', 'Leśnej', 'Słonecznej', 'Spacerowej'][Math.floor(Math.random() * 4)]
+        + ' ' + require('node:crypto').randomInt(1, 150) + ' lok. ' + require('node:crypto').randomInt(1, 60) + '.';
+      const title = process.env.SD_JRWA === '3125'
+        ? 'Podatek od nieruchomości' + address
+        : 'Kopia akt nieruchomości' + address;
+      await page.goto('/dokumenty/dkp/');
+      const number = await registerDocumentWithDecree(page, { data, title, source: decree.source,
+        recipients: [{ recipient, type: 'original' }], beforeSave: async () => {} });
+      const row = page.locator(data.documentRowSelector).filter({ hasText: number });
+      await expect(row).toHaveCount(1, { timeout: 60000 });
+      const doc = await row.evaluate(el => {
+        const v = window.angular.element(el).scope().value;
+        return { document_id: v.dokument_id, title: v.dokument_tytul, symbol: v.rejestr_symbol_liczba,
+          received_at: new Date(v.dokument_data_otrzymania * 1000).toISOString() };
+      });
+      expect(doc.title).toBe(title);
+      expect(doc.symbol).toBe(number);
+      expect(doc.document_id).toBeGreaterThan(0);
+      samples.document = doc;
+    }
+  } finally {
+    fs.writeFileSync(process.env.SD_LIVE_FILE, JSON.stringify(samples), { mode: 0o600 });
+    for (const context of contexts) await context.close();
+  }
+}
+
+if (process.env.SD_LIVE_FILE) {
+  test('API SD: dane stanowisk i pismo z DKP', async ({ browser }, info) => liveSamples(browser, info));
+} else test('API SD: przygotowanie własnej faktury i weryfikacja finansowa', async ({ browser }, info) => {
   const modes = process.env.SD_FINANCE_MODES?.split(',') ?? [];
   expect(modes.length).toBeGreaterThan(0);
   expect(modes.every(mode => ['finance-description', 'finance-paid'].includes(mode))).toBe(true);

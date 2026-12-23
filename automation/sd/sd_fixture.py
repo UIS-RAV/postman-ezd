@@ -67,6 +67,7 @@ def configure_runtime(raw, path):
     cfg["ca_cert"] = cfg["ca_cert"] or ssl.get_default_verify_paths().cafile
     if not cfg["ca_cert"]:
         raise ValueError("Brak certyfikatu CA dla SD.")
+    cfg["live"] = raw.get("LIVE", {})
     _runtime = cfg
 
 
@@ -245,6 +246,24 @@ def prepare(path, modes):
     return select_fixture(config, modes, client(config))
 
 
+def coordinates(row):
+    parts = row["symbol"].split(".")
+    return (parts[1], parts[-1]) if len(parts) >= 4 else (None, None)
+
+
+def folder_filter(rows, preferred):
+    years = {}
+    for code, year in map(coordinates, rows):
+        if code and re.fullmatch(r"[0-9]{4}", year):
+            years.setdefault(code, set()).add(year)
+    for code in sorted(years, key=lambda k: (k != preferred, k)):
+        if len(years[code]) >= 2:
+            shared = years[code].intersection(y for k in years if k != code for y in years[k])
+            if shared:
+                return code, max(shared)
+    raise ValueError("Podteczki: wymagane dwa lata i inna klasa w wybranym roku.")
+
+
 def prepare_folders(path, modes):
     config = read_config(path, False)
     variables = {
@@ -263,18 +282,7 @@ def prepare_folders(path, modes):
     ):
         raise ValueError("Brak poprawnej listy referencyjnej podteczek stanowiska.")
     if "folders-filter" in modes:
-        def coordinates(row):
-            parts = row["symbol"].split(".")
-            return (parts[1], parts[-1]) if len(parts) >= 4 else (None, None)
-
-        jrwa = config["jrwa"]
-        years = {year for code, year in map(coordinates, rows)
-                 if code == jrwa and year.isdigit() and len(year) == 4}
-        candidates = years & {year for code, year in map(coordinates, rows)
-                              if code is not None and code != jrwa}
-        if len(years) < 2 or not candidates:
-            raise ValueError(f"Podteczki JRWA {jrwa}: wymagane dwa lata i inna klasa w wybranym roku.")
-        year = max(candidates)
+        jrwa, year = folder_filter(rows, config["jrwa"])
         expected = [[str(row["sprawa_id"]), row["symbol"]] for row in rows
                     if coordinates(row) == (jrwa, year)]
         variables.update(SD_JRWA=jrwa, SD_FOLDER_YEAR=year, SD_FOLDER_EXPECTED=json.dumps(expected))
@@ -431,9 +439,23 @@ def prepare_statements(path, modes):
         return {**blank, "SD_STATEMENT_ABSENT_PESEL": blank["SD_PERSON_CASE_EMPTY_PESEL"],
                 "SD_STATEMENT_FROM": now.date().isoformat(),
                 "SD_STATEMENT_TO": now.strftime("%Y-%m-%d 23:59:59")}
-    if not sample_path.is_file():
-        raise ValueError(f"Brak zweryfikowanej próbki oświadczeń ({sample_path.name}).")
-    sample = json.loads(sample_path.read_text(encoding="utf-8"))
+    if sample_path.is_file():
+        sample = json.loads(sample_path.read_text(encoding="utf-8"))
+    else:
+        entries = config.get("live", {}).get("statements", {})
+        sample = {}
+        days = []
+        for kind in ("consent", "withdrawal"):
+            if kind not in entries:
+                continue
+            record = entries[kind]
+            day = datetime.fromtimestamp(record["date"], ZoneInfo("Europe/Warsaw")).date().isoformat()
+            days.append(day)
+            sample.update({kind + "_pesel": record["pesel"], kind + "_date": day,
+                           kind + "_document": record["document"]})
+        if not days:
+            raise ValueError("Brak zarejestrowanych oświadczeń OSW_1 z DKP.")
+        sample.update({"from": min(days), "to": max(days) + " 23:59:59"})
     keys = {"from", "to"}
     if modes & {"statement", "statement-types"}:
         keys.update(("consent_pesel", "consent_date", "consent_document"))
@@ -461,9 +483,14 @@ def prepare_statements(path, modes):
 def prepare_delivery(path):
     config = read_config(path, False)
     sample_path = path.with_name(path.stem + "-delivery.json")
-    if not sample_path.is_file():
-        raise ValueError(f"Brak niezależnie potwierdzonej zwrotki testowej ({sample_path.name}).")
-    sample = json.loads(sample_path.read_text(encoding="utf-8"))
+    if sample_path.is_file():
+        sample = json.loads(sample_path.read_text(encoding="utf-8"))
+    elif config.get("live", {}).get("delivery"):
+        sample = config["live"]["delivery"].copy()
+        sample["confirmed_at"] = datetime.fromtimestamp(
+            sample.pop("received"), ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d %H:%M:%S")
+    else:
+        raise ValueError("Brak niezależnie potwierdzonej zwrotki w DKW.")
     keys = ("document_id", "shipment_id", "rkw", "confirmed_at")
     if not nonempty_fields(sample, *keys):
         raise ValueError("Zwrotka testowa wymaga ID dokumentu, ID przesyłki, RKW i daty doręczenia.")
@@ -482,10 +509,12 @@ def prepare_delivery(path):
 
 def prepare_station_document(path):
     config = read_config(path, False)
-    sample_path = path.with_name(path.stem + "-station-document.json")
-    if not sample_path.is_file():
-        raise ValueError(f"Brak wzorca dokumentu zadekretowanego na stanowisko ({sample_path.name}).")
-    sample = json.loads(sample_path.read_text(encoding="utf-8"))
+    sample = config.get("live", {}).get("document")
+    if not sample:
+        sample_path = path.with_name(path.stem + "-station-document.json")
+        if not sample_path.is_file():
+            raise ValueError("Brak pisma z DKP ze znakiem i datą wpływu.")
+        sample = json.loads(sample_path.read_text(encoding="utf-8"))
     keys = ("document_id", "symbol", "title", "received_at")
     if not nonempty_fields(sample, *keys) or not str(sample["document_id"]).isdecimal():
         raise ValueError("Brak poprawnego ID, znaku, tytułu lub daty wpływu dokumentu kontrolnego.")
@@ -499,12 +528,58 @@ def prepare_station_document(path):
     }
 
 
+def registered_document(path):
+    sample = prepare_station_document(path)
+    return {**sample, **{"SD_DOCUMENT_" + key: sample["SD_STATION_DOC_" + field]
+                         for key, field in (("ID", "DOCUMENT_ID"), ("SYMBOL", "SYMBOL"), ("TITLE", "TITLE"))}}
+
+
+def find_integration_document(get, system, code, today):
+    # Discover an ID, then take all control fields from document details.
+    for year in range(today.year, today.year - 3, -1):
+        rows = get(system + "-lista-dokumentow", kod_formularza=code,
+                   data_rejestracji_od=f"{year}-01-01",
+                   data_rejestracji_do=min(f"{year}-12-31", today.isoformat()))
+        if not isinstance(rows, list):
+            raise ValueError("Niepoprawna lista dokumentów integracji.")
+        for row in rows[:3]:
+            if not isinstance(row, dict) or row.get("kod_formularza") != code:
+                continue
+            doc_id = str(row.get("dokument_id"))
+            if not doc_id.isdecimal() or int(doc_id) <= 0:
+                continue
+            doc = get("szczegoly-dokumentu", dokument_id=doc_id,
+                      czy_szczegoly_interesantow="false", czy_tresc_zalacznikow="false")
+            if not nonempty_fields(doc, "symbol", "data_rejestracji", "sprawy") or str(doc.get("dokument_id")) != doc_id:
+                continue
+            cases = [c for c in doc["sprawy"] if nonempty_fields(c, "symbol", "sprawa_id")]
+            if len(cases) != 1:
+                continue
+            registered = datetime.fromisoformat(doc["data_rejestracji"])
+            if registered.tzinfo is None:
+                registered = registered.replace(tzinfo=ZoneInfo("Europe/Warsaw"))
+            if registered.year == year:
+                return dict(code=code, day=registered.date().isoformat(), registered_at=registered.isoformat(),
+                            description="Deklaracja wysokości opłaty za gospodarowanie odpadami komunalnymi",
+                            case_id=cases[0]["sprawa_id"], case_symbol=cases[0]["symbol"],
+                            document_id=doc_id, document_symbol=doc["symbol"])
+    raise ValueError(f"{system}: brak dokumentu {code} z potwierdzoną sprawą z ostatnich trzech roczników.")
+
+
 def prepare_integrations(path, modes):
     config = read_config(path, False)
     sample_path = path.with_name(path.stem + "-integrations.json")
-    if not sample_path.is_file():
-        raise ValueError(f"Brak niezależnie zweryfikowanej próbki integracji ({sample_path.name}).")
-    samples = json.loads(sample_path.read_text(encoding="utf-8"))
+    # Stable dictionary contracts from TC-4886 / TC-4888. Never reuse IDs across instances.
+    samples = json.loads(sample_path.read_text(encoding="utf-8")) if sample_path.is_file() else {}
+    if not isinstance(samples, dict):
+        raise ValueError("Niepoprawna konfiguracja formularzy integracji.")
+    for system, code in (("radix", "GKEP"), ("arisco", "DEK_ODP")):
+        if system + "-documents" in modes and system not in samples:
+            samples[system] = find_integration_document(
+                client(config), system, code, datetime.now(ZoneInfo("Europe/Warsaw")).date())
+        if system + "-forms" in modes:
+            samples.setdefault(system, {"code": code, "description":
+                "Deklaracja wysokości opłaty za gospodarowanie odpadami komunalnymi"})
     variables = {"NODE_EXTRA_CA_CERTS": config["ca_cert"], "SD_TOKEN": config["token"],
                  "SD_STATION": config["station"]}
     for mode in sorted(modes):
@@ -838,7 +913,7 @@ def verify_case_import(path, repeat):
 
 def verify_case_transfer(path, invalid):
     config = read_config(path, False)
-    receiver = json.loads(path.with_name(path.stem + "-transfer.json").read_text(encoding="utf-8"))
+    receiver = config.get("live", {}).get("transfer") or json.loads(path.with_name(path.stem + "-transfer.json").read_text(encoding="utf-8"))
     if not nonempty_fields(receiver, "source_manager_station", "recipient_station", "recipient_user_id"):
         raise ValueError("Brak konfiguracji kierownika źródłowego lub odbiorcy przekazania.")
     source = config["station"] if invalid else receiver["source_manager_station"]

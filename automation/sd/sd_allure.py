@@ -75,6 +75,20 @@ def write_results(directory, run_id, executions, records):
                     "no-form": "Brak kodu formularza do pobrania dokumentów.",
                     "no-document": "Brak własnego dokumentu do sprawdzenia potwierdzeń.",
                 }.get(probe, "Brak danych kontrolnych. Szczegóły w konsoli Jenkinsa.")
+        if status != "passed":
+            hint = {
+                4865: "Wymagane pismo z DKP ze znakiem dziennika, tytułem i ID.",
+                4876: "Sprawdź rejestrację OSW_1 i zgodę podatkową osoby testowej ze skrytką ePUAP.",
+                4878: "Sprawdź dwie osoby OSW_1, zgodę i rezygnację oraz ich daty.",
+                4885: "Sprawdź doręczenie w DKW, numer RKW i czas zwrotki.",
+                4886: "Sprawdź radix_forms_enabled oraz kod i opis GKEP.",
+                4887: "Sprawdź radix_forms_enabled i dokument GKEP z przypisaną sprawą.",
+                4888: "Sprawdź arisco_forms_enabled oraz kod i opis DEK_ODP.",
+                4889: "Sprawdź arisco_forms_enabled i dokument DEK_ODP z przypisaną sprawą.",
+                4890: "Sprawdź dekretację pisma DKP na stanowisko profilu i datę wpływu.",
+            }.get(tc)
+            if hint:
+                details += " " + hint
         failed = [step["name"] for step in steps if step["status"] == "failed"]
         timings = [f"{m['method']} {m['endpoint']} — HTTP {m.get('http', '?')}, {m.get('ms', '?')} ms"
                    for m in metrics]

@@ -12,7 +12,7 @@ import time
 
 from sd_fixture import (
     DEFAULT_CONFIG, ORIGIN, prepare, prepare_delivery, prepare_folders, prepare_integrations,
-    prepare_person_cases, prepare_station_document, prepare_statements, seed,
+    prepare_person_cases, prepare_station_document, registered_document, prepare_statements, seed,
     verify_case_create, verify_case_import, verify_case_transfer, verify_document_create, verify_finance,
     read_config, verify_pdf_upload, verify_person_add,
 )
@@ -200,7 +200,8 @@ def main():
             blocked[mode] = reason
         print(f"Przygotowanie {sorted(affected & modes)}: {reason}", file=sys.stderr)
 
-    prepare_group(DOCUMENT_SUITE | PERSON_MODES, lambda p, selected:
+    prepare_group({"document"}, lambda p, _: registered_document(p))
+    prepare_group((DOCUMENT_SUITE - {"document"}) | PERSON_MODES, lambda p, selected:
                   seed(p, include_person=bool(selected & PERSON_MODES),
                        required=selected | ({"document"} if "delivery-confirmation" in modes else set()),
                        failed=partial_failure))

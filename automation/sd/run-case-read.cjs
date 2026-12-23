@@ -101,6 +101,27 @@ newman.run({
         line => line.includes("pm.test('" + assertion.assertion + "',")));
       if (!isStatic) return [];
       let name = assertion.assertion;
+      if (['statement', 'statement-types'].includes(command) && assertion.error && status === 200) {
+        const people = execution.response.json()?.data?.pesel;
+        const consent = people?.[process.env.SD_STATEMENT_CONSENT_PESEL];
+        const withdrawal = people?.[process.env.SD_STATEMENT_WITHDRAWAL_PESEL];
+        const fields = [];
+        if (!consent) {
+          const sameId = Object.values(people || {}).some(v =>
+            String(v?.dokument_id) === process.env.SD_STATEMENT_CONSENT_DOCUMENT);
+          fields.push(sameId ? 'inna osoba' : 'brak zgody');
+        } else {
+          if (consent.typ !== 'zgoda') fields.push('typ zgody');
+          if (consent.data !== process.env.SD_STATEMENT_CONSENT_DATE) fields.push('data zgody');
+          if (String(consent.dokument_id) !== process.env.SD_STATEMENT_CONSENT_DOCUMENT) fields.push('ID zgody');
+        }
+        if (command === 'statement-types') {
+          if (!withdrawal) fields.push('brak rezygnacji');
+          else if (withdrawal.typ !== 'rezygnacja') fields.push('typ rezygnacji');
+          else if (withdrawal.data !== process.env.SD_STATEMENT_WITHDRAWAL_DATE) fields.push('data rezygnacji');
+        }
+        if (fields.length) name += ' — ' + fields.join(', ');
+      }
       if (command === 'document' && assertion.error && name === 'Dane odpowiadają wskazanemu dokumentowi') {
         // Only static field names leave the worker. Never log response values.
         const row = execution.response.json()?.data;
