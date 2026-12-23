@@ -130,6 +130,7 @@ async function statement(page, consent) {
   const title = (consent ? 'Zgoda na e-doręczenia' : 'Rezygnacja z e-doręczeń') + ' – ' + first + ' ' + last;
   await form.fillTitle(title);
   await form.attach(data.attachment);
+  await require(root + '/utils/registrationDates.ts').completeRegistrationDates(page);
   const [response] = await Promise.all([
     page.waitForResponse(r => new URL(r.url()).pathname === '/api.php/dokument/save'
       && r.request().method() === 'POST', { timeout: 20000 }),
